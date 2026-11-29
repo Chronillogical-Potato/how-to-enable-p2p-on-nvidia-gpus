@@ -421,6 +421,9 @@ ran its whole test (about 20 s) with every result right, but at 0.89 GB/s, where
 the copy-engine row above holds for CUDA's copies on the Turing pair; it does not make copy engines reading both ways
 through this chipset safe
 ([DRMShare's entry](https://github.com/Cinderella-Man/drmshare/blob/main/docs/troubleshooting.md#the-machine-resets-data-fabric-sync-flood)).
+Since then the fork chooses reading by itself only between two cards that both sit directly on CPU root ports, never
+with a chipset card in the pair; on such pairs (two ports of one split CPU slot on this board, two CPU-lane slots of an
+X570) both cards reading ran clean and faster than writing.
 
 **CUDA's reset was tested only on the Turing pair**, and two things about it are unusual, so either may be the real
 reason:

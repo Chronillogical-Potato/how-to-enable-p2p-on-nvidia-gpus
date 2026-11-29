@@ -45,6 +45,17 @@ is best, a chipset slot works with limits, cheap PCIe switches do not work, and 
 the cards that exchange data belong on one socket. What is known per board, and how to check
 yours: [docs/boards.md](docs/boards.md).
 
+### Which setup, as a picture
+
+One picture per reader: running one LLM across several cards (llama.cpp, vLLM) and training (PyTorch DDP). Answer
+the questions from the top; the first YES names the fastest setup. CUDA P2P where it is possible (this guide), memory
+sharing with [DRMShare](https://github.com/Cinderella-Man/drmshare) and its NCCL fork where it is not, plain NCCL
+through system RAM where neither works. Source: [docs/assets/which-setup](docs/assets/which-setup) (`gen.py`).
+
+| Inference | Training |
+|---|---|
+| [![Running one LLM on two or more NVIDIA GPUs: which setup?](docs/assets/which-setup/inference.png)](docs/assets/which-setup/inference.png) | [![Training on two or more NVIDIA GPUs: which setup?](docs/assets/which-setup/training.png)](docs/assets/which-setup/training.png) |
+
 ## `OK` is not proof
 
 `nvidia-smi topo -p2p r` showing `OK` (and `cudaDeviceCanAccessPeer` = 1) means only that the driver offers P2P for
@@ -87,8 +98,11 @@ NVIDIA's own driver (580, 595 or 615), no patched driver and no patched `libcuda
 programs can use it, and llama.cpp can, for one model split across both cards. CUDA programs keep going through host
 RAM, unless they talk through DRMShare's experimental NCCL fork ([nccl.md](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md)),
 which since 2026-11-29 also serves programs with one process per GPU (PyTorch DDP, vLLM). Where a P2P route exists,
-take it: on large transfers the fork came close to real P2P (94-99 % on three RTX 3090s), on small ones it is host
-memory's speed.
+take it: it needs no fork and is the fastest on small transfers (an LLM writing its answer). On large transfers the
+fork came close to real P2P when writing into the other card (94-99 % on three RTX 3090s), and between two RTX 3090s
+on CPU lanes, where it chooses to read from the other card instead, it passed P2P: 107 % on vLLM's prompts, 103-104 %
+in GPT training, 95-98 % writing the answer
+([read or write mode](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#read-or-write-mode-chosen-per-pair)).
 
 | Your situation | Why P2P does not fit | DRMShare, tested |
 |---|---|---|
