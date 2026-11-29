@@ -58,7 +58,8 @@ volta-forever's `vf` must be on the `PATH` (its `install.sh` puts it in `~/.loca
 (`--nnodes`, `--node-rank`, `--headless` after the first); for `run`, `RANK`, `WORLD_SIZE`, `LOCAL_RANK`,
 `MASTER_ADDR` and `MASTER_PORT` as `torchrun` sets them, for vLLM's `external_launcher`. With Qwen2.5-1.5B-Instruct in
 float16 the V100 + RTX 3090 (both PCIe 3.0 x4) prefilled 7,048 tokens/s and generated 2,210 tokens/s at batch 32, 199
-on one stream. [DRMShare](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#vllm-on-a-tesla-v100-through-volta-forever)
+on one stream, started by the launcher as by hand (the same answers); its `serve` was ready in under a minute and a half
+and generated 2,179 tokens/s for 32 requests at once. [DRMShare](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#vllm-on-a-tesla-v100-through-volta-forever)
 (memory sharing instead of host memory, not P2P) took the same pair to 8,138 and 2,372.
 Pascal and older cards run no vLLM at all.
 
