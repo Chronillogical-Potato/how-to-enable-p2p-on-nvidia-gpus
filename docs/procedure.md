@@ -8,6 +8,15 @@ That is a fork of [noon-at-cgn/geforce-dynbar1-p2p](https://github.com/noon-at-c
 run on Ubuntu 26.04 (step 9). Only the **kernel modules** are replaced. The userspace (libcuda, nvidia-smi) stays
 Ubuntu's stock 615.71.09 packages.
 
+**Is this page the one for your cards?** Let the machine answer before you start, and again whenever you want to see
+what is left: [`which-setup.py`](../tools/which-setup.py) reads each card's generation, slot, BAR1, the IOMMU and the
+driver, names the setup that fits (this procedure, the Turing or two-generation pages, NVIDIA's own driver for Pascal
+and Volta, or DRMShare where P2P is not possible) and marks each of its steps done or to do. It changes nothing.
+
+```bash
+curl -sO https://raw.githubusercontent.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/main/tools/which-setup.py && python3 which-setup.py
+```
+
 ## Status of each step
 
 | Steps | Status |
@@ -735,10 +744,17 @@ cd ~/how-to-enable-p2p-on-nvidia-gpus
 ./tools/pcie_bandwidth
 ```
 
+```bash
+python3 tools/which-setup.py --test
+```
+
 `p2p_access` must print `YES` both ways, and `p2p_bandwidth` reports GPU0 <-> GPU1 GB/s. `pcie_bandwidth` shows each
 card's host link. A card behind the chipset is visibly slower, and that card caps the P2P bandwidth. On the test rig
 GPU0 (B550 chipset slot) does about 3 GB/s to the host, GPU1 (CPU x16 slot) about 26 GB/s, and P2P runs at about
-3.27 / 2.97 GB/s, the same as step 14 within run-to-run noise.
+3.27 / 2.97 GB/s, the same as step 14 within run-to-run noise. `which-setup.py --test` sums the setup up: every step
+it can see `[done]`, "CUDA P2P now: yes" for every pair, and its copy check (64 MiB each way, every byte compared)
+"every byte right" in both directions. On three RTX 3090s with this driver: 13.1 GB/s between the two cards on CPU
+lanes, 6.6 GB/s with the one behind the chipset. A quick check, not step 14's integrity test.
 
 ### NVIDIA's benchmarks
 
