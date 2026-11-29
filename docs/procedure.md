@@ -757,6 +757,24 @@ it can see `[done]`, "CUDA P2P now: yes" for every pair, and its copy check (64 
 "every byte right" in both directions. On three RTX 3090s with this driver: 13.1 GB/s between the two cards on CPU
 lanes, 6.6 GB/s with the one behind the chipset. A quick check, not step 14's integrity test.
 
+### NCCL: two settings for your programs
+
+PyTorch, vLLM and llama.cpp built with NCCL send their data between the cards through NCCL, which now takes P2P
+(`NCCL_DEBUG=INFO` says `via P2P`). Two environment variables decide how well, set in the shell or service that starts
+the program; `python3 tools/which-setup.py` prints the ones that fit your machine:
+
+- **Every card on CPU lanes** (no card behind the chipset or a PCIe switch; `pcie_bandwidth` above and
+  `which-setup.py` show where each card sits): `export NCCL_P2P_READ_ENABLE=1`. NCCL then has each card read from the
+  other instead of writing into it. On two RTX 3090s on CPU lanes of an AMD X570 that made large all-reduces 19 %
+  faster and vLLM's prompts and GPT training about 6 % faster, every result the same ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
+  **With a card behind the chipset, leave it off**: it applies to every pair, and through the X570's chipset it made
+  large all-reduces 43 % slower. This page's test rig has GPU0 in the B550's chipset slot, so it stays off there.
+  Measured on that one AMD board; on an Intel board compare with and without first
+  ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)).
+- **An Intel CPU, or three or more cards on an AMD CPU:** NCCL goes through host RAM despite P2P until
+  `NCCL_P2P_LEVEL` allows it: `PHB` on Intel, `SYS` with three cards on AMD
+  ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
+
 ### NVIDIA's benchmarks
 
 For proper numbers, P2P off against P2P on, use NVIDIA's own tools: `p2pBandwidthLatencyTest` (CUDA samples) and

@@ -138,6 +138,13 @@ RESULT PASS 0000:06:00.0 0000:07:00.0 max-mib 4096 cases 264 transfers 2112 copi
 The chipset slot's PCIe 2.0 x4 link caps the bandwidth here. With both cards on CPU lanes the numbers would be far
 higher; the latency gain does not depend on it.
 
+**NCCL over this P2P** (PyTorch, vLLM, llama.cpp built with NCCL) needs no change on AMD; on an Intel board set
+`NCCL_P2P_LEVEL=PHB` ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With
+both cards on CPU lanes also set `NCCL_P2P_READ_ENABLE=1`: each card then reads from the other instead of writing
+into it, about 6 % faster on two RTX 3090s ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1); not
+measured on V100s or Pascal cards, so compare with and without). With a card in a chipset slot, as on this board,
+leave it off (43 % slower there). The same holds for the Pascal pairs below.
+
 ## Pascal
 
 ### The software path on Ubuntu 26.04 (verified)

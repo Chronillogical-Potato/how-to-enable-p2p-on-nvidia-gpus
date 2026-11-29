@@ -261,7 +261,10 @@ P2P_CHIP_IMPL_MAP=0x160:0x8:0x4 LD_PRELOAD=$HOME/how-to-enable-p2p-on-nvidia-gpu
 
 NCCL picks `via P2P/direct` by itself once CUDA offers peer access (on an Intel CPU only with `NCCL_P2P_LEVEL=PHB`:
 [troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). Two identical chips need
-neither of the two variables.
+neither of the two variables. With every card on CPU lanes, also set `NCCL_P2P_READ_ENABLE=1`: each card then reads
+from the other instead of writing into it, about 6 % faster on two RTX 3090s
+([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1); not measured on Turing cards, so compare with and
+without). With a card behind the chipset, as GPU0 on this test rig, leave it off (43 % slower there).
 
 **llama.cpp** uses peer access only with `GGML_CUDA_P2P=1` (checked at llama.cpp `52975342`), or through NCCL when it
 was built with NCCL (CMake prints `NCCL not found` otherwise). **Three or more cards:** `GGML_CUDA_P2P=1` gives every

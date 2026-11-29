@@ -185,7 +185,10 @@ NCCL_P2P_DISABLE=1 LD_LIBRARY_PATH=~/libcuda-p2p:$PWD/nccl/build/lib ./nccl-test
 Both runs check every result (the `#wrong` column must stay 0). With `NCCL_DEBUG=INFO` the first one logs
 `via P2P/direct` (one process drives both cards; PyTorch's separate processes log `via P2P/CUMEM`), the second
 `via SHM/direct`. On an Intel CPU the first one goes `via SHM` too unless `NCCL_P2P_LEVEL=PHB` is set
-([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). On the test rig, NCCL
+([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With both cards on CPU
+lanes, also set `NCCL_P2P_READ_ENABLE=1` (each card reads from the other instead of writing: about 6 % faster on two
+RTX 3090s, [troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1); not measured on a Turing + Ampere pair, so compare with and
+without); with a card behind the chipset, as on this test rig, leave it off (43 % slower there). On the test rig, NCCL
 2.32.6, bus bandwidth:
 
 | `all_reduce_perf` | 1 MiB | 64 MiB | 1 GiB |

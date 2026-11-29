@@ -107,7 +107,8 @@ What does prove it:
 
 Use P2P whenever your pair has a route in the table above: it works for every CUDA program (NCCL, PyTorch, vLLM) and
 needs no change to them (on an Intel CPU, NCCL needs one variable,
-[`NCCL_P2P_LEVEL=PHB`](docs/troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). For the cases below, where no P2P route exists or none fits, the companion repository
+[`NCCL_P2P_LEVEL=PHB`](docs/troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access); with every card on
+CPU lanes, [`NCCL_P2P_READ_ENABLE=1`](docs/troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1) makes it faster). For the cases below, where no P2P route exists or none fits, the companion repository
 **[DRMShare](https://github.com/Cinderella-Man/drmshare)** (formerly Hidden GEM) shares video memory between the two cards instead: one opt-in option in `nvidia-drm` on
 NVIDIA's own driver (580, 595 or 615), no patched driver and no patched `libcuda`. It is **not P2P**: only Vulkan
 programs can use it, and llama.cpp can, for one model split across both cards. CUDA programs keep going through host
@@ -150,7 +151,10 @@ copies one after another. It needs no patched driver and works through host RAM 
    multiple CUDA GPUs will be suboptimal`.
 3. **Run with `-sm tensor`.** On Linux llama.cpp then adds up through NCCL by default (`GGML_CUDA_ALLREDUCE` picks
    another way). With P2P on an AMD CPU and three or more cards, NCCL needs `NCCL_P2P_LEVEL=SYS`
-   ([troubleshooting](docs/troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
+   ([troubleshooting](docs/troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With P2P and every
+   card on CPU lanes (none behind the chipset), also `NCCL_P2P_READ_ENABLE=1`: the cards read from each other instead
+   of writing, about 6 % faster on two RTX 3090s ([troubleshooting](docs/troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)); with a
+   card behind the chipset leave it off (43 % slower there).
    **Cards with different amounts of memory need `-ts` too**: `-sm tensor` gives every card an equal share of each
    layer (the default layer split divides by free memory instead), so the smaller card fills up first, and llama.cpp's
    automatic fit (`--fit`, on by default in `llama-server`) does not handle `-sm tensor`. Split by memory, in the order

@@ -31,6 +31,11 @@ other card mapping it. Between the two cards on CPU lanes, 13.1 GB/s each way an
 4. **NCCL on AMD with three or more GPUs** goes through host RAM by default between cards that meet in the CPU, like
    on Intel: set `NCCL_P2P_LEVEL=PHB` ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access);
    from NCCL's source, not tested on this machine).
+5. **`NCCL_P2P_READ_ENABLE=1` only for a job on CPU-lane cards.** It has each card read from the others instead of
+   writing, for every pair of the job. Between this machine's two cards on CPU lanes that was faster (large
+   all-reduces +19 %, vLLM prompts +6.6 %, training +6 %); with the card behind the chipset in the job, large
+   all-reduces were 43 % slower. So on all three cards leave it off, and set it for a job on GPUs 1 and 2 only
+   ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
 
 ## BAR1 on cards without Resizable BAR
 
