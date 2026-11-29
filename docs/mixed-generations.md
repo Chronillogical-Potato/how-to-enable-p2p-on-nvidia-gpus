@@ -196,6 +196,14 @@ Both runs check every result (the `#wrong` column must stay 0). With `NCCL_DEBUG
 
 Small messages gain nothing: up to 1 KiB an all-reduce takes 12-15 µs either way.
 
+vLLM's tensor parallelism across a Turing and an Ampere card needs two settings, P2P or not: `--dtype float16` (Turing
+has no bf16) and `--attention-backend TRITON_ATTN`. Otherwise vLLM picks FlashAttention from the first card, the Turing
+card's worker fails ("FlashAttention only supports Ampere GPUs"), and the engine waits forever without an error. A 6 GB
+Turing card may also need `--gpu-memory-utilization 0.9` to keep room for its KV cache. Seen with vLLM 0.34.0 on an RTX
+2060 + RTX 3090 (2026-11-29, through host memory and through
+[DRMShare's NCCL fork](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#one-process-per-gpu-pytorch-vllm-torchrun-mpirun));
+vLLM with this guide's patched `libcuda` was not run.
+
 ## Route 2: I/O memory, without CUDA peer access
 
 CUDA lets a GPU register another PCIe device's memory window as I/O memory
