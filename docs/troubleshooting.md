@@ -403,7 +403,7 @@ reproduces it without vLLM, on the Turing pair:
 |---|---|
 | One GPU's kernels read the other's memory, either direction | clean |
 | One GPU's kernels read while the other's kernels write | clean |
-| Copy engines, both directions at once, reading or writing (`cudaMemcpyPeerAsync`) | clean |
+| Copy engines, both directions at once, reading or writing (`cudaMemcpyPeerAsync`) | clean (through Vulkan, reading both ways reset another pair once: below) |
 | Both GPUs' kernels read each other's memory at once, 1 to 24 blocks x 512 threads | clean |
 | Both GPUs' kernels read each other's memory at once, **36 blocks x 512 threads** | **reset within a second, twice** |
 
@@ -413,15 +413,27 @@ buffer on every call, with 36 x 512 threads. A small message while generating ke
 through; a 1 MiB message for a prompt did not. The integrity test does not catch this: it reads in one direction at a
 time. Every result: [p2p-patterns.txt](../benchmarks/vllm/results/2026-11-24-turing-pair/p2p-patterns.txt).
 
-**Tested only on the Turing pair**, and two things about it are unusual, so either may be the real reason:
+**Copy engines reading both ways, outside CUDA:** on the same board on 2026-11-29,
+[DRMShare](https://github.com/Cinderella-Man/drmshare)'s NCCL fork had two cards' copy engines read each other's memory
+at once through Vulkan (no CUDA peer access, no shim), one run per pair. An RTX 3090 behind the chipset with the same
+RTX 2060, now on CPU lanes, **reset the machine** with the same two lines. The RTX 3090 with a Tesla V100 on CPU lanes
+ran its whole test (about 20 s) with every result right, but at 0.89 GB/s, where writing the same way reached 2.71. So
+the copy-engine row above holds for CUDA's copies on the Turing pair; it does not make copy engines reading both ways
+through this chipset safe
+([DRMShare's entry](https://github.com/Cinderella-Man/drmshare/blob/main/docs/troubleshooting.md#the-machine-resets-data-fabric-sync-flood)).
+
+**CUDA's reset was tested only on the Turing pair**, and two things about it are unusual, so either may be the real
+reason:
 
 - **two different chips** (TU104 + TU116). CUDA offers peer access between them only through the shim, which makes it
   treat both cards as the same chip, and CUDA may rely on that chip identity for more than the one check the shim
   changes ([turing.md T5](turing.md#t5-cuda-and-the-integrity-test));
 - **GPU0 behind the B550 chipset**, so every read from the other card needs an answer back through the chipset.
 
-A pair of identical cards in the same slots, which needs no shim, would tell the two apart; it has not been tested yet.
-Until then, treat this as a risk for any pair, not as proven for any pair but this one.
+The copy-engine reset above needed no shim, but it was again a pair of two different chips (Ampere + Turing) with one
+card behind the chipset, and again with the RTX 2060 in it. A pair of identical cards in the same slots, which needs no
+shim, would tell these apart; it has not been tested yet. Until then, treat this as a risk for any pair, not as proven
+for any pair but these two.
 
 An outside report, not verified here, points to the chipset. On an Intel i5-10400 with a B460 board, two identical RTX
 4060 Ti 16GB cards (no shim needed), one on CPU lanes and one behind the chipset (DMI 3.0), driver 620.70.06 and a
@@ -433,7 +445,7 @@ machine.
 
 **Fix:** run vLLM with `--disable-custom-all-reduce`; with NCCL's P2P it ran clean for an hour. Other programs with their
 own P2P all-reduce kernels may read the same way. In your own code, have each GPU write into the other's memory, or
-use `cudaMemcpyPeerAsync`, rather than letting both GPUs' kernels read across at once.
+use `cudaMemcpyPeerAsync` (clean on the Turing pair), rather than letting both GPUs read across at once.
 
 To test a pair for it, **save your work first: on the test rig's mixed pair this resets the machine.**
 

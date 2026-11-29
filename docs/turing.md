@@ -279,8 +279,10 @@ NCCL matters more than P2P: about 4 times the prompt speed on three RTX 3090s ev
 at the same time, which [`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu) reproduces without vLLM
 ([troubleshooting](troubleshooting.md#the-machine-resets-data-fabric-sync-flood)). It may come from this pair being two
 different chips that run through the shim above, or from GPU0 sitting behind the chipset; an outside report with
-identical cards on an Intel board points to the chipset. A pair of identical Turing cards has not been tested. vLLM with
-NCCL's P2P ran clean for an hour. The end-to-end numbers: [benchmarks/vllm](../benchmarks/vllm/README.md).
+identical cards on an Intel board points to the chipset. A second reset on this board needed no shim: the copy engines
+of an RTX 3090 behind the chipset and this RTX 2060 on CPU lanes reading each other's memory at once through Vulkan
+(memory sharing rather than P2P, one run). A pair of identical Turing cards has not been tested. vLLM with NCCL's P2P
+ran clean for an hour. The end-to-end numbers: [benchmarks/vllm](../benchmarks/vllm/README.md).
 
 ## Results
 
