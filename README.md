@@ -118,6 +118,8 @@ fork came close to real P2P when writing into the other card (94-99 % on three R
 on CPU lanes, where it chooses to read from the other card instead, it passed P2P: 107 % on vLLM's prompts, 103-104 %
 in GPT training, 95-98 % writing the answer
 ([read or write mode](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#read-or-write-mode-chosen-by-the-fork)).
+Stock NCCL over P2P gets the same there by reading too: `NCCL_P2P_READ_ENABLE=1`, for cards on CPU lanes only
+([troubleshooting](docs/troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
 
 | Your situation | Why P2P does not fit | DRMShare, tested |
 |---|---|---|

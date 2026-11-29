@@ -10,7 +10,8 @@ outside report with four RTX 2080 Ti on an Intel X79 board: the board's 64-bit w
 modules, settings the driver swap drops, and memory with three or more cards. The last three, P2P between two CPU
 sockets, the integrity test's time limit and the driver's log line for a card whose window was not grown, come from an
 outside report with five RTX 2080 Ti on a four-socket server. The entry on `zz-drmshare.conf` is DRMShare's own boot
-install meeting this guide's: the two installs refuse each other.
+install meeting this guide's: the two installs refuse each other. The last entry, NCCL reading instead of writing
+over P2P, comes from the three RTX 3090s on an X570 ([three-cards.md](three-cards.md)).
 
 ## `make modules` fails in the CXL code
 
@@ -951,3 +952,40 @@ journalctl -b -u geforce-bar1-resize --no-pager -o cat | grep 'armed and resized
 **Fix:** get the window grown before the driver loads: on Turing, the boot install
 ([procedure step 16](procedure.md#16-boot-install-make-it-survive-a-reboot)) and a reboot, then the check in
 [turing.md T3](turing.md#t3-reboot-and-check-the-windows). Each `Region 1` must be at least the card's memory.
+
+## NCCL over P2P: on AMD CPU lanes, faster when the cards read (`NCCL_P2P_READ_ENABLE=1`)
+
+From the three RTX 3090s on an AMD X570 board ([three-cards.md](three-cards.md)), 2026-11-29, NCCL 2.32.6 with the
+patched driver, one process per card; not a fault, a setting that was worth having there.
+
+**Symptom:** P2P works and NCCL goes `via P2P/CUMEM` (or `via P2P/direct pointer` in one process), but large
+all-reduces between two cards on CPU lanes run no faster than the cards can write into each other: 8.9 GB/s (busbw) on
+two RTX 3090s at PCIe 4.0 x8, where reading across measured about 25 % faster than writing.
+
+**Cause:** over PCIe NCCL's P2P transport has the sending GPU write into the receiver's buffer; it lets the receiver
+read from the sender's buffer instead only over NVLink (`ncclTopoCheckP2p`, `src/graph/paths.cc`). On this board reads
+between two CPU root ports were faster than writes; through the X570's chipset they were much slower.
+
+**Fix**, for cards on CPU lanes only (no chipset or PCIe switch between a card and the CPU):
+
+```bash
+export NCCL_P2P_READ_ENABLE=1
+```
+
+The `via` lines then end in `/read` (`via P2P/CUMEM/read`). The NCCL inside PyTorch and vLLM reads the same variable.
+Two RTX 3090s on CPU lanes, the same driver load, two runs each:
+
+| | NCCL's default (writes) | `NCCL_P2P_READ_ENABLE=1` |
+|---|---|---|
+| all-reduce 1 MiB, µs | 140.7-142.1 | 122.5-123.0 |
+| all-reduce 64 / 256 MiB, GB/s (busbw) | 8.86-8.88 / 8.86-8.89 | 10.49-10.52 / 10.54-10.55 |
+| vLLM 0.34, Qwen2.5-1.5B, tensor parallel 2: prompt tokens/s | 23,555-23,604 | 25,124-25,162 (+6.6 %) |
+| the same: generating, 32 streams / one stream | 5,114-5,137 / 262.8-264.1 | 5,156-5,168 / 263.3-266.5 |
+| GPT training (PyTorch DDP, 350M / 760M parameters), tokens/s | 20,781-20,868 / 10,318-10,325 | 21,980-22,035 / 10,955-10,956 (+5.7 / +6.1 %) |
+
+Every result checked, answers and weights the same. **Not through a chipset**: with one card behind the X570's chipset
+the same variable made large all-reduces 43 % slower (3.52-3.63 against 6.26-6.32 GB/s), and it applies to every pair
+of a job, so with a mixed set of cards leave it off (or compare with your own sizes first:
+[benchmarks](benchmarks.md#4-nccl-and-nccl-tests)). Tested on this one board only (Ryzen 9 5900X); an Intel board or
+another AMD chipset may behave differently. DRMShare's NCCL fork reaches the same on such a pair by choosing to read
+by itself, only where its check measured reading faster ([its nccl.md](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)).
