@@ -29,11 +29,37 @@ Tested with a Tesla V100 next to an RTX 3090, an RTX 2060 and a GTX 1070 Ti
 **vLLM on a Tesla V100.** vLLM's own builds carry no code for Volta (0.33 and newer are built for CUDA 13 only, and its
 CUDA 12.9 builds left Volta out too). [volta-forever](https://github.com/nbald/volta-forever), a layer in front of
 NVIDIA's `libcuda` that adapts CUDA 13 programs' GPU code for Volta as they load it, runs them on a V100 with NVIDIA's
-580: start the program through its launcher, `vf python ...`. Its author ran vLLM on one V100 and SGLang on two. On a
-V100 next to a newer card (tested: a V100 + RTX 3090, vLLM 0.34 tensor parallel 2), volta-forever v0.1.6 must run only
-in the V100's process: in a process on the newer card it breaks cuBLAS. vLLM's `external_launcher` takes one process per
-card, each started with its own environment (the commands:
-[DRMShare's nccl.md](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#vllm-on-a-tesla-v100-through-volta-forever)).
+580: start the program through its launcher, `vf python ...` or `vf vllm serve ...`. Its author ran vLLM on one V100
+and SGLang on two. On a V100 next to a newer card (tested: a V100 + RTX 3090, vLLM 0.34 tensor parallel 2),
+volta-forever v0.1.6 must run only in the V100's process: in a process on the newer card it breaks cuBLAS (the machine
+code cuBLAS loads for that card is replaced by code for the V100), so vLLM's own start, one environment for all its
+workers, fails. [tools/vllm-volta](../tools/vllm-volta) starts one process per card instead, each seeing only its own
+card, the V100's through volta-forever, the others natively, all with one NCCL. The two cards get no P2P (two
+generations), so NCCL goes through host memory; it must have code for both cards, which takes CUDA 12 (CUDA 13
+compiles no sm_70):
+
+```bash
+git submodule update --init --depth 1 tools/nccl
+# CUDA 12 (Ubuntu's nvidia-cuda-toolkit: add CUDA_HOME=/usr CUDA_LIB=/usr/lib/x86_64-linux-gnu CUDA_INC=/usr/include,
+# and CUDARTLIB=cudart if /usr/lib/x86_64-linux-gnu/libcudart_static.a is missing);
+# your cards' compute capabilities: 7.0 for the V100, 8.6 for an RTX 30, 7.5 Turing, 8.9 RTX 40
+make -C tools/nccl -j8 src.build NVCC_GENCODE="-gencode=arch=compute_70,code=sm_70 -gencode=arch=compute_86,code=sm_86"
+# an OpenAI-compatible server on port 8000: rank 0 on the RTX 3090 (GPU 1), rank 1 on the V100 (GPU 2), nvidia-smi's numbers
+tools/vllm-volta --gpus 1,2 --nccl tools/nccl/build serve Qwen/Qwen2.5-1.5B-Instruct --dtype float16 \
+  --attention-backend TRITON_ATTN
+# or your own program, with LLM(..., tensor_parallel_size=2, distributed_executor_backend="external_launcher")
+tools/vllm-volta --gpus 1,2 --nccl tools/nccl/build run python offline.py
+```
+
+volta-forever's `vf` must be on the `PATH` (its `install.sh` puts it in `~/.local/bin`), or give `--vf <path>`.
+`--dry-run` prints each process's environment and command: `CUDA_VISIBLE_DEVICES`, the NCCL through `LD_PRELOAD` and
+`VLLM_NCCL_SO_PATH` (and volta-forever's `VF_AUDIT_MAP=libnccl.so.2=...`, in place of its own CUDA 12 NCCL),
+`CUDA_DEVICE_MAX_CONNECTIONS=1`, and for `serve` vLLM's multi-node mode with a "node" per card on this machine
+(`--nnodes`, `--node-rank`, `--headless` after the first); for `run`, `RANK`, `WORLD_SIZE`, `LOCAL_RANK`,
+`MASTER_ADDR` and `MASTER_PORT` as `torchrun` sets them, for vLLM's `external_launcher`. With Qwen2.5-1.5B-Instruct in
+float16 the V100 + RTX 3090 (both PCIe 3.0 x4) prefilled 7,048 tokens/s and generated 2,210 tokens/s at batch 32, 199
+on one stream. [DRMShare](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#vllm-on-a-tesla-v100-through-volta-forever)
+(memory sharing instead of host memory, not P2P) took the same pair to 8,138 and 2,372.
 Pascal and older cards run no vLLM at all.
 
 ## Volta: two Tesla V100s
