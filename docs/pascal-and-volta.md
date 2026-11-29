@@ -32,7 +32,8 @@ NVIDIA's `libcuda` that adapts CUDA 13 programs' GPU code for Volta as they load
 580: start the program through its launcher, `vf python ...` or `vf vllm serve ...`. Its author ran vLLM on one V100
 and SGLang on two. On a V100 next to a newer card (tested: a V100 + RTX 3090, vLLM 0.34 tensor parallel 2),
 volta-forever v0.1.6 must run only in the V100's process: in a process on the newer card it breaks cuBLAS (the machine
-code cuBLAS loads for that card is replaced by code for the V100), so vLLM's own start, one environment for all its
+code cuBLAS loads for that card is replaced by code for the V100; reported with a fix,
+[nbald/volta-forever#27](https://github.com/nbald/volta-forever/issues/27)), so vLLM's own start, one environment for all its
 workers, fails. [tools/vllm-volta](../tools/vllm-volta) starts one process per card instead, each seeing only its own
 card, the V100's through volta-forever, the others natively, all with one NCCL. The two cards get no P2P (two
 generations), so NCCL goes through host memory; it must have code for both cards, which takes CUDA 12 (CUDA 13
