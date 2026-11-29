@@ -21,7 +21,7 @@ found the same on Intel: four Tesla P40s on a dual-socket X99 board, where every
 
 **A Pascal or Volta card with a card of another generation gets no P2P:** CUDA refuses peer access between two
 architectures, and this guide's patched driver cannot run Pascal or Volta. For that pair use memory sharing with
-[DRMShare](https://github.com/Cinderella-Man/drmshare/blob/main/docs/volta-dmabuf.md) instead: not P2P, Vulkan programs only, on the same stock driver 580.
+[DRMShare](https://github.com/Cinderella-Man/drmshare/blob/main/docs/volta-dmabuf.md) instead: not P2P, but Vulkan programs and NCCL programs (llama.cpp, PyTorch DDP, vLLM, through its [NCCL fork](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md)) can use it, on the same stock driver 580.
 Tested with a Tesla V100 next to an RTX 3090, an RTX 2060 and a GTX 1070 Ti
 ([when to use it](../README.md#when-p2p-is-not-possible-drmshare)).
 
