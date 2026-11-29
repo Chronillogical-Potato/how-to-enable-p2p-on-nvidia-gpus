@@ -13,6 +13,7 @@ Everything here uses that stock 580 driver, unpatched, and was done on 2026-11-2
 | P2P | **works** with the stock driver, once the IOMMU is in passthrough mode. Without that, data is silently lost | **works** with the stock driver, no override, in the test rig (B550). A mining board could not carry the traffic |
 | Integrity test | passed: 264 cases, 1403.6 GiB byte-exact | passed in the test rig: 264 cases, 1403.6 GiB byte-exact. Failed on the mining board's first copy (hardware) |
 | CUDA, PyTorch | CUDA 12.9 | CUDA 12.4 and PyTorch 2.14.1 (CUDA 12.6 build) verified on a GTX 1070 Ti |
+| vLLM | not in vLLM's own builds (no Volta code since its CUDA 13 builds, and its CUDA 12.9 builds left Volta out too); runs through [volta-forever](https://github.com/nbald/volta-forever), below | none: no vLLM build has Pascal code, and volta-forever is for Volta only |
 
 Both need the IOMMU in passthrough mode and a motherboard that routes traffic between its slots. An outside report
 found the same on Intel: four Tesla P40s on a dual-socket X99 board, where every peer copy came back wrong until
@@ -21,9 +22,19 @@ found the same on Intel: four Tesla P40s on a dual-socket X99 board, where every
 
 **A Pascal or Volta card with a card of another generation gets no P2P:** CUDA refuses peer access between two
 architectures, and this guide's patched driver cannot run Pascal or Volta. For that pair use memory sharing with
-[DRMShare](https://github.com/Cinderella-Man/drmshare/blob/main/docs/volta-dmabuf.md) instead: not P2P, but Vulkan programs and NCCL programs (llama.cpp, PyTorch DDP, vLLM, through its [NCCL fork](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md)) can use it, on the same stock driver 580.
+[DRMShare](https://github.com/Cinderella-Man/drmshare/blob/main/docs/volta-dmabuf.md) instead: not P2P, but Vulkan programs and NCCL programs (llama.cpp, PyTorch DDP, through its [NCCL fork](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md); vLLM on the Volta card only, through volta-forever) can use it, on the same stock driver 580.
 Tested with a Tesla V100 next to an RTX 3090, an RTX 2060 and a GTX 1070 Ti
 ([when to use it](../README.md#when-p2p-is-not-possible-drmshare)).
+
+**vLLM on a Tesla V100.** vLLM's own builds carry no code for Volta (0.33 and newer are built for CUDA 13 only, and its
+CUDA 12.9 builds left Volta out too). [volta-forever](https://github.com/nbald/volta-forever), a layer in front of
+NVIDIA's `libcuda` that adapts CUDA 13 programs' GPU code for Volta as they load it, runs them on a V100 with NVIDIA's
+580: start the program through its launcher, `vf python ...`. Its author ran vLLM on one V100 and SGLang on two. On a
+V100 next to a newer card (tested: a V100 + RTX 3090, vLLM 0.34 tensor parallel 2), volta-forever v0.1.6 must run only
+in the V100's process: in a process on the newer card it breaks cuBLAS. vLLM's `external_launcher` takes one process per
+card, each started with its own environment (the commands:
+[DRMShare's nccl.md](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#vllm-on-a-tesla-v100-through-volta-forever)).
+Pascal and older cards run no vLLM at all.
 
 ## Volta: two Tesla V100s
 

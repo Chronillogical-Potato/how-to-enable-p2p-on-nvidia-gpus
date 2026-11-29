@@ -47,14 +47,13 @@ yours: [docs/boards.md](docs/boards.md).
 
 ### Which setup, as a picture
 
-One picture per reader: running one LLM across several cards (llama.cpp, vLLM) and training (PyTorch DDP). Answer
-the questions from the top; the first YES names the fastest setup. CUDA P2P where it is possible (this guide), memory
+One picture for running one LLM across several cards (llama.cpp, vLLM) and for training (PyTorch DDP): the same
+questions, the results of each side by side at the bottom. Answer the questions from the top; the first YES names the
+fastest setup. CUDA P2P where it is possible (this guide), memory
 sharing with [DRMShare](https://github.com/Cinderella-Man/drmshare) and its NCCL fork where it is not, plain NCCL
 through system RAM where neither works. Source: [docs/assets/which-setup](docs/assets/which-setup) (`gen.py`).
 
-| Inference | Training |
-|---|---|
-| [![Running one LLM on two or more NVIDIA GPUs: which setup?](docs/assets/which-setup/inference.png)](docs/assets/which-setup/inference.png) | [![Training on two or more NVIDIA GPUs: which setup?](docs/assets/which-setup/training.png)](docs/assets/which-setup/training.png) |
+[![Running or training LLMs on two or more NVIDIA GPUs: which setup?](docs/assets/which-setup/which-setup.png)](docs/assets/which-setup/which-setup.png)
 
 **Or let your machine answer.** [tools/which-setup.py](tools/which-setup.py) asks the same questions of the machine
 it runs on: each card's generation, where it sits (CPU lanes, the chipset, a switch), BAR1, the IOMMU, whether CUDA
@@ -248,7 +247,7 @@ use NVIDIA's stock driver instead: [docs/pascal-and-volta.md](docs/pascal-and-vo
 | Two generations: RTX 2060 + RTX 3060, Turing + Ampere ([docs/mixed-generations.md](docs/mixed-generations.md)) | **works, experimental**, trial load only: with a patched copy of `libcuda`, CUDA peer access both ways, integrity test passed (264 cases, 1.4 TiB byte-exact) and NCCL `via P2P` (all-reduce 2.72 vs 1.83 GB/s); without it, as root, writes through the other card's memory window with the fork's `RMPeerIoMemBar1` key, byte-exact both ways, a 4-byte copy in 1.8 µs instead of 13.5-18 µs |
 | Outside report: RTX 2070 8 GB (Turing, TU106) + RTX 3060 12 GB (Ampere) on an AMD X570 board, the patched copy of `libcuda` ([docs/mixed-generations.md](docs/mixed-generations.md#outside-report-rtx-2070--rtx-3060-on-an-x570), [#6](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/6)) | **works**: CUDA peer access both ways, 6.59 GB/s each way from the chipset's PCIe 4.0 x4 slot (4.07 / 3.91 GB/s on the stock driver), a 4-byte copy in 8.5 / 5.7 µs (19.9 / 20.5), NCCL `via P2P/direct pointer`, still on after a cold reboot. Byte-exact by the reporter's own SHA-256 checks; the integrity test was not reported. Needed `iommu=pt` |
 | Tesla V100 pair (another machine, NVIDIA's stock driver 580, no patch; [docs/pascal-and-volta.md](docs/pascal-and-volta.md)) | **works** with the IOMMU in passthrough mode: integrity test passed (264 cases). Without passthrough, CUDA reported P2P while the IOMMU silently dropped the data |
-| When P2P is not possible: memory sharing with DRMShare ([drmshare](https://github.com/Cinderella-Man/drmshare)) | **works, experimental**, not P2P: Vulkan programs, and NCCL programs through its fork (llama.cpp's CUDA backend, PyTorch DDP, vLLM): Tesla V100 with an RTX 3090, an RTX 2060 or a GTX 1070 Ti on driver 580; RTX 2060 + RTX 3060 on 580, 595 and 615. Every copy byte-exact, as fast as CUDA P2P in the same slots; results in its repository |
+| When P2P is not possible: memory sharing with DRMShare ([drmshare](https://github.com/Cinderella-Man/drmshare)) | **works, experimental**, not P2P: Vulkan programs, and NCCL programs through its fork (llama.cpp's CUDA backend, PyTorch DDP, vLLM; vLLM on a V100 through volta-forever): Tesla V100 with an RTX 3090, an RTX 2060 or a GTX 1070 Ti on driver 580; RTX 2060 + RTX 3060 on 580, 595 and 615. Every copy byte-exact, as fast as CUDA P2P in the same slots; results in its repository |
 | Pascal: 2x P106-090 in the test rig (NVIDIA's stock driver 580, no patch, no override; [docs/pascal-and-volta.md](docs/pascal-and-volta.md)) | **works**: integrity test passed (264 cases, 1.4 TiB byte-exact). CUDA 12.4 and PyTorch 2.14.1 verified on a GTX 1070 Ti. A P106-090 mining board could not carry P2P: its switches and chipset reject the traffic |
 | Boot install: P2P on at every boot, with Ubuntu's default udev rules and `nvidia-persistenced` | **verified** over two reboots |
 | vLLM end to end on the Turing pair (Qwen3, tensor parallel 2, [benchmarks/vllm](benchmarks/vllm/README.md)) | **run**: NCCL P2P made generation 1 % faster and prompts no faster, because the GTX 1650 SUPER's compute sets the pace. vLLM's custom all-reduce reset the machine; use `--disable-custom-all-reduce` there. Possibly caused by the two different chips or the chipset slot, see the next row |
