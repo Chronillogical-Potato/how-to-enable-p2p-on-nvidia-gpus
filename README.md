@@ -56,6 +56,18 @@ through system RAM where neither works. Source: [docs/assets/which-setup](docs/a
 |---|---|
 | [![Running one LLM on two or more NVIDIA GPUs: which setup?](docs/assets/which-setup/inference.png)](docs/assets/which-setup/inference.png) | [![Training on two or more NVIDIA GPUs: which setup?](docs/assets/which-setup/training.png)](docs/assets/which-setup/training.png) |
 
+**Or let your machine answer.** [tools/which-setup.py](tools/which-setup.py) asks the same questions of the machine
+it runs on: each card's generation, where it sits (CPU lanes, the chipset, a switch), BAR1, the IOMMU, the driver,
+whether CUDA offers P2P between each pair now, whether DRMShare's option is loaded. It names the setup for each pair
+and lists the steps, each marked done or to do. It changes nothing; Python 3 and NVIDIA's driver are all it needs.
+
+```bash
+curl -sO https://raw.githubusercontent.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/main/tools/which-setup.py && python3 which-setup.py
+```
+
+`python3 which-setup.py --test` also copies 64 MiB each way between every pair CUDA offers P2P for and checks every
+byte: CUDA saying `OK` does not prove the data arrives ([`OK` is not proof](#ok-is-not-proof)).
+
 ## `OK` is not proof
 
 `nvidia-smi topo -p2p r` showing `OK` (and `cudaDeviceCanAccessPeer` = 1) means only that the driver offers P2P for
@@ -190,7 +202,7 @@ on CPU lanes, prompt 2048 / generation: 1,668 / 42.8 without NCCL, 1,818 / 42.1 
 | [benchmarks/vllm](benchmarks/vllm/README.md) | **A language model on both cards**: vLLM with tensor parallel 2 on Qwen3, P2P off vs on, with every script and raw result. On the Turing pair P2P made generation 1 % faster, and vLLM's custom all-reduce reset the machine (possibly because of the two different chips, or the card behind the chipset). |
 | [docs/security-review.md](docs/security-review.md) | What is in the fork beyond NVIDIA's official source, and whether it is safe to load. |
 | [docs/test-rig-session.md](docs/test-rig-session.md) | What was actually done on the test rig, reconstructed from shell history and logs, dead ends included. |
-| [tools/](tools) | Seven small CUDA programs (peer access matrix, P2P bandwidth, host-GPU bandwidth, peer access patterns, data checked, that find traffic a pair cannot carry, P2P through I/O memory for pairs CUDA will not pair, a copy through system memory as the baseline, and how much each card can allocate with every other card mapping it), the two Turing helpers in [tools/turing](tools/turing), a boot service for cards on PCIe x1 risers in [tools/riser](tools/riser) ([troubleshooting](docs/troubleshooting.md#cards-fall-off-the-bus-after-p2p-loadsh-xid-79)), plus NVIDIA's `cuda-samples`, `nvbandwidth`, `nccl` and `nccl-tests`, and aikitoria's `open-gpu-kernel-modules` (for its `libcuda` patch) as pinned submodules. |
+| [tools/](tools) | `which-setup.py` (which setup fits the cards in this machine: the pictures above as one command, P2P checked byte for byte with `--test`). Seven small CUDA programs (peer access matrix, P2P bandwidth, host-GPU bandwidth, peer access patterns, data checked, that find traffic a pair cannot carry, P2P through I/O memory for pairs CUDA will not pair, a copy through system memory as the baseline, and how much each card can allocate with every other card mapping it), the two Turing helpers in [tools/turing](tools/turing), a boot service for cards on PCIe x1 risers in [tools/riser](tools/riser) ([troubleshooting](docs/troubleshooting.md#cards-fall-off-the-bus-after-p2p-loadsh-xid-79)), plus NVIDIA's `cuda-samples`, `nvbandwidth`, `nccl` and `nccl-tests`, and aikitoria's `open-gpu-kernel-modules` (for its `libcuda` patch) as pinned submodules. |
 
 ## The procedure in short
 
