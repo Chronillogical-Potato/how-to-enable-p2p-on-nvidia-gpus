@@ -292,6 +292,23 @@ The second one shows `loading NVIDIA UNIX` before `Switching root.`.
 `/etc/dracut.conf.d/90-omit-nvidia.conf`, then `sudo update-initramfs -u -k "$(uname -r)"`. The script is right to
 refuse; do not work around the check.
 
+## `p2p-install.sh` refuses: other modprobe.d lines "set the options this install owns, or hook nvidia"
+
+**Symptom:** the boot install ([procedure step 16b](procedure.md#16b-install-and-reboot)) stops in its preflight with
+`other modprobe.d lines set the options this install owns, or hook nvidia:` and the lines it found, for example an
+`install nvidia /bin/false` that a machine's own BAR1 service uses to hold the driver back until it has resized the
+windows (an outside report, [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)).
+
+**Cause:** the boot install writes `/etc/modprobe.d/zz-nvidia-p2p.conf` with the driver's options and relies on
+`modprobe nvidia` loading its modules. A line elsewhere that sets `NVreg_RegistryDwords`, `NVreg_EnableResizableBar` or
+`uvm_disable_hmm`, or an `install` / `remove` command for `nvidia`, would override that or skip it, so it refuses
+before changing anything.
+
+**Fix:** let one tool own each job. For the BAR1 windows, [geforce-bar1-resize](procedure.md#4b-a-bar1-at-least-as-large-as-each-cards-memory)
+(step 4b) resizes them at boot before the driver loads, with no modprobe hook; with it in place, remove the other
+service and its `install nvidia` line, then run step 16b. Or keep your own setup and stay on the live load
+([step 13](procedure.md#13-trial-load-nothing-is-installed-a-reboot-returns-to-stock)), as that report did: a reboot returns to the stock driver.
+
 ## `p2p-install.sh` refuses: `/etc/depmod.d/zz-drmshare.conf` overrides `nvidia-drm`
 
 **Symptom:** the boot install ([procedure step 16b](procedure.md#16b-install-and-reboot)) stops in its preflight with
@@ -303,8 +320,9 @@ Or, the other way round, `p2p-check.sh` FAILs with `modprobe resolves nvidia-drm
 **Cause:** [DRMShare](https://github.com/Cinderella-Man/drmshare)'s boot install is on this machine. Its
 `scripts/drmshare-boot install` loads DRMShare's own `nvidia-drm` at every boot (memory sharing through a dma-buf for
 Vulkan and its NCCL fork, not CUDA P2P), through that override line, in a file named to be read after `p2p.conf`. Both
-installs would then own `nvidia-drm`. DRMShare's module was never tested with this guide's patched driver, so each tool
-refuses the other: `drmshare-boot install` refuses when this guide's boot install owns the driver, and the `p2p-check.sh`
+installs would then own `nvidia-drm`. The two together were tested only by hand, loaded live (DRMShare's
+[nccl.md](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)),
+never as boot installs, so each tool refuses the other: `drmshare-boot install` refuses when this guide's boot install owns the driver, and the `p2p-check.sh`
 FAIL comes only from installing DRMShare's anyway (its `--with-p2p` option).
 
 **Fix:** keep one. For this guide's P2P, remove DRMShare's boot install, then run step 16b and reboot:
@@ -563,7 +581,8 @@ all three cards ran `via SHM/direct` although `nvidia-smi topo -p2p r` showed `O
 with P2P), 51.0 against 54.7 generating (+7 %), the same perplexity chunk for chunk. Two of the same cards on their
 own went `via P2P/direct` without the variable, as the table says. `PHB` is enough on one socket: on a single-socket
 AMD EPYC 7302 with three RTX 3090s (outside report, [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)) `PHB` and `SYS` gave the same
-speed, 3.2x on llama.cpp's prompts, and without the variable NCCL stayed on host memory.
+speed, 3.2x on llama.cpp's prompts, and without the variable NCCL stayed on host memory. There `nvidia-smi topo -m`
+said `NODE` between cards on two of the CPU's root complexes and `PHB` within one; `PHB` covers both.
 
 **Checked on the test rig** (a Ryzen with an RTX 2060 + RTX 3060 on the stock driver 615, which offers this pair no
 P2P, so NCCL always ends at host RAM there): NCCL logs `P2P is disabled between connected GPUs` only when its own rule

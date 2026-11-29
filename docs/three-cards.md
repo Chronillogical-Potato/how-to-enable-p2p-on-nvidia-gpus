@@ -143,7 +143,8 @@ nvcc -O2 -arch=native tools/p2p_peermap.cu -o tools/p2p_peermap -lnvidia-ml
 16352 MiB is exactly what the old check allowed: each card may map 32768 - 64 MiB of the other two cards together,
 so 16352 MiB of each. With the new build each card can map the whole of the others' memory. Each card's BAR1 holds
 its own allocation once, however many cards map it (`BAR1 used` 23.5 of 32 GiB per card at 23552 MiB), so 24 GB cards
-with 32 GiB windows have room to spare.
+with 32 GiB windows have room to spare. An outside report with three RTX 3090s on an EPYC 7302 got the same at
+23552 MiB: all six peer writes right, `BAR1 used` 23555 of 32768 MiB on each card ([geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)).
 
 ### llama.cpp: build it with NCCL
 
