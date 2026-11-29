@@ -117,7 +117,7 @@ take it: it needs no fork and is the fastest on small transfers (an LLM writing 
 fork came close to real P2P when writing into the other card (94-99 % on three RTX 3090s), and between two RTX 3090s
 on CPU lanes, where it chooses to read from the other card instead, it passed P2P: 107 % on vLLM's prompts, 103-104 %
 in GPT training, 95-98 % writing the answer
-([read or write mode](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#read-or-write-mode-chosen-per-pair)).
+([read or write mode](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#read-or-write-mode-chosen-by-the-fork)).
 
 | Your situation | Why P2P does not fit | DRMShare, tested |
 |---|---|---|
