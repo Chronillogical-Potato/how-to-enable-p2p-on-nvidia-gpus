@@ -9,7 +9,8 @@ reads returning `0xffffffff`, and NCCL not using P2P (checked on the test rig). 
 outside report with four RTX 2080 Ti on an Intel X79 board: the board's 64-bit window, leftovers of Ubuntu's prebuilt
 modules, settings the driver swap drops, and memory with three or more cards. The last three, P2P between two CPU
 sockets, the integrity test's time limit and the driver's log line for a card whose window was not grown, come from an
-outside report with five RTX 2080 Ti on a four-socket server.
+outside report with five RTX 2080 Ti on a four-socket server. The entry on `zz-drmshare.conf` is DRMShare's own boot
+install meeting this guide's: the two installs refuse each other.
 
 ## `make modules` fails in the CXL code
 
@@ -289,6 +290,31 @@ The second one shows `loading NVIDIA UNIX` before `Switching root.`.
 **Fix:** [procedure step 16a](procedure.md#16a-keep-the-nvidia-driver-out-of-the-initramfs): an `omit_drivers` line in
 `/etc/dracut.conf.d/90-omit-nvidia.conf`, then `sudo update-initramfs -u -k "$(uname -r)"`. The script is right to
 refuse; do not work around the check.
+
+## `p2p-install.sh` refuses: `/etc/depmod.d/zz-drmshare.conf` overrides `nvidia-drm`
+
+**Symptom:** the boot install ([procedure step 16b](procedure.md#16b-install-and-reboot)) stops in its preflight with
+`ABORT: these depmod.d lines are read after /etc/depmod.d/p2p.conf and override the same modules for <kernel>` and
+names a line like `/etc/depmod.d/zz-drmshare.conf:4: override nvidia-drm ^7[.]0[.]0-44-generic$ updates/drmshare`.
+Or, the other way round, `p2p-check.sh` FAILs with `modprobe resolves nvidia-drm to
+/lib/modules/<kernel>/updates/drmshare/nvidia-drm.ko, not the boot install`.
+
+**Cause:** [DRMShare](https://github.com/Cinderella-Man/drmshare)'s boot install is on this machine. Its
+`scripts/drmshare-boot install` loads DRMShare's own `nvidia-drm` at every boot (memory sharing through a dma-buf for
+Vulkan and its NCCL fork, not CUDA P2P), through that override line, in a file named to be read after `p2p.conf`. Both
+installs would then own `nvidia-drm`. DRMShare's module was never tested with this guide's patched driver, so each tool
+refuses the other: `drmshare-boot install` refuses when this guide's boot install owns the driver, and the `p2p-check.sh`
+FAIL comes only from installing DRMShare's anyway (its `--with-p2p` option).
+
+**Fix:** keep one. For this guide's P2P, remove DRMShare's boot install, then run step 16b and reboot:
+
+```bash
+sudo drmshare-boot uninstall --yes
+```
+
+It moves its module, its depmod.d and modprobe.d files and its hooks to `/var/backups/drmshare/`, and runs `depmod`;
+nothing is loaded or unloaded. Do not rename `zz-drmshare.conf` to get past the check: DRMShare's hooks write it again
+after the next kernel or driver update.
 
 ## Turing: `geforce-bar1-resize` logs `resize failed (No space left on device)`
 

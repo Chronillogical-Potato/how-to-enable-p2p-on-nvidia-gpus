@@ -817,7 +817,8 @@ It:
 4. runs `depmod`.
 
 The stock DKMS modules stay where they are. Other kernels still boot stock. It refuses if the initramfs carries an
-nvidia module (see 16a).
+nvidia module (see 16a), and if a depmod.d file read after its own overrides one of the five modules, as DRMShare's boot
+install does for `nvidia-drm` ([troubleshooting](troubleshooting.md#p2p-installsh-refuses-etcdepmoddzz-drmshareconf-overrides-nvidia-drm)).
 
 Its dry run lists `modules.dep resolves: nvidia updates/dkms/nvidia.ko.zst` and so on: the stock modules. Plain upstream
 prints `MISSING` there; the fork's `.ko.zst` commit fixes that. After `--yes` the `== verify` section must show every

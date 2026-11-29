@@ -55,14 +55,14 @@ through system RAM where neither works. Source: [docs/assets/which-setup](docs/a
 
 [![Running or training LLMs on two or more NVIDIA GPUs: which setup?](docs/assets/which-setup/which-setup.png)](docs/assets/which-setup/which-setup.png)
 
-**Or let your machine answer.** [tools/which-setup.py](tools/which-setup.py) asks the same questions of the machine
-it runs on: each card's generation, where it sits (CPU lanes, the chipset, a switch), BAR1, the IOMMU, whether CUDA
-offers P2P between each pair now, whether DRMShare's option is loaded. It names the setup for each pair and lists the
-steps, each marked done or to do. It also checks the software against your cards: cards the driver does not run (a
-Tesla V100 under the open modules), the driver branch (the closed 580 for Volta, Pascal and Maxwell), every CUDA toolkit
-installed (CUDA 13 cannot build for those cards) and PyTorch (`--python <venv>/bin/python`: does it have kernels for
-every card?). For what is left it prints Ubuntu's commands, to run yourself. It changes nothing; Python 3 is all it
-needs.
+**Or let your machine answer.** [tools/which-setup.py](tools/which-setup.py) asks the same questions of the machine it
+runs on: each card's generation, where it sits (CPU lanes, the chipset, a switch), BAR1, the IOMMU, whether CUDA offers
+P2P between each pair now, whether DRMShare's option is loaded (by hand or at every boot). It names the setup for each
+pair and lists the steps, each marked done or to do. It also checks the software against your cards: cards the driver
+does not run (a Tesla V100 under the open modules), the driver branch (the closed 580 for Volta, Pascal and Maxwell),
+every CUDA toolkit installed (CUDA 13 cannot build for those cards) and PyTorch (`--python <venv>/bin/python`: does it
+have kernels for every card?). For what is left it prints Ubuntu's commands, to run yourself. It changes nothing;
+Python 3 is all it needs.
 
 ```bash
 curl -sO https://raw.githubusercontent.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/main/tools/which-setup.py && python3 which-setup.py
