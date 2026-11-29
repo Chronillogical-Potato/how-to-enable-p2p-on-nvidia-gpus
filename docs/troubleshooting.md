@@ -561,8 +561,9 @@ driver, NCCL 2.32.6 and llama.cpp's CUDA backend built with it ([three-cards.md]
 all three cards ran `via SHM/direct` although `nvidia-smi topo -p2p r` showed `OK` everywhere, and `via P2P/direct` with
 `NCCL_P2P_LEVEL=SYS`. The cost of the default there: 1,362 against 1,695 tokens per second on 2048-token prompts (+24 %
 with P2P), 51.0 against 54.7 generating (+7 %), the same perplexity chunk for chunk. Two of the same cards on their
-own went `via P2P/direct` without the variable, as the table says. (`PHB` should be enough on one socket; it was not
-tried there.)
+own went `via P2P/direct` without the variable, as the table says. `PHB` is enough on one socket: on a single-socket
+AMD EPYC 7302 with three RTX 3090s (outside report, [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)) `PHB` and `SYS` gave the same
+speed, 3.2x on llama.cpp's prompts, and without the variable NCCL stayed on host memory.
 
 **Checked on the test rig** (a Ryzen with an RTX 2060 + RTX 3060 on the stock driver 615, which offers this pair no
 P2P, so NCCL always ends at host RAM there): NCCL logs `P2P is disabled between connected GPUs` only when its own rule

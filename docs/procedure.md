@@ -772,7 +772,7 @@ the program; `python3 tools/which-setup.py` prints the ones that fit your machin
   Measured on that one AMD board; on an Intel board compare with and without first
   ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)).
 - **An Intel CPU, or three or more cards on an AMD CPU:** NCCL goes through host RAM despite P2P until
-  `NCCL_P2P_LEVEL` allows it: `PHB` on Intel, `SYS` with three cards on AMD
+  `NCCL_P2P_LEVEL` allows it: `PHB` on Intel, `PHB` or `SYS` with three cards on one AMD socket
   ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
 
 ### NVIDIA's benchmarks

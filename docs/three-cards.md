@@ -29,8 +29,9 @@ other card mapping it. Between the two cards on CPU lanes, 13.1 GB/s each way an
    With two cards that limit never showed. Programs that turn on peer access for whole cards hit it: llama.cpp with
    `GGML_CUDA_P2P=1`, for example. [Checked here](#peer-memory-old-and-new-build), old build against new.
 4. **NCCL on AMD with three or more GPUs** goes through host RAM by default between cards that meet in the CPU, like
-   on Intel: set `NCCL_P2P_LEVEL=PHB` ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access);
-   from NCCL's source, not tested on this machine).
+   on Intel: set `NCCL_P2P_LEVEL=PHB` or `SYS` ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
+   `SYS` checked on this machine ([below](#llamacpp-build-it-with-nccl)), `PHB` on a single-socket EPYC 7302 with
+   three RTX 3090s (outside report, [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1): the same speed as `SYS`).
 5. **`NCCL_P2P_READ_ENABLE=1` only for a job on CPU-lane cards.** It has each card read from the others instead of
    writing, for every pair of the job. Between this machine's two cards on CPU lanes that was faster (large
    all-reduces +19 %, vLLM prompts +6.6 %, training +6 %); with the card behind the chipset in the job, large
