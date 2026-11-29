@@ -9,9 +9,10 @@ run on Ubuntu 26.04 (step 9). Only the **kernel modules** are replaced. The user
 Ubuntu's stock 615.71.09 packages.
 
 **Is this page the one for your cards?** Let the machine answer before you start, and again whenever you want to see
-what is left: [`which-setup.py`](../tools/which-setup.py) reads each card's generation, slot, BAR1, the IOMMU and the
-driver, names the setup that fits (this procedure, the Turing or two-generation pages, NVIDIA's own driver for Pascal
-and Volta, or DRMShare where P2P is not possible) and marks each of its steps done or to do. It changes nothing.
+what is left: [`which-setup.py`](../tools/which-setup.py) reads each card's generation, slot, BAR1, the IOMMU, the
+driver, the CUDA toolkits and (with `--python <venv>/bin/python`) PyTorch, names the setup that fits (this procedure,
+the Turing or two-generation pages, NVIDIA's own driver for Pascal and Volta, or DRMShare where P2P is not possible),
+marks each of its steps done or to do, and prints Ubuntu's commands for what is left. It changes nothing.
 
 ```bash
 curl -sO https://raw.githubusercontent.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/main/tools/which-setup.py && python3 which-setup.py
