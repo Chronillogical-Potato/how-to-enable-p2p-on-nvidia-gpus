@@ -32,6 +32,10 @@ The test rig:
 Software: Ubuntu 26.04.1, kernel 7.0.0-44-generic, driver 615.71.09 with the fork at `25c929e`, CUDA 13.5, aikitoria's
 repository at `efed674`.
 
+Route 1, CUDA peer access through a patched copy of `libcuda`, is in [procedure.md](procedure.md): the boxes marked
+*Two generations* in steps 14 and 15. This page explains why CUDA refuses the pair, and has route 2, the results and how
+to undo it.
+
 ## Why CUDA says no
 
 With the fork's driver and P2P switched on, the kernel driver offers P2P for this pair: `nvidia-smi topo -p2p r` shows
@@ -39,7 +43,7 @@ With the fork's driver and P2P switched on, the kernel driver offers P2P for thi
 architecture (`0x160` Turing, `0x170` Ampere) and allows peer access only between matching ones. Faking the
 architecture does not help: CUDA derives the compute capability from it too (the RTX 3060 then shows up as `sm_75`),
 and cannot even create a context on the faked card. Two different chips of the *same* architecture are a smaller
-problem, solved by the shim in [turing.md T5](turing.md#t5-cuda-and-the-integrity-test).
+problem, solved by the shim in [turing.md T5](procedure.md#t5-cuda-and-the-integrity-test).
 
 The fork's own pair check knows this and says so:
 
@@ -54,7 +58,7 @@ The fork's own pair check knows this and says so:
    615, IOMMU in passthrough mode, CUDA 13.5, the fork at the pinned commit, the build, `contrib/config.sh` with both
    cards' addresses, the initramfs fix.
 2. For the Turing card: [procedure.md step 4b](procedure.md#4b-a-bar1-at-least-as-large-as-each-cards-memory), the bigger memory window at every boot, with
-   [turing.md T2](turing.md#t2-add-the-usb-c-pre-step) before its reboot. `geforce-bar1-resize` records the RTX 3060
+   [turing.md T2](procedure.md#t2-add-the-usb-c-pre-step) before its reboot. `geforce-bar1-resize` records the RTX 3060
    too and leaves it alone: its firmware already gives it a window larger than its memory. Step 4b sets
    `DRIVER_OPTION=on`, so the tool writes `RMForceStaticBar1=0` for the RTX 3060 as well, which
    [procedure.md step 11b](procedure.md#11b-driver-dynamic-bar1-for-each-card-rmforcestaticbar10) needs for every card
@@ -95,117 +99,6 @@ grep -E '^RegistryDwords' /proc/driver/nvidia/params
 Expected: `RegistryDwords: "RMPeerIoMemBar1=1"`, and the per-device line with `RMDynBar1P2PEnable=1` for both cards.
 
 ## Route 1: CUDA peer access through a patched copy of libcuda
-
-### M2. Patch a copy of libcuda
-
-[aikitoria's fork](https://github.com/aikitoria/open-gpu-kernel-modules) of the open driver ships a script that
-patches `libcuda` for P2P between generations. It is a pinned submodule of this repository:
-
-```bash
-cd ~/how-to-enable-p2p-on-nvidia-gpus
-git submodule update --init tools/aikitoria-open-gpu-kernel-modules
-```
-
-It finds four comparisons in `libcuda` (the GPU code at offset `0xc50` of two devices, equal or one of a few allowed
-pairs) and turns each `je` (`0x74`) into a `jmp` (`0xeb`), so every pair counts as compatible. It refuses if a
-pattern is not found exactly once. Written for driver 615.78.08, all four patterns match 615.71.09 too.
-
-Patch a **copy**, never the system library:
-
-```bash
-mkdir -p ~/libcuda-p2p
-cp "$(readlink -f /usr/lib/x86_64-linux-gnu/libcuda.so.1)" ~/libcuda-p2p/libcuda.so.1
-python3 ~/how-to-enable-p2p-on-nvidia-gpus/tools/aikitoria-open-gpu-kernel-modules/patch-libcuda-p2p.py ~/libcuda-p2p/libcuda.so.1
-```
-
-Expected (615.71.09):
-
-```
-applied: can-access predicate at 0x31ce26
-applied: compatibility predicate at 0x31d031
-applied: peer-device selection at 0x4b8664
-applied: peer setup at 0x31cf2b
-```
-
-A program uses the copy only when you start it with `LD_LIBRARY_PATH=~/libcuda-p2p`. Everything else keeps the
-system library. This is a modified NVIDIA binary: use it only on your own machine, and patch a new copy after every
-driver update (the script refuses when a pattern no longer matches).
-
-### M3. Check peer access
-
-```bash
-~/how-to-enable-p2p-on-nvidia-gpus/tools/p2p_access
-LD_LIBRARY_PATH=~/libcuda-p2p ~/how-to-enable-p2p-on-nvidia-gpus/tools/p2p_access
-```
-
-Expected: `NO` both ways with the system library, `YES` both ways with the copy.
-
-### M4. Integrity test
-
-`p2p-check.sh --integrity` skips a pair it calls unsupported (`SKIP`, then `FAIL integrity: no pair was tested`), so
-run the test itself, with the copy:
-
-```bash
-cd ~/geforce-dynbar1-p2p/contrib/integrity
-[ -x p2p-integrity ] || ./build.sh
-LD_LIBRARY_PATH=~/libcuda-p2p ./p2p-integrity --pair 0000:04:00.0 0000:2b:00.0 --max-mib 4096
-```
-
-Use your own two addresses. It runs as your normal user. The last line must be `RESULT PASS`. On the test rig, in 10.5
-minutes:
-
-```
-cudaDeviceCanAccessPeer: A->B 1, B->A 1; P2P access attribute: A->B 1, B->A 1
-bandwidth (cudaMemcpyPeerAsync, 256 MiB x 20, contents checked): A->B 3.28 GB/s, B->A 2.93 GB/s, both ways at once 5.49 GB/s
-RESULT PASS 0000:04:00.0 0000:2b:00.0 max-mib 4096 cases 264 transfers 2112 copied 1403.6 GiB
-```
-
-Check the kernel log afterwards: no `Xid`, `AER` or `DMAR` lines.
-
-### M5. NCCL, PyTorch, vLLM
-
-Start them with `LD_LIBRARY_PATH=~/libcuda-p2p` and NCCL picks P2P by itself. Build NCCL and `nccl-tests` for both
-architectures, as in [benchmarks.md](benchmarks.md#4-nccl-and-nccl-tests) but with two `-gencode` entries:
-
-```bash
-cd ~/how-to-enable-p2p-on-nvidia-gpus/tools
-GEN="-gencode=arch=compute_75,code=sm_75 -gencode=arch=compute_86,code=sm_86"
-make -C nccl clean && make -C nccl -j"$(nproc)" src.build NVCC_GENCODE="$GEN"
-make -C nccl-tests clean && make -C nccl-tests -j"$(nproc)" MPI=0 NCCL_HOME="$PWD/nccl/build" NVCC_GENCODE="$GEN"
-```
-
-```bash
-LD_LIBRARY_PATH=~/libcuda-p2p:$PWD/nccl/build/lib ./nccl-tests/build/all_reduce_perf -b 8 -e 1G -f 2 -g 2
-```
-
-```bash
-NCCL_P2P_DISABLE=1 LD_LIBRARY_PATH=~/libcuda-p2p:$PWD/nccl/build/lib ./nccl-tests/build/all_reduce_perf -b 8 -e 1G -f 2 -g 2
-```
-
-Both runs check every result (the `#wrong` column must stay 0). With `NCCL_DEBUG=INFO` the first one logs
-`via P2P/direct` (one process drives both cards; PyTorch's separate processes log `via P2P/CUMEM`), the second
-`via SHM/direct`. On an Intel CPU the first one goes `via SHM` too unless `NCCL_P2P_LEVEL=PHB` is set
-([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With both cards on CPU
-lanes, also set `NCCL_P2P_READ_ENABLE=1` (each card reads from the other instead of writing: about 6 % faster on two
-RTX 3090s, [troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1); not measured on a Turing + Ampere pair, so compare with and
-without); with a card behind the chipset, as on this test rig, leave it off (43 % slower there). On the test rig, NCCL
-2.32.6, bus bandwidth:
-
-| `all_reduce_perf` | 1 MiB | 64 MiB | 1 GiB |
-|---|---|---|---|
-| With the copy: `via P2P/direct` | 2.57 GB/s | 2.72 GB/s | **2.74 GB/s** |
-| With the copy and `NCCL_P2P_DISABLE=1`: `via SHM/direct` | 1.75 GB/s | 1.84 GB/s | 1.92 GB/s |
-| Without the copy (system `libcuda`): `via SHM/direct` | 1.75 GB/s | 1.84 GB/s | 1.91 GB/s |
-
-Small messages gain nothing: up to 1 KiB an all-reduce takes 12-15 µs either way.
-
-vLLM's tensor parallelism across a Turing and an Ampere card needs two settings, P2P or not: `--dtype float16` (Turing
-has no bf16) and `--attention-backend TRITON_ATTN`. Otherwise vLLM picks FlashAttention from the first card, the Turing
-card's worker fails ("FlashAttention only supports Ampere GPUs"), and the engine waits forever without an error. A 6 GB
-Turing card may also need `--gpu-memory-utilization 0.9` to keep room for its KV cache. Seen with vLLM 0.34.0 on an RTX
-2060 + RTX 3090 (2026-11-29, through host memory and through
-[DRMShare's NCCL fork](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#one-process-per-gpu-pytorch-vllm-torchrun-mpirun));
-vLLM with this guide's patched `libcuda` was not run.
 
 ## Route 2: I/O memory, without CUDA peer access
 
@@ -277,6 +170,17 @@ sudo env LD_LIBRARY_PATH=$HOME/libcuda-p2p CUDA_DEVICE_ORDER=PCI_BUS_ID ./p2p_io
 - vLLM across the two cards (two architectures in one tensor-parallel group).
 - Other mixed pairs: one more in the outside report below (RTX 2070 + RTX 3060). For RTX 30, 40 and 50 cards,
   aikitoria's fork documents P2P between generations with the same `libcuda` patch.
+
+## Steps moved to the procedure
+
+Sections that were on this page, for older links:
+
+| Step | Now in |
+|---|---|
+| <a id="m2-patch-a-copy-of-libcuda"></a>M2. Patch a copy of libcuda | [procedure.md](procedure.md#m2-patch-a-copy-of-libcuda) |
+| <a id="m3-check-peer-access"></a>M3. Check peer access | [procedure.md](procedure.md#m3-check-peer-access) |
+| <a id="m4-integrity-test"></a>M4. Integrity test | [procedure.md](procedure.md#m4-integrity-test) |
+| <a id="m5-nccl-pytorch-vllm"></a>M5. NCCL, PyTorch, vLLM | [procedure.md](procedure.md#m5-nccl-pytorch-vllm) |
 
 ## Moved from this page
 

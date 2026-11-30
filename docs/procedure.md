@@ -34,8 +34,8 @@ the modules are swapped. How each step was verified: [results](results/README.md
 
 ## The procedure in short
 
-For RTX 30 cards (GA102). Turing cards need the extra steps in [turing.md](turing.md). Pascal and Volta cards use
-NVIDIA's stock driver instead: [pascal-and-volta.md](pascal-and-volta.md).
+For RTX 30 cards (GA102). Turing cards, two generations and three or more cards follow the same steps, with the
+boxes marked for them. Pascal and Volta cards use NVIDIA's stock driver instead: [pascal-and-volta.md](pascal-and-volta.md).
 
 1. BIOS ([procedure step 1](#1-bios)): **Above 4G Decoding on** (without it no BAR1 above 256 MB, so
    no P2P), Resizable BAR (*Re-Size BAR Support*) on if the BIOS has it, Secure Boot off. BAR1 must be at least VRAM: a
@@ -58,11 +58,17 @@ NVIDIA's stock driver instead: [pascal-and-volta.md](pascal-and-volta.md).
 
 ## What you need
 
-- Two GA102 GeForce cards (RTX 3080 / 3080 Ti / 3090 / 3090 Ti). Tested with two RTX 3090s, and with an RTX 3080
-  12 GB + RTX 3080 10 GB (a mixed pair works). Three or more cards: [three-cards.md](three-cards.md). Other chips are opt-in upstream; see its README. **Turing cards (RTX 20
-  / GTX 16):** follow [turing.md](turing.md), which uses some of the steps below. GTX 10 (Pascal), Volta (V100) and older
-  cannot use the patched driver: the open kernel modules do not run on them. What works for them with NVIDIA's stock
-  driver: [pascal-and-volta.md](pascal-and-volta.md).
+- Two or more GeForce cards that run on NVIDIA's open driver: GA102 (RTX 3080 / 3080 Ti / 3090 / 3090 Ti), tested
+  with two RTX 3090s and with an RTX 3080 12 GB + RTX 3080 10 GB (a mixed pair works).
+  - **Turing cards (RTX 20 / GTX 16)** follow this page too; the boxes marked *Turing* add what they need (steps 4b,
+    14, 15 and 16). Background and results: [turing.md](turing.md).
+  - **Two generations** (a Turing card with an Ampere one): this page, plus the boxes marked *Two generations* in steps
+    14 and 15. Background, and a second route without CUDA peer access: [mixed-generations.md](mixed-generations.md).
+  - **Three or more cards**: the commands below take every card; step 15 has the one NCCL setting they need. Results:
+    [three-cards.md](three-cards.md).
+  - Other Ampere chips and RTX 40 cards are opt-in upstream; see its README.
+  - GTX 10 (Pascal), Volta (V100) and older cannot use the patched driver: the open kernel modules do not run on them.
+    What works for them with NVIDIA's stock driver: [pascal-and-volta.md](pascal-and-volta.md).
 - A board that carries the traffic between the two slots. Both cards on CPU lanes is best; a chipset slot works with
   limits; cards behind a mining board's PCIe switches do not get P2P. What is known per board:
   [boards.md](boards.md).
@@ -312,7 +318,7 @@ for a 24 GB card (`VAL=8` and 16384 MiB for 10 and 12 GB, `VAL=7` and 8192 MiB f
 4 GB), or `resize-only to ...` for a card that already lists the size. A card behind a chipset or other PCIe switch
 also prints `behind a PCIe switch: yes`: on RTX 30 cards the kernel grew the windows by itself
 ([three-cards.md](three-cards.md#bar1-on-cards-without-resizable-bar)); Turing cards need
-[turing.md T2](turing.md#t2-add-the-usb-c-pre-step) first.
+[turing.md T2](#t2-add-the-usb-c-pre-step) first.
 
 Install it with the layout module off, dry run first. The installer records each card's memory while the driver runs
 (step 3), so the next boot enlarges it. If the cards already have the large window in this boot (resized by hand
@@ -340,7 +346,37 @@ The resize has to run before the NVIDIA driver loads. On a fresh 26.04 install d
 initramfs (the 615 install does it again), so it loads first, and the resize logs `already bound to nvidia, skip`: do
 [step 16a](#16a-keep-the-nvidia-driver-out-of-the-initramfs) now, before the reboot.
 
-**Turing cards (RTX 20, GTX 16):** add the USB-C pre-step now ([turing.md T2](turing.md#t2-add-the-usb-c-pre-step)).
+<details>
+<summary><b>Turing cards (RTX 20, GTX 16): add the USB-C pre-step now</b></summary>
+
+#### T2. Add the USB-C pre-step
+
+RTX 20 and GTX 16 cards have a USB-C controller (and a UCSI function) next to the GPU. Their address ranges sit in
+the same window as the GPU's BAR1, and the kernel refuses to grow a window that holds another device's range: the
+resize fails with `No space left on device`. Remove those two functions first and the kernel's own resize grows every
+window up to the root port by itself, also behind the B550 chipset, and without touching the chipset's other devices
+(network, SATA, USB).
+
+[`tools/turing/gpu-usbc-off`](../tools/turing/gpu-usbc-off) does exactly that: it removes only NVIDIA functions of
+class USB xHCI (`0c0330`) or UCSI (`0c8000`) that share a slot with an NVIDIA GPU. Run it before the resize tool,
+through a systemd drop-in (the tool's own files stay unchanged):
+
+```bash
+cd ~/how-to-enable-p2p-on-nvidia-gpus
+sudo install -m 0755 tools/turing/gpu-usbc-off /usr/local/sbin/gpu-usbc-off
+sudo mkdir -p /etc/systemd/system/geforce-bar1-resize.service.d
+printf '[Service]\nExecStartPre=/usr/local/sbin/gpu-usbc-off\n' | sudo tee /etc/systemd/system/geforce-bar1-resize.service.d/10-gpu-usbc-off.conf
+sudo systemctl daemon-reload
+```
+
+Side effect: the cards' USB-C ports do not work while this is in place.
+
+Larger windows on Turing are not new in themselves. [NvStrapsReBar](https://github.com/terminatorul/NvStrapsReBar)
+does it by flashing a modified UEFI onto the motherboard, cmp50hx-unlock with kernel and firmware patches, and
+geforce-bar1-resize alone already reached 4 GB on a user's GTX 1650. What T2 adds is a way to make room where the
+resize fails for lack of it: no flashing, no kernel patches and no boot options, even behind a chipset.
+
+</details>
 
 Reboot and check:
 
@@ -717,6 +753,145 @@ Since fork commit `21f0c27` the output also counts the pairs, `integrity: 1 pair
 peer access)`, and a run that tests no pair ends in a `FAIL` line instead of `ALL PASS`. A `SKIP` or `NOT RUN` line for
 your pair means it was not tested: the script names the reason.
 
+<details>
+<summary><b>Turing cards: two different chips need a shim for CUDA</b></summary>
+
+#### T5. CUDA, and the integrity test
+
+```bash
+~/how-to-enable-p2p-on-nvidia-gpus/tools/p2p_access
+```
+
+Two identical Turing chips should print `YES` here: go straight to the integrity test below, without the shim.
+
+A pair of **different** chips prints `NO` although the driver says `OK`. The kernel driver really does report P2P
+as supported: traced on the test rig, its capability answer to CUDA was `0x2043` (reads, writes, PCIe, PCIe-BAR1) for
+both directions. But NVIDIA's closed CUDA library, libcuda, refuses peer access between GPUs whose chip
+*implementation* differs. It reads that from each GPU through the driver call `MC_GET_ARCH_INFO`: architecture
+`0x160` (Turing) for both, implementation `0x4` (TU104) for the RTX 2060 and `0x8` (TU116) for the 1650 SUPER.
+
+[`tools/turing/chipid-shim.c`](../tools/turing/chipid-shim.c) is a small preload library that rewrites that one answer
+inside one process, so libcuda sees one chip. It changes nothing in the kernel, the driver or the GPUs, and does
+nothing unless you set `P2P_CHIP_IMPL_MAP=ARCH:FROM:TO`. Build it and look up your values:
+
+```bash
+cd ~/how-to-enable-p2p-on-nvidia-gpus/tools/turing
+gcc -O2 -shared -fPIC chipid-shim.c -o libchipid-shim.so -ldl
+P2P_CHIP_IMPL_VERBOSE=1 LD_PRELOAD=$PWD/libchipid-shim.so ../p2p_access
+```
+
+```
+chipid-shim: GPU object 0x5c000003 architecture 0x160 implementation 0x4
+chipid-shim: GPU object 0x5c00000a architecture 0x160 implementation 0x8
+GPU 0 -> GPU 1: NO
+```
+
+Map one implementation to the other (here TU116 `0x8` to TU104 `0x4`) and check again:
+
+```bash
+P2P_CHIP_IMPL_MAP=0x160:0x8:0x4 LD_PRELOAD=$PWD/libchipid-shim.so ../p2p_access
+```
+
+Expected: `YES` both ways. Now the real test, with the shim (or without it, for two identical chips):
+
+```bash
+cd ~/geforce-dynbar1-p2p
+sudo env P2P_CHIP_IMPL_MAP=0x160:0x8:0x4 LD_PRELOAD=$HOME/how-to-enable-p2p-on-nvidia-gpus/tools/turing/libchipid-shim.so contrib/p2p-check.sh --integrity
+```
+
+The last line must be `ALL PASS`. Cards with 4 GB skip the 4 GB sizes (`skip malloc 4 GiB: ... MiB free`), so the
+run has 240 cases instead of 264. The end of the Turing test rig's run after T6 (step 16), in the boot setup:
+
+```
+skip malloc 4 GiB: 5655 MiB free on A, 3654 MiB on B
+skip cumem  4 GiB: 5655 MiB free on A, 3654 MiB on B
+bandwidth (cudaMemcpyPeerAsync, 256 MiB x 20, contents checked): A->B 3.28 GB/s, B->A 2.93 GB/s, both ways at once 5.49 GB/s
+RESULT PASS 0000:04:00.0 0000:2b:00.0 max-mib 4096 cases 240 transfers 1920 copied 636.0 GiB
+PASS integrity 0000:04:00.0 <-> 0000:2b:00.0 (max-mib 4096, 240 cases)
+note: a run below --max-mib 4096 (264 cases) does not count for p2p-enable.sh
+```
+
+The run on the trial load before it passed the same way (3.28 / 2.95 / 5.52 GB/s). Each took just under 5 minutes,
+and the kernel log had no Xid, AER or DMAR errors. The note in the last line is why T6 needs `--skip-integrity`.
+
+**The shim is a workaround, not a fix.** libcuda may use the chip implementation for more than this check. On the
+test rig the integrity test, `p2pBandwidthLatencyTest`, `nvbandwidth` and NCCL all ran clean with it, but that is one
+pair. Use it only for the programs that need P2P, never in `/etc/ld.so.preload`, and repeat the integrity test after
+any driver update.
+
+</details>
+
+<details>
+<summary><b>Two generations (Turing + Ampere): CUDA peer access through a patched copy of libcuda</b></summary>
+
+#### M2. Patch a copy of libcuda
+
+[aikitoria's fork](https://github.com/aikitoria/open-gpu-kernel-modules) of the open driver ships a script that
+patches `libcuda` for P2P between generations. It is a pinned submodule of this repository:
+
+```bash
+cd ~/how-to-enable-p2p-on-nvidia-gpus
+git submodule update --init tools/aikitoria-open-gpu-kernel-modules
+```
+
+It finds four comparisons in `libcuda` (the GPU code at offset `0xc50` of two devices, equal or one of a few allowed
+pairs) and turns each `je` (`0x74`) into a `jmp` (`0xeb`), so every pair counts as compatible. It refuses if a
+pattern is not found exactly once. Written for driver 615.78.08, all four patterns match 615.71.09 too.
+
+Patch a **copy**, never the system library:
+
+```bash
+mkdir -p ~/libcuda-p2p
+cp "$(readlink -f /usr/lib/x86_64-linux-gnu/libcuda.so.1)" ~/libcuda-p2p/libcuda.so.1
+python3 ~/how-to-enable-p2p-on-nvidia-gpus/tools/aikitoria-open-gpu-kernel-modules/patch-libcuda-p2p.py ~/libcuda-p2p/libcuda.so.1
+```
+
+Expected (615.71.09):
+
+```
+applied: can-access predicate at 0x31ce26
+applied: compatibility predicate at 0x31d031
+applied: peer-device selection at 0x4b8664
+applied: peer setup at 0x31cf2b
+```
+
+A program uses the copy only when you start it with `LD_LIBRARY_PATH=~/libcuda-p2p`. Everything else keeps the
+system library. This is a modified NVIDIA binary: use it only on your own machine, and patch a new copy after every
+driver update (the script refuses when a pattern no longer matches).
+
+#### M3. Check peer access
+
+```bash
+~/how-to-enable-p2p-on-nvidia-gpus/tools/p2p_access
+LD_LIBRARY_PATH=~/libcuda-p2p ~/how-to-enable-p2p-on-nvidia-gpus/tools/p2p_access
+```
+
+Expected: `NO` both ways with the system library, `YES` both ways with the copy.
+
+#### M4. Integrity test
+
+`p2p-check.sh --integrity` skips a pair it calls unsupported (`SKIP`, then `FAIL integrity: no pair was tested`), so
+run the test itself, with the copy:
+
+```bash
+cd ~/geforce-dynbar1-p2p/contrib/integrity
+[ -x p2p-integrity ] || ./build.sh
+LD_LIBRARY_PATH=~/libcuda-p2p ./p2p-integrity --pair 0000:04:00.0 0000:2b:00.0 --max-mib 4096
+```
+
+Use your own two addresses. It runs as your normal user. The last line must be `RESULT PASS`. On the test rig, in 10.5
+minutes:
+
+```
+cudaDeviceCanAccessPeer: A->B 1, B->A 1; P2P access attribute: A->B 1, B->A 1
+bandwidth (cudaMemcpyPeerAsync, 256 MiB x 20, contents checked): A->B 3.28 GB/s, B->A 2.93 GB/s, both ways at once 5.49 GB/s
+RESULT PASS 0000:04:00.0 0000:2b:00.0 max-mib 4096 cases 264 transfers 2112 copied 1403.6 GiB
+```
+
+Check the kernel log afterwards: no `Xid`, `AER` or `DMAR` lines.
+
+</details>
+
 ## 15. Quick checks with the test programs
 
 From the guide checkout of step 6:
@@ -757,12 +932,133 @@ the program; `python3 tools/which-setup.py` prints the ones that fit your machin
   other instead of writing into it. On two RTX 3090s on CPU lanes of an AMD X570 that made large all-reduces 19 %
   faster and vLLM's prompts and GPT training about 6 % faster, every result the same ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
   **With a card behind the chipset, leave it off**: it applies to every pair, and through the X570's chipset it made
-  large all-reduces 43 % slower. This page's test rig has GPU0 in the B550's chipset slot, so it stays off there.
+  large all-reduces 43 % slower. The test rig has GPU0 in the B550's chipset slot, so it stays off there.
   Measured on that one AMD board; on an Intel board compare with and without first
   ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)).
 - **An Intel CPU, or three or more cards on an AMD CPU:** NCCL goes through host RAM despite P2P until
   `NCCL_P2P_LEVEL` allows it: `PHB` on Intel, `PHB` or `SYS` with three cards on one AMD socket
   ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
+
+### llama.cpp: build it with NCCL
+
+For one model split across several cards (llama.cpp's tensor parallelism, `-sm tensor`), build llama.cpp with NCCL. That is the biggest single step for llama.cpp, with P2P or without:
+
+1. **NCCL**: install NVIDIA's packages, or build it ([NVIDIA/nccl](https://github.com/NVIDIA/nccl): `make src.build
+   NVCC_GENCODE="-gencode=arch=compute_86,code=sm_86"` with your cards' compute capabilities). A Tesla V100 needs a CUDA
+   12 toolkit and an NCCL built with it: CUDA 13 dropped Volta.
+2. **llama.cpp**: `cmake -B build -DGGML_CUDA=ON -DNCCL_ROOT=<nccl>/build` (NCCL is on by default, `GGML_CUDA_NCCL=ON`).
+   CMake must print `Found NCCL`; when it finds none it builds without, saying only `NCCL not found, performance for
+   multiple CUDA GPUs will be suboptimal`.
+3. **Run with `-sm tensor`.** On Linux llama.cpp then adds up through NCCL by default (`GGML_CUDA_ALLREDUCE` picks
+   another way). With P2P on an AMD CPU and three or more cards, NCCL needs `NCCL_P2P_LEVEL=PHB` (one socket) or `SYS`
+   ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With P2P and every
+   card on CPU lanes (none behind the chipset), also `NCCL_P2P_READ_ENABLE=1`: the cards read from each other instead
+   of writing, about 6 % faster on two RTX 3090s ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)); with a
+   card behind the chipset leave it off (43 % slower there).
+   **Cards with different amounts of memory need `-ts` too**: `-sm tensor` gives every card an equal share of each
+   layer (the default layer split divides by free memory instead), so the smaller card fills up first, and llama.cpp's
+   automatic fit (`--fit`, on by default in `llama-server`) does not handle `-sm tensor`. Split by memory, in the order
+   llama.cpp lists the devices when it starts: `-ts 12/8` for a 12 GB card first and an 8 GB card second (`llama-bench`
+   separates the numbers with `/`, `llama-server` with `,`). An outside report with an RTX 3060 12 GB and an RTX 2070
+   8 GB ran out of memory on the 8 GB card with Qwen3-30B-A3B (17.3 GiB) at the even split
+   ([#6](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/6)); a split by memory was not tried there.
+
+NCCL matters most from three cards on. With two cards llama.cpp's own two-card all-reduce comes close (two RTX 3090s
+on CPU lanes, prompt 2048 / generation: 1,668 / 42.8 without NCCL, 1,818 / 42.1 with NCCL and P2P). And only
+`-sm tensor` uses it: llama.cpp's default layer split passes each card's output to the next and adds nothing up.
+
+How much it gains, and llama.cpp-drmshare's tensor-parallel changes: [llama-cpp.md](llama-cpp.md).
+
+<details>
+<summary><b>Turing cards: using it</b></summary>
+
+#### Using it
+
+Run every CUDA program that should use P2P with the two variables, for example:
+
+```bash
+P2P_CHIP_IMPL_MAP=0x160:0x8:0x4 LD_PRELOAD=$HOME/how-to-enable-p2p-on-nvidia-gpus/tools/turing/libchipid-shim.so python3 your_script.py
+```
+
+NCCL picks `via P2P/direct` by itself once CUDA offers peer access (on an Intel CPU only with `NCCL_P2P_LEVEL=PHB`:
+[troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). Two identical chips need
+neither of the two variables. With every card on CPU lanes, also set `NCCL_P2P_READ_ENABLE=1`: each card then reads
+from the other instead of writing into it, about 6 % faster on two RTX 3090s
+([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1); not measured on Turing cards, so compare with and
+without). With a card behind the chipset, as GPU0 on this test rig, leave it off (43 % slower there).
+
+**llama.cpp** uses peer access only with `GGML_CUDA_P2P=1` (checked at llama.cpp `52975342`), or through NCCL when it
+was built with NCCL (CMake prints `NCCL not found` otherwise). **Three or more cards:** `GGML_CUDA_P2P=1` gives every
+card access to all memory of every other card. Up to fork commit `25c929e` the patched driver then let each card map
+only about one card's BAR1 of the others' memory in total: with four RTX 2080 Ti, about 5.3 of 11 GB per card
+([troubleshooting](troubleshooting.md#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them)). The pinned
+`b70b69c` counts per other card instead, which lifts that (checked on three RTX 3090s,
+[three-cards.md](results/setups.md#peer-memory-old-and-new-build)). llama.cpp
+built with NCCL, without `GGML_CUDA_P2P`, does not run into it with any build. With three or more cards, building llama.cpp with
+NCCL matters more than P2P: about 4 times the prompt speed on three RTX 3090s even through host memory
+([three-cards.md](three-cards.md#llamacpp-build-it-with-nccl)).
+
+**vLLM: pass `--disable-custom-all-reduce`.** On the test rig, vLLM's custom all-reduce reset the whole machine with an
+"uncorrected error caused a data fabric sync flood event". The trigger is both GPUs' kernels reading each other's memory
+at the same time, which [`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu) reproduces without vLLM
+([troubleshooting](troubleshooting.md#the-machine-resets-data-fabric-sync-flood)). It may come from this pair being two
+different chips that run through the shim above, or from GPU0 sitting behind the chipset; an outside report with
+identical cards on an Intel board points to the chipset. A second reset on this board needed no shim: the copy engines
+of an RTX 3090 behind the chipset and this RTX 2060 on CPU lanes reading each other's memory at once through Vulkan
+(memory sharing rather than P2P, one run). A pair of identical Turing cards has not been tested. vLLM with NCCL's P2P
+ran clean for an hour. The end-to-end numbers: [benchmarks/vllm](../benchmarks/vllm/README.md).
+
+</details>
+
+<details>
+<summary><b>Two generations: NCCL, PyTorch and vLLM with the patched copy</b></summary>
+
+#### M5. NCCL, PyTorch, vLLM
+
+Start them with `LD_LIBRARY_PATH=~/libcuda-p2p` and NCCL picks P2P by itself. Build NCCL and `nccl-tests` for both
+architectures, as in [benchmarks.md](benchmarks.md#4-nccl-and-nccl-tests) but with two `-gencode` entries:
+
+```bash
+cd ~/how-to-enable-p2p-on-nvidia-gpus/tools
+GEN="-gencode=arch=compute_75,code=sm_75 -gencode=arch=compute_86,code=sm_86"
+make -C nccl clean && make -C nccl -j"$(nproc)" src.build NVCC_GENCODE="$GEN"
+make -C nccl-tests clean && make -C nccl-tests -j"$(nproc)" MPI=0 NCCL_HOME="$PWD/nccl/build" NVCC_GENCODE="$GEN"
+```
+
+```bash
+LD_LIBRARY_PATH=~/libcuda-p2p:$PWD/nccl/build/lib ./nccl-tests/build/all_reduce_perf -b 8 -e 1G -f 2 -g 2
+```
+
+```bash
+NCCL_P2P_DISABLE=1 LD_LIBRARY_PATH=~/libcuda-p2p:$PWD/nccl/build/lib ./nccl-tests/build/all_reduce_perf -b 8 -e 1G -f 2 -g 2
+```
+
+Both runs check every result (the `#wrong` column must stay 0). With `NCCL_DEBUG=INFO` the first one logs
+`via P2P/direct` (one process drives both cards; PyTorch's separate processes log `via P2P/CUMEM`), the second
+`via SHM/direct`. On an Intel CPU the first one goes `via SHM` too unless `NCCL_P2P_LEVEL=PHB` is set
+([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With both cards on CPU
+lanes, also set `NCCL_P2P_READ_ENABLE=1` (each card reads from the other instead of writing: about 6 % faster on two
+RTX 3090s, [troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1); not measured on a Turing + Ampere pair, so compare with and
+without); with a card behind the chipset, as on this test rig, leave it off (43 % slower there). On the test rig, NCCL
+2.32.6, bus bandwidth:
+
+| `all_reduce_perf` | 1 MiB | 64 MiB | 1 GiB |
+|---|---|---|---|
+| With the copy: `via P2P/direct` | 2.57 GB/s | 2.72 GB/s | **2.74 GB/s** |
+| With the copy and `NCCL_P2P_DISABLE=1`: `via SHM/direct` | 1.75 GB/s | 1.84 GB/s | 1.92 GB/s |
+| Without the copy (system `libcuda`): `via SHM/direct` | 1.75 GB/s | 1.84 GB/s | 1.91 GB/s |
+
+Small messages gain nothing: up to 1 KiB an all-reduce takes 12-15 µs either way.
+
+vLLM's tensor parallelism across a Turing and an Ampere card needs two settings, P2P or not: `--dtype float16` (Turing
+has no bf16) and `--attention-backend TRITON_ATTN`. Otherwise vLLM picks FlashAttention from the first card, the Turing
+card's worker fails ("FlashAttention only supports Ampere GPUs"), and the engine waits forever without an error. A 6 GB
+Turing card may also need `--gpu-memory-utilization 0.9` to keep room for its KV cache. Seen with vLLM 0.34.0 on an RTX
+2060 + RTX 3090 (2026-11-29, through host memory and through
+[DRMShare's NCCL fork](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#one-process-per-gpu-pytorch-vllm-torchrun-mpirun));
+vLLM with this guide's patched `libcuda` was not run.
+
+</details>
 
 ### NVIDIA's benchmarks
 
@@ -803,6 +1099,38 @@ Run the check again. It must print `none`. The setting applies to every initramf
 kernels are covered too. Side effect: no early NVIDIA mode setting, so the boot splash and console switch to the
 NVIDIA driver a few seconds later, once the root file system is up. Verified on the fresh 26.04.1 install: the
 initramfs shrank from 130 MB to 40 MB, and the patched driver then loaded at boot.
+
+<details>
+<summary><b>Turing cards: switch P2P on for every boot first</b></summary>
+
+#### T6. Switch P2P on for every boot
+
+```bash
+cd ~/geforce-dynbar1-p2p
+sudo contrib/p2p-enable.sh --dry-run --skip-integrity 0000:04:00.0 0000:2b:00.0
+```
+
+```bash
+sudo contrib/p2p-enable.sh --yes --skip-integrity 0000:04:00.0 0000:2b:00.0
+```
+
+It adds an entry per card (tied to its PCI ids) with `keys=RMDynBar1P2PEnable=1;` to `/etc/geforce-bar1-resize.conf`
+and rewrites the modprobe option file. `--skip-integrity` is needed because its gate wants the full 264-case run,
+which a 4 GB card cannot do; the reduced run above passed.
+
+Then do the boot install ([16b](#16b-install-and-reboot), below), put udev and `nvidia-persistenced` back to Ubuntu's
+defaults ([as below](#put-udev-and-nvidia-persistenced-back-to-ubuntus-defaults)), and reboot. After the reboot:
+
+```bash
+cd ~/geforce-dynbar1-p2p && sudo contrib/p2p-check.sh
+```
+
+Expected: `opted in (on, TU104 + TU116: RMDynBar1P2PEnable=1; ...)` and `SETUP OK, DATA NOT CHECKED` (no data moved:
+the integrity test above checked the data); `nvidia-smi topo -p2p r` shows `OK`, P2P offered. With the shim, `p2p_access` prints `YES`; without it, `NO` (as it should).
+
+</details>
+
+**Two generations:** that route was run as a trial load only; its boot install has not been tested.
 
 ### 16b. Install and reboot
 

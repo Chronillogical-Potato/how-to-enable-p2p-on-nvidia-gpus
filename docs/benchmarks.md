@@ -303,7 +303,7 @@ Every run reported `#wrong` 0 and `Out of bounds values : 0 OK`.
 ## Turing pair: RTX 2060 + GTX 1650 SUPER
 
 Same rig, same two slots, set up with [turing.md](turing.md). Two different Turing chips, so every CUDA program ran
-with the preload shim from [turing.md step T5](turing.md#t5-cuda-and-the-integrity-test); NCCL picked `via P2P/direct`
+with the preload shim from [turing.md step T5](procedure.md#t5-cuda-and-the-integrity-test); NCCL picked `via P2P/direct`
 by itself. The tools were built with `-arch=native` / `sm_75`: in the NCCL commands above use
 `GEN="-gencode=arch=compute_75,code=sm_75"`. If they were built for other cards before, build from clean: `make -C nccl
 clean` and `make -C nccl-tests clean`, and delete `CMakeCache.txt` and `CMakeFiles` in `tools/nvbandwidth`. Otherwise

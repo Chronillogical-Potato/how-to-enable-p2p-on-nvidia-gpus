@@ -1,6 +1,7 @@
 # llama.cpp across several cards
 
-For one model split across several cards. With P2P, or through host RAM where P2P is not possible.
+How much llama.cpp gains from NCCL and P2P, and the tensor-parallel changes of a llama.cpp copy. The steps to build
+and run it are in [procedure.md step 15](procedure.md#llamacpp-build-it-with-nccl).
 
 ## llama.cpp: build it with NCCL
 
@@ -14,29 +15,8 @@ copies one after another. It needs no patched driver and works through host RAM 
 | 3x RTX 3090 on an EPYC 7302, each at PCIe 4.0 x16 on CPU lanes, Qwen3.8-27B **Q4_K_M**, `-ub 2048` (outside report, [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)) | 795 / 41.4 | 860 / 67.5 | 2,742 / 72.3 (`NCCL_P2P_LEVEL=PHB` or `SYS`; unset: 848 / 67.2, no P2P) |
 | Tesla V100 (PCIe 3.0 x4, chipset slot) + RTX 3090 (PCIe 4.0 x16) (no P2P possible: two generations) | 647 / 34.7 (llama.cpp's own all-reduce) | 720 / 33.2 | |
 
-1. **NCCL**: install NVIDIA's packages, or build it ([NVIDIA/nccl](https://github.com/NVIDIA/nccl): `make src.build
-   NVCC_GENCODE="-gencode=arch=compute_86,code=sm_86"` with your cards' compute capabilities). A Tesla V100 needs a CUDA
-   12 toolkit and an NCCL built with it: CUDA 13 dropped Volta.
-2. **llama.cpp**: `cmake -B build -DGGML_CUDA=ON -DNCCL_ROOT=<nccl>/build` (NCCL is on by default, `GGML_CUDA_NCCL=ON`).
-   CMake must print `Found NCCL`; when it finds none it builds without, saying only `NCCL not found, performance for
-   multiple CUDA GPUs will be suboptimal`.
-3. **Run with `-sm tensor`.** On Linux llama.cpp then adds up through NCCL by default (`GGML_CUDA_ALLREDUCE` picks
-   another way). With P2P on an AMD CPU and three or more cards, NCCL needs `NCCL_P2P_LEVEL=PHB` (one socket) or `SYS`
-   ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With P2P and every
-   card on CPU lanes (none behind the chipset), also `NCCL_P2P_READ_ENABLE=1`: the cards read from each other instead
-   of writing, about 6 % faster on two RTX 3090s ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)); with a
-   card behind the chipset leave it off (43 % slower there).
-   **Cards with different amounts of memory need `-ts` too**: `-sm tensor` gives every card an equal share of each
-   layer (the default layer split divides by free memory instead), so the smaller card fills up first, and llama.cpp's
-   automatic fit (`--fit`, on by default in `llama-server`) does not handle `-sm tensor`. Split by memory, in the order
-   llama.cpp lists the devices when it starts: `-ts 12/8` for a 12 GB card first and an 8 GB card second (`llama-bench`
-   separates the numbers with `/`, `llama-server` with `,`). An outside report with an RTX 3060 12 GB and an RTX 2070
-   8 GB ran out of memory on the 8 GB card with Qwen3-30B-A3B (17.3 GiB) at the even split
-   ([#6](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/6)); a split by memory was not tried there.
-
-NCCL matters most from three cards on. With two cards llama.cpp's own two-card all-reduce comes close (two RTX 3090s
-on CPU lanes, prompt 2048 / generation: 1,668 / 42.8 without NCCL, 1,818 / 42.1 with NCCL and P2P). And only
-`-sm tensor` uses it: llama.cpp's default layer split passes each card's output to the next and adds nothing up.
+How to build and run it, with the NCCL settings for your machine:
+[procedure.md step 15](procedure.md#llamacpp-build-it-with-nccl).
 
 ### More speed: tensor-parallel changes in a llama.cpp copy (experimental)
 

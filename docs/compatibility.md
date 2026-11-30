@@ -31,7 +31,7 @@ So far `OK` was wrong in all of these cases, most of them without any error:
 | kernel reads of the other card return wrong data; copies and writes are byte-exact | two CPU root ports of an Intel client CPU (Core i7-11700K on a Z590), with the driver forcing reads on | 2x RTX 3090 (outside report, [geforce-dynbar1-p2p#9](https://github.com/noon-at-cgn/geforce-dynbar1-p2p/issues/9)); NVIDIA: Intel client CPUs support only P2P writes ([#1253](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1253)); the pinned driver refuses such pairs since fork commit `e067c4a` |
 | the first copy loses all its data | cards behind a mining board's PCIe switches, P2P forced on | 9x P106-090 ([pascal-and-volta](pascal-and-volta.md#the-test-on-a-mining-box-the-driver-said-yes-the-hardware-said-no)) |
 | byte-exact, but about 25 times slower than through host RAM | cards on two CPU sockets of a Xeon E7 v4 server | 5x RTX 2080 Ti (outside report) ([troubleshooting](troubleshooting.md#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory)) |
-| CUDA gives no peer access at all | two different Turing chips; two GPU generations | RTX 2060 + GTX 1650 SUPER, RTX 2060 + RTX 3060 ([turing.md T5](turing.md#t5-cuda-and-the-integrity-test), [mixed-generations](mixed-generations.md#why-cuda-says-no)) |
+| CUDA gives no peer access at all | two different Turing chips; two GPU generations | RTX 2060 + GTX 1650 SUPER, RTX 2060 + RTX 3060 ([turing.md T5](procedure.md#t5-cuda-and-the-integrity-test), [mixed-generations](mixed-generations.md#why-cuda-says-no)) |
 
 What does prove it:
 

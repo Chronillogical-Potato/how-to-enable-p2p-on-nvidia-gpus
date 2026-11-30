@@ -75,7 +75,7 @@ sudo scripts/geforce-bar1-resize check --vram 24G 0000:04:00.0
 ```
 
 The note did not apply here: the kernel grew the chipset's windows by itself. Probably because an RTX 3090 has no USB-C
-function next to the GPU, which is what blocked the Turing cards ([turing.md T2](turing.md#t2-add-the-usb-c-pre-step)).
+function next to the GPU, which is what blocked the Turing cards ([turing.md T2](procedure.md#t2-add-the-usb-c-pre-step)).
 The tool lists every card but the RTX 3080 20GB as untested; on the 3090 it verified every step as it ran.
 
 **How it was run here.** The tool normally runs at every boot, before the driver loads

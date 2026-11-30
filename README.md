@@ -2,38 +2,13 @@
 
 This guide turns on GPU-to-GPU peer-to-peer (P2P) over PCIe for GeForce cards on Ubuntu 26.04. With P2P, one card
 copies straight into the other's memory instead of through host RAM. CUDA, NCCL, PyTorch and vLLM then use it with no
-change.
-
-NVIDIA's stock GeForce driver offers no peer access: `nvidia-smi topo -p2p r` says `GNS`, and `cudaDeviceCanAccessPeer`
-returns 0. The guide swaps NVIDIA's open kernel modules for a patched build of the same version, 615.71.09:
-[Cinderella-Man/geforce-dynbar1-p2p](https://github.com/Cinderella-Man/geforce-dynbar1-p2p). That is a fork of
-[noon-at-cgn/geforce-dynbar1-p2p](https://github.com/noon-at-cgn/geforce-dynbar1-p2p) with the two fixes Ubuntu 26.04
-and Linux 7.0 need. The user-space driver (`libcuda`, `nvidia-smi`) stays Ubuntu's own package.
-
-It uses Ubuntu 26.04's packaged NVIDIA driver 615 and CUDA 13.5. Verified on two RTX 3090s and on two RTX 3080s. With
-extra steps it works on an RTX 2060 + GTX 1650 SUPER (Turing) and on an RTX 2060 + RTX 3060 (two generations): those routes
-are marked experimental. Pascal and Volta cards get P2P from NVIDIA's own driver 580.
+change. It was tested and works on two RTX 3090s and on two RTX 3080s. Turing cards and pairs of two generations work
+too, and are marked experimental.
 
 ## Which path is yours
 
-| Your cards | Follow |
-|---|---|
-| RTX 3080, 3080 Ti, 3090, 3090 Ti (GA102, Ampere) | [procedure.md](docs/procedure.md): the patched driver. **Verified.** |
-| RTX 20, GTX 16 (Turing) | procedure.md, then [turing.md](docs/turing.md). **Works, experimental.** |
-| GTX 10, P106 / P104 (Pascal); Tesla V100 (Volta) | [pascal-and-volta.md](docs/pascal-and-volta.md): NVIDIA's stock driver 580, no patch. **Verified.** |
-| Two generations, such as an RTX 2060 + RTX 3060 | procedure.md, then [mixed-generations.md](docs/mixed-generations.md). **Works, experimental.** |
-| RTX 3050 to 3070 Ti, RTX 40 | procedure.md, then [the fork's opt-in per card](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips). Not tested. |
-| RTX 50 (Blackwell) | NVIDIA's own driver, which offers BAR1 P2P. 16 GB cards need static BAR1 forced first ([troubleshooting](docs/troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)). Not tested here. |
-| A Tesla V100 or a Pascal card with another generation; Vulkan programs | No P2P route: [DRMShare](#when-p2p-is-not-possible-drmshare), below. |
-
-Three or more cards: [three-cards.md](docs/three-cards.md). Every setup tried so far, outside reports included:
-[compatibility.md](docs/compatibility.md).
-
-The **motherboard** decides whether the traffic gets through and how fast. Both cards on CPU lanes is best. A chipset
-slot works with limits, and cheap PCIe switches do not work. On a server with several CPU sockets, the cards that
-exchange data belong on one socket. What is known per board: [boards.md](docs/boards.md).
-
-`tools/which-setup.py` asks these questions of your machine and lists the steps left. It changes nothing:
+`tools/which-setup.py` looks at your cards and the slots they sit in. It tells you which setup fits each pair of cards
+and lists the steps left. It changes nothing:
 
 ```bash
 curl -sO https://raw.githubusercontent.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/main/tools/which-setup.py && python3 which-setup.py
@@ -46,6 +21,22 @@ first YES names the fastest setup: CUDA P2P where it is possible, DRMShare and i
 through system RAM where neither works.
 
 [![Running or training LLMs on two or more NVIDIA GPUs: which setup?](docs/assets/which-setup/which-setup.png)](docs/assets/which-setup/which-setup.png)
+
+<a id="documents"></a><a id="the-procedure-in-short"></a><a id="llamacpp-build-it-with-nccl"></a><a id="more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental"></a>
+## Set it up
+
+[docs/procedure.md](docs/procedure.md) takes you from a fresh Ubuntu 26.04 install to P2P working and your programs
+using it, with a check after each step. [Its first section](docs/procedure.md#the-procedure-in-short) is the whole
+procedure in nine lines. It covers RTX 30 cards, Turing cards, pairs of two generations and three or
+more cards: where a step differs, a box marked for those cards says so. It ends with llama.cpp built with NCCL, the
+biggest single step for one model across several cards: on three RTX 3090s that took prompts from about 350 to 1,370
+tokens/s through host RAM, and to 1,700 with P2P.
+
+Pascal (GTX 10, P106) and Volta (Tesla V100) cards run on NVIDIA's own driver 580, with no patch: follow
+[pascal-and-volta.md](docs/pascal-and-volta.md) instead. If the script or the picture names DRMShare, see
+[below](#when-p2p-is-not-possible-drmshare).
+
+Whatever the cards, the **motherboard** decides whether the traffic gets through and how fast: [boards.md](docs/boards.md).
 
 ## `OK` is not proof
 
@@ -81,13 +72,6 @@ DRMShare does not get around the board: where the board drops peer traffic, noth
 tested: [compatibility.md](docs/compatibility.md#when-p2p-is-not-possible-what-drmshare-tested). How its NCCL fork
 compares with P2P: [results](docs/results/README.md#drmshares-nccl-fork-against-p2p).
 
-<a id="llamacpp-build-it-with-nccl"></a><a id="more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental"></a>
-## llama.cpp across several cards
-
-For one model split across several cards, build llama.cpp with NCCL first. That is the biggest single step, with or
-without P2P. On three RTX 3090s it took prompts from about 350 to 1,370 tokens/s through host RAM, and to 1,700 with
-P2P. The steps, and the tensor-parallel changes of a llama.cpp copy: [docs/llama-cpp.md](docs/llama-cpp.md).
-
 <a id="what-p2p-changed-on-that-rig"></a>
 ## What P2P changed on the test rig
 
@@ -105,20 +89,27 @@ whole workload: on the Turing pair vLLM generated 1 % faster. Every number: [doc
 - **Experimental:** Turing cards, and pairs of two generations.
 - **Every setup and outside report**, with its result: [compatibility.md](docs/compatibility.md#status).
 
-<a id="documents"></a><a id="the-procedure-in-short"></a>
-## Documentation
+## More documentation
 
-Start with [procedure.md](docs/procedure.md): from a fresh Ubuntu 26.04 install to P2P working, every command, a check
-after each step. [Its first section](docs/procedure.md#the-procedure-in-short) is the whole procedure in nine lines.
-
-- **Set up**: [turing.md](docs/turing.md), [mixed-generations.md](docs/mixed-generations.md),
-  [pascal-and-volta.md](docs/pascal-and-volta.md), [three-cards.md](docs/three-cards.md),
-  [llama-cpp.md](docs/llama-cpp.md).
 - **Look up**: [troubleshooting](docs/troubleshooting.md), [boards](docs/boards.md),
-  [compatibility](docs/compatibility.md), [how the patched driver works](docs/how-it-works.md),
-  [security review](docs/security-review.md).
+  [compatibility](docs/compatibility.md) (every setup tried, outside reports included),
+  [how the patched driver works](docs/how-it-works.md), [security review](docs/security-review.md).
+- **Background and results per setup**: [Turing](docs/turing.md), [two generations](docs/mixed-generations.md),
+  [three or more cards](docs/three-cards.md), [llama.cpp](docs/llama-cpp.md).
 - **Evidence**: [results](docs/results/README.md), [benchmarks](docs/benchmarks.md),
   [vLLM](benchmarks/vllm/README.md), [what changed when](CHANGELOG.md), the [tools](tools/README.md).
+
+## How it works, in short
+
+NVIDIA's stock GeForce driver offers no peer access: `nvidia-smi topo -p2p r` says `GNS`, and `cudaDeviceCanAccessPeer`
+returns 0. The guide swaps NVIDIA's open kernel modules for a patched build of the same version, 615.71.09:
+[Cinderella-Man/geforce-dynbar1-p2p](https://github.com/Cinderella-Man/geforce-dynbar1-p2p). That is a fork of
+[noon-at-cgn/geforce-dynbar1-p2p](https://github.com/noon-at-cgn/geforce-dynbar1-p2p) with the two fixes Ubuntu 26.04
+and Linux 7.0 need. The user-space driver (`libcuda`, `nvidia-smi`) stays Ubuntu's own package.
+
+It uses Ubuntu 26.04's packaged NVIDIA driver 615 and CUDA 13.5, and was tested on two RTX 3090s, two RTX 3080s, an RTX
+2060 + GTX 1650 SUPER (Turing) and an RTX 2060 + RTX 3060 (two generations). Pascal and Volta cards get P2P from
+NVIDIA's own driver 580.
 
 ## Problems and reports
 

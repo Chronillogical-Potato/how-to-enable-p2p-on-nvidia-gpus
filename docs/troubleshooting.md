@@ -391,7 +391,7 @@ another device's range. To see them:
 lspci -D -d 10de: | grep -iE 'usb|ucsi'
 ```
 
-**Fix:** remove those two functions before the resize: [turing.md step T2](turing.md#t2-add-the-usb-c-pre-step). Do not
+**Fix:** remove those two functions before the resize: [turing.md step T2](procedure.md#t2-add-the-usb-c-pre-step). Do not
 try the remove-and-rescan of the whole root port instead; on the test rig that froze the machine.
 
 ## Turing: `nvidia-smi topo -p2p r` shows `OK`, but CUDA has no peer access
@@ -404,7 +404,7 @@ opted-in`.
 driver reports P2P as supported, but NVIDIA's closed CUDA library refuses peer access between GPUs whose chip
 implementation differs.
 
-**Fix:** the preload shim in [turing.md step T5](turing.md#t5-cuda-and-the-integrity-test), for the programs that
+**Fix:** the preload shim in [turing.md step T5](procedure.md#t5-cuda-and-the-integrity-test), for the programs that
 should use P2P. Two identical chips do not hit this; if they show the same symptom, the cause is something else.
 Two different *architectures* (for example an RTX 2060 with an RTX 3060) the shim cannot help: CUDA refuses those
 pairs outright. What works there: [mixed-generations.md](mixed-generations.md).
@@ -517,7 +517,7 @@ reason:
 
 - **two different chips** (TU104 + TU116). CUDA offers peer access between them only through the shim, which makes it
   treat both cards as the same chip, and CUDA may rely on that chip identity for more than the one check the shim
-  changes ([turing.md T5](turing.md#t5-cuda-and-the-integrity-test));
+  changes ([turing.md T5](procedure.md#t5-cuda-and-the-integrity-test));
 - **GPU0 behind the B550 chipset**, so every read from the other card needs an answer back through the chipset.
 
 The copy-engine reset above needed no shim, but it was again a pair of two different chips (Ampere + Turing) with one
@@ -552,7 +552,7 @@ tools/p2p_patterns rbi 30
 ```
 
 For two different Turing chips, put the shim's two variables in front, as in
-[turing.md T5](turing.md#t5-cuda-and-the-integrity-test). `BLOCKS=16 tools/p2p_patterns rbi 30` runs a lighter load.
+[turing.md T5](procedure.md#t5-cuda-and-the-integrity-test). `BLOCKS=16 tools/p2p_patterns rbi 30` runs a lighter load.
 Running `tools/p2p_patterns` without arguments lists the other modes. Every mode checks the data it moves and ends with
 `DATA OK`, or `DATA WRONG` and exit status 1: run `r01` and `r10` first, to see whether reads work at all on your board.
 

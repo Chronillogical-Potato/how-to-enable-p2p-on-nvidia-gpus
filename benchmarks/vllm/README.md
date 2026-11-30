@@ -243,7 +243,7 @@ The downloads and the finished venv take about 9 GB each. Then the models (1.5 a
 
 ### Two different Turing chips
 
-CUDA offers peer access only through the shim ([docs/turing.md, T5](../../docs/turing.md#t5-cuda-and-the-integrity-test)).
+CUDA offers peer access only through the shim ([docs/turing.md, T5](../../docs/procedure.md#t5-cuda-and-the-integrity-test)).
 Export it in the shell you run the scripts from; vLLM's processes inherit it. With your own implementation values:
 
 ```bash
