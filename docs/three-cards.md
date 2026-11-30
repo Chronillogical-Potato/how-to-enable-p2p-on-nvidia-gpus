@@ -118,6 +118,11 @@ boot's options and checked with the integrity test (`ALL PASS` on all three pair
 - `p2p-check.sh` exit 0, `SETUP OK`; `topo -p2p r` `OK` on every pair; 0 Xid; the desktop, `nvidia-persistenced` and
   the 250 W power-limit unit running.
 
+The same afternoon, a kernel change both ways and two more reboots ([procedure step 17](procedure.md#17-kernel-and-driver-updates)):
+the machine's other kernel (7.0.0-43) booted once with the stock driver, the build was redone and installed for it, it
+booted with the build, then the build went back to 7.0.0-44 by name from 7.0.0-43 and that kernel booted with it again.
+Every boot: the windows resized before the driver, the driver loaded once, 0 Xid.
+
 **Power limits.** This machine caps its cards at 250 W with a unit that runs `nvidia-smi -pm 1` and `-pl 250` at boot.
 The driver swap dropped both, as [step 13](procedure.md#13-trial-load-nothing-is-installed-a-reboot-returns-to-stock)
 warns: the tests above ran at the cards' default limits (350-420 W), and after the return to stock the unit had to run
@@ -326,6 +331,6 @@ llama-server -m Qwen3.8-Flash-Next-IQ3_S-00001-of-00002.gguf -ngl 99 -sm layer -
   a lot when a request repeats an earlier answer (275 tokens/s on the repeated arithmetic). Useful for rewrites of
   long text and repeated questions, not as a general setting.
 
-Not tested here: a second reboot or a kernel update with the boot install, NCCL's own `nccl-tests` on three cards, long llama.cpp runs (hours of
+Not tested here: a kernel update through apt (a second installed kernel stood in for it), NCCL's own `nccl-tests` on three cards, long llama.cpp runs (hours of
 serving), prompts and contexts beyond 16k tokens with NCCL, `tools/p2p_patterns`, and the driver's new log line for a
 refused window (a 3090 cannot fill another card's 32 GiB window).

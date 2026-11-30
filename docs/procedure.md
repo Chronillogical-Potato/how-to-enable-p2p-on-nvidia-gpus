@@ -962,7 +962,7 @@ test `ALL PASS` on all three pairs; then the install and one reboot: geforce-bar
 build loaded once from `updates/p2p` with `peer_vidmem_dmabuf` `Y`, `p2p-check.sh` `SETUP OK`, `topo -p2p r` `OK` on
 every pair. A program then used both at once: CUDA P2P stores between the cards and the NCCL fork's DRMShare buffers.
 
-## 17. Kernel and driver updates (NOT YET VERIFIED)
+## 17. Kernel and driver updates
 
 - **New kernel** (from `apt upgrade` / unattended-upgrades): the boot install is for one kernel. The new kernel boots
   with the stock DKMS modules: no P2P, but a working driver. To get P2P back, boot the new kernel, then:
@@ -977,7 +977,31 @@ every pair. A program then used both at once: CUDA P2P stores between the cards 
 
   The first line removes the old kernel's install. `p2p-install.sh` refuses while one exists for another kernel. The
   dracut setting from 16a already keeps NVIDIA out of the new kernel's initramfs; check it with 16a's `lsinitramfs`
-  line before installing.
+  line before installing. With DRMShare's change in the tree ([16c](#16c-drmshare-too-one-build-one-install)), the
+  rebuild keeps it, and `/etc/modprobe.d/drmshare.conf` stays as it is.
+
+  **Verified on 2026-11-30** on three RTX 3090s on an X570, with the machine's second installed kernel standing in for
+  the new one (7.0.0-43 beside 7.0.0-44, its stock DKMS modules already built, as a kernel update through apt builds
+  them): booted once into it (`sudo grub-reboot "Advanced options for Ubuntu>Ubuntu, with Linux 7.0.0-43-generic"`),
+  it ran the stock driver as described (loaded once from `updates/dkms`, `topo -p2p r` `GNS`, the stock `nvidia-drm`
+  logging `unknown parameter 'peer_vidmem_dmabuf' ignored`, geforce-bar1-resize enlarging the cards as at every boot,
+  `p2p-check.sh` naming every module that is not the build in a FAIL line). The five lines above took a minute; after
+  the reboot the build loaded from `updates/p2p`, `topo -p2p r` `OK`, `p2p-check.sh` `SETUP OK`. Not tested: a real
+  kernel update through apt.
+
+  **Back to an older kernel, or ahead to one you have not booted yet**, without booting it first: build for it and
+  install for it by name, then reboot into it.
+
+  ```bash
+  sudo env KVER=<the kernel installed now> contrib/p2p-fallback.sh --yes
+  make clean && make modules -j"$(nproc)" KERNEL_UNAME=<target kernel>
+  (cd kernel-open && sha256sum nvidia*.ko > SHA256SUMS)
+  sudo env KVER=<target kernel> contrib/p2p-install.sh --yes
+  ```
+
+  The target needs its headers (`/lib/modules/<target kernel>/build`). Done the same day to go back to 7.0.0-44 from
+  7.0.0-43: after the reboot the build loaded from `updates/p2p`, `p2p-check.sh` `SETUP OK`, and the integrity test
+  `ALL PASS` on all three pairs (1,403.6 GiB copied per pair, every word compared).
 
 - **New NVIDIA driver release**: the patch series targets 615.71.09 only. Keep the 615 packages on hold (step 3).
   Moving to another version means waiting for upstream to port the patch series, then rebasing the fork's
