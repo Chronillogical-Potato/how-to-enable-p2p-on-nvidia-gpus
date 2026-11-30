@@ -32,7 +32,7 @@ grep -n 'NV_CXL_CXL_H_PRESENT.*NV_CXL_INIT_SUPPORTED' kernel-open/common/inc/nv-
 ```
 
 **The same error with the fix in the tree:** an outside report
-([boards.md](boards.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)) stopped at
+([boards.md](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)) stopped at
 `common/inc/nv-linux.h:1280: field 'cxlds' has incomplete type` with the guards above in place. The tree's
 `kernel-open/conftest/` had been generated on another kernel, and its results described that kernel's CXL headers,
 not the running one's. Build from a clean tree, as step 17 does after a kernel update (`make clean` removes
@@ -378,7 +378,7 @@ nvidia 0000:07:00.0: AMD-Vi: Event logged [IO_PAGE_FAULT domain=0x0012 address=0
 ```
 
 On Intel the same block shows up as a `DMAR` fault. From an outside report, four Tesla P40s on a dual-socket X99 board
-with the stock driver ([pascal-and-volta](pascal-and-volta.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)):
+with the stock driver ([pascal-and-volta](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)):
 
 ```
 DMAR: [DMA Write NO_PASID] Request device [xx:00.0] fault addr ... [fault reason 0x05] PTE Write access is not set
@@ -388,7 +388,7 @@ There every copy, in both directions, came back wrong, and on PCIe 3.0 x16 links
 kernel log and a byte-by-byte check showed it.
 
 Another outside report, an RTX 3060 + RTX 2070 on an AMD X570 board
-([mixed-generations](mixed-generations.md#outside-report-rtx-2070--rtx-3060-on-an-x570)), saw `AMD-Vi: IO_PAGE_FAULT`
+([mixed-generations](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570)), saw `AMD-Vi: IO_PAGE_FAULT`
 lines under load from both cards, and **NVMe drives dropping off during heavy writes**; both stopped with `iommu=pt`.
 
 **Cause:** the IOMMU translates device addresses (Ubuntu's default wherever the firmware turns the IOMMU on), and it
@@ -534,7 +534,7 @@ integrity test: the wrong data arrives silently.
 ## NCCL goes `via SHM` although CUDA offers peer access
 
 From an outside report on an Intel board, whose NCCL runs set `NCCL_P2P_LEVEL=PHB`
-([pascal-and-volta](pascal-and-volta.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)), and NCCL's source.
+([pascal-and-volta](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)), and NCCL's source.
 NCCL's choice was checked on the test rig, and seen on Intel hardware in a second outside report (below).
 
 **Symptom:** `nvidia-smi topo -p2p r` shows `OK`, CUDA reports peer access and the integrity test passes, but NCCL logs
@@ -565,11 +565,11 @@ sockets. On Intel's Xeon E5/E7 up to v4 the driver offers no P2P between those, 
 memory: [two CPU sockets](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory).)
 
 **Seen on Intel hardware:** with four RTX 2080 Ti on an X79 board
-([turing.md](turing.md#outside-report-four-rtx-2080-ti-on-an-x79-board)), NCCL went `via SHM` by default and `via
+([turing.md](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)), NCCL went `via SHM` by default and `via
 P2P/CUMEM` with `NCCL_P2P_LEVEL=SYS`. On one socket `PHB` is enough.
 
 **P2P is not always faster:** on an X99 board with an RTX 3090 at PCIe 3.0 x16 and an RTX 3080 Ti at x4
-([boards.md](boards.md#outside-report-rtx-3080-ti--rtx-3090-on-a-huananzhi-x99-qd3), outside report), NCCL 2.32.3 went `via SHM/direct` by
+([boards.md](results/outside-reports.md#outside-report-rtx-3080-ti--rtx-3090-on-a-huananzhi-x99-qd3), outside report), NCCL 2.32.3 went `via SHM/direct` by
 default and `via P2P/direct pointer` with `NCCL_P2P_LEVEL=PHB`, but large messages were slower with P2P than through
 host RAM. Compare both with your own sizes ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)) before you keep the
 variable.
@@ -595,7 +595,7 @@ all-reduce ran at 2.72-2.75 GB/s with P2P and 1.85-1.88 GB/s through host RAM
 ## After the BAR1 resize every card fails: `kbusVerifyBar2_GM107: ... returned garbage`
 
 From an outside report, not reproduced here: four RTX 2080 Ti on an Intel X79 board with a Xeon E5-2680 v2
-([turing.md](turing.md#outside-report-four-rtx-2080-ti-on-an-x79-board)).
+([turing.md](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)).
 
 **Symptom:** with Turing cards, after geforce-bar1-resize grew the windows at boot
 ([procedure.md step 4b](procedure.md#4b-a-bar1-at-least-as-large-as-each-cards-memory), turing.md T1-T3), the driver fails on every card:
@@ -763,7 +763,7 @@ reproduced here, the test rig has two slots.
 **Changed in the fork at `b70b69c`**, pinned since 2026-11-25: the count described below is now kept per other card,
 so each card can map all of every other card's memory (BAR1 is at least as large as VRAM). Checked on three RTX 3090s:
 the old build refused any allocation above 16352 MiB per card, `b70b69c` allowed 23552
-([three-cards.md](three-cards.md#peer-memory-old-and-new-build)). This entry describes builds up to `25c929e`.
+([three-cards.md](results/setups.md#peer-memory-old-and-new-build)). This entry describes builds up to `25c929e`.
 
 **Symptom:** with peer access between every pair of three or more cards (for example llama.cpp with
 `GGML_CUDA_P2P=1`), `cudaMalloc` fails with out of memory long before the cards are full. `nvidia-smi` shows free
@@ -819,7 +819,7 @@ X58/5520 IOH and of the Xeon E5/E7 generations from Sandy Bridge-EP to Broadwell
 `3420`, `3421`, `3c02`-`3c0b`, `0e02`-`0e0b`, `2f01`-`2f0b`, `6f01`-`6f0b`; the report's cards sit on `6f08` and
 `6f04`), it offers no P2P between cards under two different I/O hubs, which is one per socket, and shows `TNS`
 (`_kp2pCapsGetStatusOverPcie` in `p2p_caps.c`). The Tesla P40s on a dual-socket X99
-([pascal-and-volta](pascal-and-volta.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)) got exactly that from
+([pascal-and-volta](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)) got exactly that from
 the stock driver. The patched driver forces P2P on for its cards, and up to `b70b69c` that skipped this check along with
 the chipset checks it has to skip for GeForce cards, so CUDA was offered the slow path.
 
@@ -871,7 +871,7 @@ root port `03.0` of the first three buses, and `c1` and `c4` below `c0:03.0` and
 - **Put the cards that exchange data on one socket.** The board manual's slot table says which slot hangs off which
   CPU. Between two root ports of one socket the CPU's own I/O hub carries the traffic, and NVIDIA allows it: an outside
   report on a one-socket X79 measured 3.1-5.2 GB/s
-  ([turing.md](turing.md#outside-report-four-rtx-2080-ti-on-an-x79-board)). One socket of a four-socket Xeon E7 has
+  ([turing.md](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)). One socket of a four-socket Xeon E7 has
   not been measured: in the report the only two cards on one socket are joined by an NVLink bridge, and CUDA copies
   between them over NVLink.
 - **Otherwise let copies go through host memory.** With the pinned build that happens by itself for these pairs. For
@@ -887,7 +887,7 @@ through host memory (`tools/staged_baseline.cu`) before you rely on it.
 
 ## After the integrity test a card stays in P2 at full clocks
 
-From an outside report ([boards.md](boards.md#outside-report-rtx-3080-ti--rtx-3090-on-a-huananzhi-x99-qd3)), not seen here: on three RTX
+From an outside report ([boards.md](results/outside-reports.md#outside-report-rtx-3080-ti--rtx-3090-on-a-huananzhi-x99-qd3)), not seen here: on three RTX
 3090s on an AMD X570 (2026-11-28) all three were back in `P8` after the full integrity test.
 
 **Symptom:** the integrity test passes, but afterwards one card does not go back to idle. `nvidia-smi` shows it in

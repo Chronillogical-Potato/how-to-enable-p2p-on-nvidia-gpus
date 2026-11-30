@@ -14,7 +14,7 @@ most), GPU1 in a CPU slot, PCIe 4.0 x16. The x4 link caps every bandwidth below,
 With NVIDIA's stock driver: [two Tesla V100s](pascal-and-volta.md#results-with-passthrough) on another machine, and
 [two P106-090s (Pascal)](pascal-and-volta.md#p2p-on-the-test-rig-two-p106-090s-verified) in the test rig's slots.
 From an outside report: four RTX 2080 Ti on an Intel X79 board, with llama.cpp, ComfyUI and vLLM numbers
-([turing.md](turing.md#outside-report-four-rtx-2080-ti-on-an-x79-board)).
+([turing.md](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)).
 
 All results below are from 2026-11-23, with the patched driver installed for boot ([procedure.md](procedure.md) step 16),
 the desktop running, and the GPUs otherwise idle. Every "P2P off" number was measured with the same patched driver,

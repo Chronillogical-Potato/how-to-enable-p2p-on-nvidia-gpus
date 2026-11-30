@@ -29,7 +29,7 @@ other card mapping it. Between the two cards on CPU lanes, 13.1 GB/s each way an
    patched driver let each card map only one card's BAR1 of all the other cards' memory together
    ([troubleshooting](troubleshooting.md#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them)).
    With two cards that limit never showed. Programs that turn on peer access for whole cards hit it: llama.cpp with
-   `GGML_CUDA_P2P=1`, for example. [Checked here](#peer-memory-old-and-new-build), old build against new.
+   `GGML_CUDA_P2P=1`, for example. [Checked here](results/setups.md#peer-memory-old-and-new-build), old build against new.
 4. **NCCL on AMD with three or more GPUs** goes through host RAM by default between cards that meet in the CPU, like
    on Intel: set `NCCL_P2P_LEVEL=PHB` or `SYS` ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
    `SYS` checked on this machine ([below](#llamacpp-build-it-with-nccl)), `PHB` on a single-socket EPYC 7302 with
@@ -89,7 +89,7 @@ this machine on 2026-11-28, after a card swap left `04:00.0` resize-only. Write 
 [step 11b](procedure.md#11b-driver-dynamic-bar1-for-each-card-rmforcestaticbar10)'s command. For a machine that keeps
 P2P, install the tool as in procedure.md step 4b and reboot, as this machine did on 2026-11-30
 ([below](#the-boot-install-2026-11-30)); also done at boot in outside reports (two RTX 3090s on an X99 board,
-[boards.md](boards.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)).
+[boards.md](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)).
 
 **IOMMU, also without a reboot.** This machine had no `iommu=pt`
 ([step 4](procedure.md#4-iommu-in-passthrough-mode)). With the driver unloaded and each card's HDMI audio function
@@ -129,47 +129,6 @@ warns: the tests above ran at the cards' default limits (350-420 W), and after t
 again (`systemctl restart <unit>`).
 
 ## Results
-
-### Integrity test
-
-`p2p-check.sh --integrity`, the build at `b70b69c`, all three pairs (264 cases each, both directions, 1.4 TiB
-byte-exact each):
-
-| Pair | Path | One way | Both ways at once | Result |
-|---|---|---|---|---|
-| GPU0 <-> GPU1 | chipset x4 <-> CPU x8 | 6.60 / 6.60 GB/s | 12.75 GB/s | **PASS** |
-| GPU0 <-> GPU2 | chipset x4 <-> CPU x8 | 6.60 / 6.60 GB/s | 12.76 GB/s | **PASS** |
-| GPU1 <-> GPU2 | CPU x8 <-> CPU x8 | 13.12 / 13.17 GB/s | 16.65 GB/s | **PASS** |
-
-The kernel log had no `Xid`, `AER` or IOMMU lines. The chipset card's x4 link sets the pace for its two pairs.
-
-### Peer memory, old and new build
-
-[`tools/p2p_peermap`](../tools/p2p_peermap.cu) turns on peer access between all three cards, then allocates the same
-size on each card in turn, so each allocation is mapped into the other two. Then every card writes into the end of
-every other card's allocation, and the owner checks it word by word:
-
-```bash
-nvcc -O2 -arch=native tools/p2p_peermap.cu -o tools/p2p_peermap -lnvidia-ml
-```
-
-```bash
-./tools/p2p_peermap 20480
-```
-
-| MiB per card | Old build (`25c929e`) | New build (`b70b69c`) |
-|---|---|---|
-| 15000, 16000 | all three ok, data exact | |
-| 16352 | all three ok, data exact | |
-| 16400 | **GPU1: out of memory** (23.9 GB free) | all three ok, data exact |
-| 17408, 20480 | **GPU1: out of memory** | all three ok, data exact |
-| 22528, 23552 | | all three ok, data exact |
-
-16352 MiB is exactly what the old check allowed: each card may map 32768 - 64 MiB of the other two cards together,
-so 16352 MiB of each. With the new build each card can map the whole of the others' memory. Each card's BAR1 holds
-its own allocation once, however many cards map it (`BAR1 used` 23.5 of 32 GiB per card at 23552 MiB), so 24 GB cards
-with 32 GiB windows have room to spare. An outside report with three RTX 3090s on an EPYC 7302 got the same at
-23552 MiB: all six peer writes right, `BAR1 used` 23555 of 32768 MiB on each card ([geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)).
 
 ### llama.cpp: build it with NCCL
 
@@ -334,3 +293,12 @@ llama-server -m Qwen3.8-Flash-Next-IQ3_S-00001-of-00002.gguf -ngl 99 -sm layer -
 Not tested here: a kernel update through apt (a second installed kernel stood in for it), NCCL's own `nccl-tests` on three cards, long llama.cpp runs (hours of
 serving), prompts and contexts beyond 16k tokens with NCCL, `tools/p2p_patterns`, and the driver's new log line for a
 refused window (a 3090 cannot fill another card's 32 GiB window).
+
+## Moved from this page
+
+Sections that were on this page, for older links:
+
+| Section | Now in |
+|---|---|
+| <a id="integrity-test"></a>Integrity test | [results/setups.md](results/setups.md#integrity-test) |
+| <a id="peer-memory-old-and-new-build"></a>Peer memory, old and new build | [results/setups.md](results/setups.md#peer-memory-old-and-new-build) |

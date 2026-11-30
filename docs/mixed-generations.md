@@ -19,7 +19,7 @@ GB/s each way at most), the RTX 3060 in a CPU slot, PCIe 4.0 x16.
 
 **Experimental.** Verified here on one pair, one board and one driver version, on 2026-11-24. Route 1 also worked on
 an RTX 2070 + RTX 3060 on an AMD X570 board, in an outside report
-([below](#outside-report-rtx-2070--rtx-3060-on-an-x570)). Run the integrity test on your own pair before trusting
+([below](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570)). Run the integrity test on your own pair before trusting
 either route, and keep a way to reach the machine if it hangs.
 
 The test rig:
@@ -263,22 +263,6 @@ it on, and the `cudaMemcpyPeer` lines say `CUDA peer access` instead of `staged 
 sudo env LD_LIBRARY_PATH=$HOME/libcuda-p2p CUDA_DEVICE_ORDER=PCI_BUS_ID ./p2p_iomem 0 1 64
 ```
 
-## Results
-
-Both routes are as fast as P2P between two cards of the same generation in these slots
-([benchmarks.md](benchmarks.md)): the PCIe 3.0 x4 chipset slot sets the pace. Copies and 4-byte copies are medians of
-the same `p2p_iomem` runs for all three columns (route 1 timed with the copy from M2, as above).
-
-| | Through host RAM | Route 1 (CUDA peer access) | Route 2 (I/O memory) |
-|---|---|---|---|
-| Copy one way, 2060 -> 3060 / 3060 -> 2060 | 2.78 / 2.48 GB/s | 3.28 / 2.93 GB/s | 3.28 / 2.93 GB/s |
-| Both ways at once | | 5.49 GB/s | 5.62 GB/s |
-| 4-byte copy, 2060 -> 3060 / 3060 -> 2060 | 18.0 / 13.5 µs | 2.07 / 2.06 µs | 1.78 / 1.77 µs |
-| NCCL all-reduce, 64 MiB (PyTorch's NCCL 2.30.7) | 1.83 GB/s | **2.72 GB/s** | not usable |
-| NCCL all-reduce, 1 GiB (`nccl-tests`, NCCL 2.32.6) | 1.92 GB/s | **2.74 GB/s** | not usable |
-| Runs as | | your normal user | root |
-| Byte-exact checks | | 264 cases, 1.4 TiB | 62 GiB in 30 runs, both ways |
-
 ## Undo
 
 - Route 1: stop using `LD_LIBRARY_PATH=~/libcuda-p2p` and delete `~/libcuda-p2p`. The system library was never
@@ -294,38 +278,11 @@ the same `p2p_iomem` runs for all three columns (route 1 timed with the copy fro
 - Other mixed pairs: one more in the outside report below (RTX 2070 + RTX 3060). For RTX 30, 40 and 50 cards,
   aikitoria's fork documents P2P between generations with the same `libcuda` patch.
 
-## Outside report: RTX 2070 + RTX 3060 on an X570
+## Moved from this page
 
-From an outside report by [Gavinbombay](https://github.com/Gavinbombay)
-([#6](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/6), 2026-11-28), not reproduced here: route 1 on a
-second pair of cards and a second board.
+Sections that were on this page, for older links:
 
-| | |
+| Section | Now in |
 |---|---|
-| Machine | ASUS TUF GAMING X570-PRO, Ryzen 7 5800X, Ubuntu 26.04, kernel 7.0.0-44 |
-| GPU 0 | RTX 3060 12 GB (GA106, Ampere), X570 chipset slot, PCIe 4.0 x4, Resizable BAR 16 GiB |
-| GPU 1 | RTX 2070 8 GB (TU106, Turing), CPU slot, PCIe 3.0 x16; memory window grown to 8 GiB by geforce-bar1-resize after the card's USB-C controller was removed ([turing.md T2](turing.md#t2-add-the-usb-c-pre-step)) |
-| Software | driver 615.71.09 with the fork, a patched copy of `libcuda` ([M2](#m2-patch-a-copy-of-libcuda)), NCCL 2.32.6 (the build from [nccl-drmshare](https://github.com/Cinderella-Man/nccl-drmshare), which acts as stock NCCL when CUDA offers peer access), kernel options `amd_iommu=on iommu=pt pcie_aspm=off` |
-
-Medians of 7 runs; the reporter checked every copy with SHA-256 (this guide's integrity test was not reported); no
-Xid, AER or DMAR lines:
-
-| | Stock driver (through host RAM) | Route 1 |
-|---|---|---|
-| `nvidia-smi topo -p2p r` | `NS` both ways | `OK` both ways |
-| Copy 256 MiB, 3060 -> 2070 / 2070 -> 3060 | 4.07 / 3.91 GB/s | **6.59 / 6.59 GB/s** |
-| 4-byte copy, 3060 -> 2070 / 2070 -> 3060 | 19.9 / 20.5 µs | 8.5 / 5.7 µs |
-| PyTorch 2.11 all-reduce, 64 MiB fp16 | 3.97 GB/s | 6.47 GB/s |
-| NCCL's route in llama.cpp | `via SHM/direct` | `via P2P/direct pointer` |
-
-- 6.59 GB/s is about the limit of the chipset slot's PCIe 4.0 x4 link: an RTX 3090 in the X570 chipset slot of another
-  board here moved 6.60 GB/s ([boards.md](boards.md)).
-- P2P and the 8 GiB window were back after a cold reboot.
-- With Ubuntu's default IOMMU mode the kernel logged `IO_PAGE_FAULT` under load from both cards, and NVMe drives
-  dropped off during heavy writes; both stopped with `iommu=pt`
-  ([troubleshooting](troubleshooting.md#peer-copies-faster-than-the-link-allows-or-io_page_fault-from-nvidia)).
-- llama.cpp, Qwen3-8B Q4_K_M with `-sm tensor`: 91.6 tokens/s generated with NCCL through host RAM, 92.1 with P2P,
-  against 65.8 for the best layer split; for generation the step to tensor split was the big one, not P2P. Prompt
-  speed with and without P2P was not compared. Qwen3-30B-A3B ran out of memory on the 8 GB card with `-sm tensor` at
-  its even split: on cards with different memory, split by memory with `-ts`
-  ([README](../README.md#llamacpp-build-it-with-nccl), step 3).
+| <a id="results"></a>Results | [results/setups.md](results/setups.md#two-generations-rtx-2060--rtx-3060) |
+| <a id="outside-report-rtx-2070--rtx-3060-on-an-x570"></a>Outside report: RTX 2070 + RTX 3060 on an X570 | [results/outside-reports.md](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570) |

@@ -10,14 +10,14 @@ workaround for CUDA itself. Everything here was done on the test rig on 2026-11-
 | GPU1 `2b:00.0` | MSI GeForce GTX 1650 SUPER | TU116 (`10de:2187`) | 4 GB | CPU slot, PCIe 3.0 x16 |
 
 Result: P2P on at every boot, the integrity test passed twice (240 cases, 636 GiB of byte-exact copies each time),
-and the benchmarks match the RTX 3090 and 3080 pairs in the same slots ([results](#results)). As far as we could find, this is the first
+and the benchmarks match the RTX 3090 and 3080 pairs in the same slots ([results](results/setups.md#turing-pair-rtx-2060--gtx-1650-super)). As far as we could find, this is the first
 integrity-verified P2P between two different Turing chips. Same-chip Turing P2P (RTX 2080 Ti with CMP 50HX cards, all
 TU102) was reported earlier with other patches: [cmp50hx-unlock](https://github.com/xrip/cmp50hx-unlock/blob/master/docs/P2P.md).
 With this guide, four identical TU102 cards (RTX 2080 Ti) on an Intel X79 board passed the integrity test on all six
-pairs, in an outside report ([below](#outside-report-four-rtx-2080-ti-on-an-x79-board)). Five RTX 2080 Ti 22 GB in a
+pairs, in an outside report ([below](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)). Five RTX 2080 Ti 22 GB in a
 four-socket server copied byte-exact too, but between sockets slower than through host memory
-([below](#outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server)). An RTX 2070 (TU106) reached an RTX 3060, a
-card of the next generation, through [mixed-generations.md](mixed-generations.md#outside-report-rtx-2070--rtx-3060-on-an-x570)
+([below](results/outside-reports.md#outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server)). An RTX 2070 (TU106) reached an RTX 3060, a
+card of the next generation, through [mixed-generations.md](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570)
 in a third outside report.
 
 **Experimental.** Every piece below was verified on one pair, one board and one driver version. Run the integrity
@@ -272,7 +272,7 @@ card access to all memory of every other card. Up to fork commit `25c929e` the p
 only about one card's BAR1 of the others' memory in total: with four RTX 2080 Ti, about 5.3 of 11 GB per card
 ([troubleshooting](troubleshooting.md#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them)). The pinned
 `b70b69c` counts per other card instead, which lifts that (checked on three RTX 3090s,
-[three-cards.md](three-cards.md#peer-memory-old-and-new-build)). llama.cpp
+[three-cards.md](results/setups.md#peer-memory-old-and-new-build)). llama.cpp
 built with NCCL, without `GGML_CUDA_P2P`, does not run into it with any build. With three or more cards, building llama.cpp with
 NCCL matters more than P2P: about 4 times the prompt speed on three RTX 3090s even through host memory
 ([three-cards.md](three-cards.md#llamacpp-build-it-with-nccl)).
@@ -286,145 +286,6 @@ identical cards on an Intel board points to the chipset. A second reset on this 
 of an RTX 3090 behind the chipset and this RTX 2060 on CPU lanes reading each other's memory at once through Vulkan
 (memory sharing rather than P2P, one run). A pair of identical Turing cards has not been tested. vLLM with NCCL's P2P
 ran clean for an hour. The end-to-end numbers: [benchmarks/vllm](../benchmarks/vllm/README.md).
-
-## Results
-
-Same rig, same two slots as the RTX 3080 pair in [benchmarks.md](benchmarks.md) (GPU0 in the B550 chipset slot, PCIe 3.0
-x4, which caps every transfer; GPU1 in a CPU slot); every CUDA program ran with the shim.
-Without P2P (through host RAM) -> **with P2P**:
-
-| | Turing pair | RTX 3080 pair |
-|---|---|---|
-| Delay for one GPU to send a copy to the other, average of both directions | 29 -> **1.5 µs** | 19 -> 1.4 µs |
-| Both GPUs sending to each other at the same time | 3.26 -> **5.49 GB/s** | 3.50 -> 5.46 GB/s |
-| NCCL all_reduce (syncing a model split across both GPUs), 512 MiB | 1.89 -> **2.74 GB/s** | 1.85 -> 2.72 GB/s |
-| NCCL all_gather (each GPU collects the other's data), 512 MiB | 1.53 -> **2.73 GB/s** | 1.56 -> 2.69 GB/s |
-| NCCL send/recv, 512 MiB | 1.86 -> **2.49 GB/s** | 1.79 -> 2.72 GB/s |
-| Errors in 1.3 TB of GPU-to-GPU test copies (two integrity runs) | **0** | 0 |
-
-P2P on Turing is as fast as on the RTX 3080s here: GPU0's x4 chipset link sets the pace for both pairs. NCCL's
-largest size is 512 MiB because of the 4 GB card. All numbers, how they were measured, and how repeatable they are:
-[benchmarks.md](benchmarks.md#turing-pair-rtx-2060--gtx-1650-super).
-
-## Outside report: four RTX 2080 Ti on an X79 board
-
-From an outside report by [CryptoHolmes](https://x.com/CryptoHolmes), not reproduced here
-([post on X](https://x.com/CryptoHolmes/status/2125435768625889784),
-[issue 2](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/2)).
-
-| | |
-|---|---|
-| GPUs | 4x RTX 2080 Ti 11 GB (TU102, four identical chips), windows grown to 16 GiB with T1-T3 |
-| Board | Intel X79, Xeon E5-2680 v2 (one socket); every pair through the CPU (`PHB`); slots and links not reported |
-| Software | Ubuntu 26.04, this guide's patched driver 615.71.09 |
-
-**Result:** the integrity test passed on all six pairs: 3.1 to 5.2 GB/s one way, 10.4 GB/s both ways, 0.9 µs.
-
-On the way:
-
-- **The board's 64-bit window.** After the resize every card failed to start: the windows had moved to addresses the
-  CPU does not decode. A `memmap=` boot option fixed it
-  ([troubleshooting](troubleshooting.md#after-the-bar1-resize-every-card-fails-kbusverifybar2_gm107--returned-garbage)).
-  That board has room for four 16 GiB windows and no more.
-- **Unloading the driver after the failed start crashed the kernel**: reboot instead (same entry).
-- **Leftover packages of Ubuntu's prebuilt 595 modules** stopped `p2p-load.sh`
-  ([procedure step 3](procedure.md#leftovers-of-ubuntus-prebuilt-modules)).
-- **Clock lock.** These four cards fall off the bus without a 1650 MHz clock lock, and the driver swap drops it
-  ([procedure step 13](procedure.md#13-trial-load-nothing-is-installed-a-reboot-returns-to-stock)).
-- **NCCL** went through host RAM until `NCCL_P2P_LEVEL` was set, as on any Intel CPU
-  ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
-- **Peer access between all four cards at once** left about 5.3 of 11 GB usable per card, a limit of the driver they
-  ran that fork commit `b70b69c` changes (checked on three RTX 3090s since;
-  [troubleshooting](troubleshooting.md#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them)).
-  "Pairs" below means peer access only between cards 0-1 and 2-3 (the reporter's llama.cpp change), which avoids it.
-
-Workloads, all at 150 W and 1650 MHz, P2P off -> on (the reporter's runs):
-
-| Workload | P2P off | P2P on | Change |
-|---|---|---|---|
-| llama.cpp Qwen3.5-4B Q8, 4-GPU tensor split, pp512 / tg128 (all-to-all) | 1037 / 77.7 | 1618 / 90.0 | +56 % / +16 % |
-| llama.cpp Qwen3.8-27B Q6, tensor split, tg128 (all-to-all) | 33.0 | 38.9 | +18 %, prompt runs out of memory |
-| llama.cpp Qwen3.8-27B Q6, tensor split, pp512 / tg128 (pairs) | 255 / 33.0 | 304 / 35.7 | +19 % / +8 % |
-| llama.cpp Qwen3.6-35B-A3B Q4, tensor split, pp512 / tg128 (pairs) | 939 / 67.2 | 993 / 73.7 | +6 % / +10 % |
-| llama.cpp layer split, any model | | | none |
-| ComfyUI Raylight, Wan 2.1 1.3B, 2 / 4 GPUs (NCCL), time | 79.2 / 48.5 s | 77.3 / 50.5 s | -2 % / +4 % |
-| vLLM 0.34.0 Qwen3-14B FP16, TP4 throughput (NCCL) | 1152 tok/s | 1111 tok/s | -4 % |
-| vLLM 0.34.0 Qwen3-14B FP16, TP2 x PP2 throughput (NCCL) | 857 tok/s | 710 tok/s | -17 % |
-
-Tensor split gains and layer split does not, as with the Tesla P40s
-([pascal-and-volta](pascal-and-volta.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)). The NCCL programs
-did not gain here; the report does not say whether `NCCL_P2P_LEVEL` was set in those runs, or whether vLLM's custom
-all-reduce was on. `tools/p2p_patterns` was not run, so the
-[machine reset](troubleshooting.md#the-machine-resets-data-fabric-sync-flood) with reads both ways is still untested
-on identical cards.
-
-## Outside report: five RTX 2080 Ti 22 GB on a four-socket server
-
-From an outside report by [gordan-bobic](https://github.com/gordan-bobic), not reproduced here
-([issue 3](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/3)).
-
-| | |
-|---|---|
-| GPUs | 5x RTX 2080 Ti modified to 22 GB (four `10de:1e07`, one `10de:1e04`, all TU102), windows grown to 32 GiB with geforce-bar1-resize |
-| Machine | HP ProLiant DL580 Gen9, 4x Xeon E7-8890 v4 (Broadwell-EX). Each card on its own CPU root port (`8086:6f08`, `8086:6f04`), PCIe 3.0 x16: three cards on three sockets, two on the fourth, those two joined by an NVLink bridge. `nvidia-smi topo -m`: `SYS` between every pair except the bridged one, `NV2` (two links); the reporter's table is in [troubleshooting](troubleshooting.md#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory) |
-| Software | AlmaLinux 10, kernel 6.12, this guide's patched driver 615.71.09 built through the fork's DKMS package, before `acd74cf` |
-
-**Result: works, but between sockets slower than host memory.**
-
-- **The windows.** geforce-bar1-resize's plain resize failed with `ENOSPC` on the CPU root ports (the firmware had
-  sized their windows to 289 MiB). Its optional layout module rearranged them, and every card got a 32 GiB BAR1
-  through `0x610` (the frame-buffer size override of T1; it sets the window size and has nothing to do with the
-  path the data takes). No BIOS change was needed: each socket's 64-bit range is 128 GiB.
-- **P2P offered** on all ten pairs with that build (`nvidia-smi topo -p2p r` and `w`: `OK`); the data below.
-- **NVLink pair:** 60.8 GiB copied byte-exact in 192 cases, about 38 GB/s on 256 MiB copies. NVLink is not PCIe P2P:
-  NVIDIA's stock driver offers it too.
-- **Two cards on two sockets:** 246 of 252 cases, every one byte-exact both ways, up to 4 GiB, then the test's time
-  limit ([troubleshooting](troubleshooting.md#p2p-checksh---integrity-times-out-on-a-slow-pair-every-case-clean)). No
-  `Xid`, AER or DMAR events.
-- **Speed between sockets:** 0.23 GB/s for peer writes, 1.3 GB/s for peer reads. Copies from host memory to a
-  card peak at a little over 12 GB/s on that machine, so even a copy staged through host memory (two such trips) is
-  about 25 times faster than the peer writes, by the reporter's estimate. ACS and the IOMMU made no real difference
-  (at most 0.4 GB/s with both off). Every pair of PCIe cards in this machine is on two sockets, so P2P only made
-  things slower there.
-
-That is the path between the sockets, which NVIDIA's own driver refuses on these CPUs, and the patched driver did not.
-The pinned commit refuses it too
-([troubleshooting](troubleshooting.md#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory)).
-After the fix the reporter's `nvidia-smi topo -p2p r` shows `TNS` for the nine pairs between sockets and `OK` for the
-NVLink pair. That is the expected table, but NVIDIA's own driver shows the same one, and which of the two was loaded
-is not reported yet, so the fix still waits for its first run on two sockets. On such a machine, put the cards that
-exchange data on one socket. Two cards on one socket of a four-socket Xeon E7 have not been measured: here the only
-two are the NVLink pair, which CUDA connects over NVLink.
-
-Also in the report: `nvAssertFailedNoLog: Assertion failed: value == 1 @ kern_disp_0400.c:236` twice per boot on one
-card. That line is in `kdispDetectSliLink_v04_00`, NVIDIA's test for an SLI bridge between two cards (it drives a pin
-on one card and reads it on the other), stock code that the fork does not change. Read from the source; not seen
-here.
-
-## What did not work, and why
-
-All of these were tried on the test rig, so you do not have to:
-
-| Tried | What happened |
-|---|---|
-| The resize tool alone | `resize failed (No space left on device)` for both cards: the GPUs' own USB-C functions sat in the windows. Fixed by T2. |
-| The tool's layout module (`--layout dryrun`) | Plan only. It would refuse anyway: the chipset's USB and SATA controllers and the GPUs' USB-C functions already have drivers when it runs, and it never touches the boot VGA card. Upstream has not tested it on real switch hardware, and on this board it would hold the network card. |
-| Arm `0x610`, then a warm reboot, hoping the firmware sizes the window | The firmware still assigned 256 MB. |
-| Remove the whole chipset root port and rescan, with the BAR1 size set by hand | **Hard freeze**, power cycle needed; not even a software reboot timer fired. Do not. |
-| Smaller windows | No help: the patch needs BAR1 at least as large as VRAM, and the firmware's 289 MB windows had no room above 256 MB anyway. |
-
-The cmp50hx-unlock project solved the same window problem on TU102 cards differently, with the kernel options
-`pci=realloc,hpmemsize=8G` plus a firmware or kernel ReBAR patch. Not tried here.
-
-For experiments like these, arm the AMD chipset's hardware watchdog first, so a frozen machine resets itself
-(runtime only, gone after a reboot):
-
-```bash
-sudo modprobe sp5100_tco
-sudo mkdir -p /run/systemd/system.conf.d
-printf '[Manager]\nRuntimeWatchdogSec=60s\n' | sudo tee /run/systemd/system.conf.d/90-watchdog.conf
-sudo systemctl daemon-reexec
-```
 
 ## Undo
 
@@ -442,3 +303,14 @@ Leaving the patched driver as well? Run [procedure.md step 18](procedure.md#18-b
 **before** `uninstall.sh`: the fallback refuses to run once that option is gone (`ABORT: restore the
 RMForceStaticBar1=0 option first`). On the test rig it had to be put back for a moment to finish the switch to driver
 580.
+
+## Moved from this page
+
+Sections that were on this page, for older links:
+
+| Section | Now in |
+|---|---|
+| <a id="results"></a>Results | [results/setups.md](results/setups.md#turing-pair-rtx-2060--gtx-1650-super) |
+| <a id="what-did-not-work-and-why"></a>What did not work, and why | [results/setups.md](results/setups.md#what-did-not-work-and-why) |
+| <a id="outside-report-four-rtx-2080-ti-on-an-x79-board"></a>Outside report: four RTX 2080 Ti on an X79 board | [results/outside-reports.md](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board) |
+| <a id="outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server"></a>Outside report: five RTX 2080 Ti 22 GB on a four-socket server | [results/outside-reports.md](results/outside-reports.md#outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server) |

@@ -18,40 +18,6 @@ marks each of its steps done or to do, and prints Ubuntu's commands for what is 
 curl -sO https://raw.githubusercontent.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/main/tools/which-setup.py && python3 which-setup.py
 ```
 
-## Status of each step
-
-| Steps | Status |
-|---|---|
-| 1-16 (driver, CUDA, build from the fork, trial load, integrity test, boot install, reboot) | **Verified 2026-11-23, twice.** First on the original test rig (installed as 24.04, upgraded to 26.04). Then on the same machine **freshly installed with Ubuntu 26.04.1**, as a blind run: a reader with only this repository followed the steps in order. That run found two gaps, both fixed in this version: `git` was missing in step 6, and the initramfs needed step 16a. In both runs the integrity test passed (264 cases, 1.4 TiB byte-exact), and P2P came up by itself after every reboot, including with Ubuntu's default udev rules and `nvidia-persistenced`. |
-| 4b (BAR1 with geforce-bar1-resize, every card) | The same commands as [turing.md](turing.md) T1-T3, verified at boot with two Turing cards on the test rig; on RTX 3090s whose vBIOS stops at 256 MB run once by hand on another machine ([three-cards.md](three-cards.md#bar1-on-cards-without-resizable-bar)), and at boot in outside reports ([boards.md](boards.md#outside-reports-rtx-30-pairs-on-two-huananzhi-x99-boards)). Step 4b as written ran on the test rig on 2026-11-28 with a Zotac RTX 3080 12 GB behind the chipset (Re-Size BAR Support off in the BIOS): 256 MB at boot, 16 GB after the reboot, also through the forced `0x610` route; the driver started on it, 0 Xid. The same day on an RTX 4080 SUPER (Ada) on another machine, on a CPU slot, Re-Size BAR Support off: 256 MB at boot, 16 GB after the reboot by the plain resize, the driver started on it; `0x610` run by hand on it also gave 16, 32 and 64 GiB ([the fork's hardware.md](https://github.com/Cinderella-Man/geforce-bar1-resize/blob/main/docs/hardware.md#ada-0x610-on-an-rtx-4080-super-ad103)). |
-| 17-18 (updates, rollback) | Taken from the upstream scripts and README. Not run yet. |
-
-The fork's pin has moved since those runs: to `25c929e` (an opt-in driver key, off unless set) and, on 2026-11-25, to
-`b70b69c` (two fixes from an outside report, [step 9](#9-what-the-fork-changes-compared-to-upstream-nothing-to-do)),
-tested on three RTX 3090s on another machine as a trial load ([three-cards.md](three-cards.md)), and then to `d8f11e2`
-(two more from a second outside report: cards on two Intel CPU sockets are refused as in NVIDIA's own driver, and the
-integrity test tells a slow pair from a hung one), and on 2026-11-28 to `9f80306` (`p2p-check.sh` without `--integrity`
-ends in `SETUP OK, DATA NOT CHECKED` instead of `ALL PASS`; text only, checked with the fork's stand-in tests), and then
-to `4361112` (cards on two root ports of an Intel desktop or laptop CPU are refused: such a CPU does not route peer
-reads; the GA102 cards with passing integrity tests are verified; the original repository's compatibility reports).
-`e067c4a`'s driver change has run on an AMD board only, where it changes nothing (no pair refused, below); its Intel
-desktop and laptop path has not run on a GPU.
-Then to `85929ec` (scripts and the integrity test only: a boot install that works on Debian's kernel versions, checks
-that the next boot loads it, and the values a failed transfer read). **Run at this pin on 2026-11-28** on three RTX
-3090s on another machine (AMD X570, one card behind the chipset, kernel 7.0.0-44, kmod 34.2), everything but the
-reboot: steps 8-14 (the trial load, `topo -p2p r` `OK` on all three pairs, 0 pairs refused, the integrity test `ALL
-PASS` on all three pairs, 264 cases each), then step 16b (`/etc/depmod.d/p2p.conf` with the anchored kernel field,
-every module resolving to `updates/p2p`, `p2p-check.sh`'s new check passing), every module unloaded and loaded again by
-`modprobe` from the install (our build, with its options; `ALL PASS` again), and step 18 with `--live` back to stock.
-`acd74cf`'s driver change compiles and has not run on a GPU; with the cards on one socket it changes nothing. The whole
-procedure has not been re-run with this pin. **On 2026-11-30 the same machine took this build for good**, with
-DRMShare's `nvidia-drm` change in it ([16c](#16c-drmshare-too-one-build-one-install)): the integrity test `ALL PASS` on
-all three pairs, the boot install and a reboot (geforce-bar1-resize at boot, the build loaded once, `p2p-check.sh`
-`SETUP OK`). Then to `13533a2` (scripts only: the verified cards are named by their device id, where every one was
-called "RTX 3080 20GB"; `p2p-install.sh` warns when installed 615 packages are not held; shellcheck 0.11 clean). Checked
-with the fork's stand-in tests (34 cases pass, run as a normal user) and its preflight on the three-card machine
-(`RTX 3090` for each card, `the 22 installed 615 packages are held`); the driver code is `85929ec`'s.
-
 Run everything below over **SSH** from another machine. Step 12 stops the desktop, because the GPUs must be idle while
 the modules are swapped.
 
@@ -92,7 +58,7 @@ The names differ between board makers; the test rig's MSI names are given where 
   off). If the BIOS has no such option, or the card's vBIOS offers only 256 MB, [step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory) does the same job
   without it.
 - **CSM (Compatibility Support Module): off** if you use Resizable BAR from the BIOS. geforce-bar1-resize (step 4b) works
-  either way: an outside report booted in legacy mode ([boards.md](boards.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)).
+  either way: an outside report booted in legacy mode ([boards.md](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)).
 - **IOMMU / AMD-Vi (or VT-d): on or auto.** Step 4 puts it in passthrough mode; without passthrough, peer copies can be
   lost without any error.
 - **Secure Boot: off.** The modules you build here are unsigned, and with Secure Boot on the kernel refuses to load
@@ -284,7 +250,7 @@ for d in $(lspci -D -d 10de::0300 | awk '{print $1}'); do echo "$d $(sudo lspci 
   fails with `No space left on device`. It gave 32 GiB to RTX 3090s
   whose vBIOS stops at 256 MB ([three-cards.md](three-cards.md#bar1-on-cards-without-resizable-bar)), also on an X99
   board without any Resizable BAR option, where two RTX 3090s of the same model took different routes (an outside
-  report, [boards.md](boards.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)), and 8 GB and 4 GB to the
+  report, [boards.md](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)), and 8 GB and 4 GB to the
   Turing cards of the test rig ([turing.md](turing.md)).
 
 geforce-bar1-resize is a fork of [noon-at-cgn's](https://github.com/noon-at-cgn/geforce-bar1-resize), by the author
@@ -472,34 +438,7 @@ official 615.71.09 source was reviewed, and no malicious code was found.
 
 ## 9. What the fork changes compared to upstream (nothing to do)
 
-The fork's `main` is upstream `ab0ee7d` (upstream `main` as of 2026-11-23) plus eighteen commits:
-
-| Commit | Why |
-|---|---|
-| [`9504c3e`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/9504c3e0237a2a46c24cb43664b1654b5222a3b3) CXL guard | Linux 7.0 has `<cxl/cxl.h>` but not the CXL API the 615.71.09 sources expect, so `make modules` fails. Cherry-picked from [Ubsefor's commit `0e23c574`](https://github.com/Ubsefor/open-gpu-kernel-modules/commit/0e23c574b430c27d7b5ae394bc6ca488aff346cd), with the original authorship kept. |
-| [`e5ad35d`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/e5ad35de7fe517ffa85ff6d057777be7cb9ff465) `.ko.zst` | Ubuntu's stock DKMS modules are `nvidia.ko.zst`. The helper scripts only matched `nvidia.ko`, so `p2p-fallback.sh` reported every stock module as `MISSING` and refused. It only affects the scripts. |
-| [`21f0c27`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/21f0c27555dfb12bbbdd21430084440541369e23) no false `ALL PASS` | `p2p-check.sh --integrity` ended in `ALL PASS` even when it had tested no pair at all (every pair skipped as unsupported, or without peer access). Now it counts the pairs and a run that tests none is a `FAIL`. Only the script and its tests change. |
-| [`25c929e`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/25c929e8cfebe69f98fd07267aa28cab52b9a6b8) `RMPeerIoMemBar1` | An opt-in driver key, off unless you set it: with `RMPeerIoMemBar1=1` a GPU may register another GPU's memory window as I/O memory, the second route in [mixed-generations.md](mixed-generations.md). Without the key the driver refuses as before. |
-| [`4c5a97a`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/4c5a97ae993e0ec636b3c7ac2bf1c2686c7bb62b) leftover `.sig` | After a switch from Ubuntu's prebuilt 595 modules, their leftover `nvidia.ko.sig` could be taken for the stock module, and `p2p-load.sh` stopped ([troubleshooting](troubleshooting.md#p2p-loadsh-nvidiakosig-not-found-then-neither-the-stock-driver-nor-the-build)). The scripts now take only module files. Only the scripts and their tests change. |
-| [`b70b69c`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/b70b69c85093fd68d927add3d54bdadc8167c54f) peer budget per card | With three or more cards and peer access between all of them, each card could map only one card's BAR1 of all the others' memory together ([troubleshooting](troubleshooting.md#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them)). Now it counts per other card, and a refused allocation leaves a line in the kernel log. With two cards nothing changes (each card has one other). Tested on three RTX 3090s ([three-cards.md](three-cards.md#peer-memory-old-and-new-build)). |
-| [`acd74cf`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/acd74cf67bfe935c08c2b7855243d030a667f0dc) two CPU sockets | NVIDIA's driver refuses P2P between cards on two Intel CPU sockets of the Xeon E5/E7 generations up to v4 (`TNS`): it is slower there than copying through host memory. The patched driver skipped that check along with the ones it has to skip for GeForce cards, and an outside report measured 0.23 GB/s between sockets ([troubleshooting](troubleshooting.md#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory)). Now it keeps it, and `p2p-check.sh --pairs` says why such a pair is not supported. Cards on one socket: no change. Compiles; not run on a GPU. |
-| [`d8f11e2`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/d8f11e2b345d66c1a4c16468188ac142e9e0b017) slow pair | When the integrity test reaches its time limit for a pair but every case so far was byte-exact, `p2p-check.sh --integrity` now says `incomplete` with a larger limit to try, instead of "the GPUs may be wedged", and goes on to the next pair ([troubleshooting](troubleshooting.md#p2p-checksh---integrity-times-out-on-a-slow-pair-every-case-clean)). Only the script and its tests change. |
-| [`9f80306`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/9f803069d60e2aae46baac0bfee2e75fd7e19260) no `ALL PASS` without a data check | `p2p-check.sh` without `--integrity` moves no data, but a clean run ended in `ALL PASS`, which reads as "P2P works" while `nvidia-smi topo -p2p r`'s `OK` only says the driver offers it ([`OK` is not proof](../README.md#ok-is-not-proof)). Such a run now ends in `SETUP OK, DATA NOT CHECKED`, its `topo` lines say `OK (P2P offered; no data check)`, and `ALL PASS` comes only from `--integrity`. Same exit status. Text only, with its stand-in tests |
-| [`44562b5`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/44562b5f) links | The compatibility-report link, the clone and the geforce-bar1-resize links point at the Cinderella-Man forks, whose issues are open. Text only |
-| [`e067c4a`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/e067c4a9) Intel client CPUs | An Intel desktop or laptop CPU (Core, and the Xeon E3/E/W-1x00 on the same dies) forwards peer writes between its root ports but not peer reads, and the fork offered reads all the same: in an outside report (Z590, Core i7-11700K, 2x RTX 3090) copies were byte-exact while kernel reads of the other card came back wrong. Such pairs are now refused (`TNS`), as NVIDIA's stock rule effectively does; cards below one PCIe switch and NVIDIA's `ForceP2P` are not. A check added in `p2p_caps.c` (CPU family and model, root port vendor), the same rule in `contrib/chips.sh`, a stand-in test |
-| [`4361112`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/43611128eda058e474cdc616b9c19d4f0fa5ba51) verified cards | The GA102 cards with passing integrity tests on this driver count as verified (RTX 3080 10/12/20 GB, 3080 Ti, 3080 Ti 20GB, 3090, 3090 Ti), and the original repository's ten compatibility reports are in its README with the platform limits they showed. Scripts' verdict texts and docs |
-| [`2d2f6c6`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/2d2f6c61) depmod.d kernel field | depmod reads the kernel field of an `override` line as a regular expression, so the `+` of a Debian kernel version (`6.12.115+deb13.1-amd64`) made the boot install's override never apply and the stock modules kept loading (an outside report). `p2p-install.sh` writes the field anchored, with such characters in brackets, and checks that it matches |
-| [`1d38c89`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/1d38c89b) depmod.d conflicts | `p2p-install.sh` refuses, before changing anything, when another depmod.d file read after its own overrides one of the modules for this kernel (the last override read wins), naming the file and line |
-| [`6a79a2a`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/6a79a2a9) boot install check | With a boot install, `p2p-check.sh` FAILs when modprobe resolves a module to anything but the installed build, and says why (a later override, its own line not applying, or modules.dep not rebuilt) |
-| [`85929ec`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/85929ec7ad9fda064f5d08fbc00172d86c5a4a46) integrity test | A failed transfer prints the first and last wrong word as read and as expected (an outside report's failing reads printed no value). Passing output unchanged |
-| [`2d07df9`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/2d07df99) card names, package hold | The scripts printed "RTX 3080 20GB" for every verified card; they now name it by its device id (an RTX 3090 is `2204`). `p2p-install.sh` warns, without refusing, when installed 615 packages are not held ([step 3](#pin-the-driver-version)): after a boot install an upgrade to a newer 615 user space leaves the modules behind |
-| [`13533a2`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/13533a2e3beb2bfed640f3552d5072f81fe37319) shellcheck | Two `shellcheck` comments, so the fork's own test case 90 passes with shellcheck 0.11 |
-
-To see the full difference:
-
-```bash
-git diff ab0ee7d HEAD --stat
-```
+What the fork changes, commit by commit: [how-it-works.md](how-it-works.md).
 
 ## 10. Build
 
@@ -694,7 +633,7 @@ nvidia-smi topo -p2p r
 ```
 
 Expected: `OK` between the two GPUs (instead of `GNS`). `OK` says only that the driver offers P2P for the pair, not
-that the data arrives: step 14 checks that ([cases where `OK` was wrong](../README.md#ok-is-not-proof)).
+that the data arrives: step 14 checks that ([cases where `OK` was wrong](compatibility.md#ok-is-not-proof)).
 
 **Power and clock settings.** The swap unloads the driver, and every setting made with `nvidia-smi` since boot goes
 with it: power limits (`-pl`), locked clocks (`-lgc`), persistence mode. With `nvidia-persistenced` masked (12b), a
@@ -1026,3 +965,11 @@ stock system, remove both and rebuild the initramfs:
 sudo rm /etc/modprobe.d/zz-geforce-bar1-resize.conf /etc/dracut.conf.d/90-omit-nvidia.conf
 sudo update-initramfs -u -k "$(uname -r)"
 ```
+
+## Moved from this page
+
+Sections that were on this page, for older links:
+
+| Section | Now in |
+|---|---|
+| <a id="status-of-each-step"></a>Status of each step | [results/README.md](results/README.md#status-of-each-step) |
