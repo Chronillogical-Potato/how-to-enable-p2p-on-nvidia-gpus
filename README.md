@@ -226,14 +226,17 @@ use NVIDIA's stock driver instead: [docs/pascal-and-volta.md](docs/pascal-and-vo
 2. Ubuntu 26.04, then **`nvidia-driver-615-open`**. Not the `595` that `ubuntu-drivers` recommends. Hold the 615
    packages.
 3. Kernel command line `iommu=pt` (IOMMU passthrough; Intel: `intel_iommu=on iommu=pt`). CUDA Toolkit 13.5 (`cuda-toolkit-13-5` only).
-4. Clone the fork (pinned to `85929ec`), install `pahole`, run `make modules`.
+4. Clone the fork (pinned to `13533a2`), install `pahole`, run `make modules`.
 5. Set `RMForceStaticBar1=0` for each card in modprobe.d. Set the card addresses and build path in `contrib/config.sh`.
 6. **Disable the `remove` rules in udev's `71-nvidia.rules` and mask `nvidia-persistenced`.** Otherwise udev puts the
    stock driver back right after the swap.
 7. Stop the desktop, run `p2p-load.sh`, run `p2p-check.sh --integrity`. The result must be `ALL PASS`.
-8. Keep the NVIDIA driver out of the initramfs (needed on a fresh 26.04 install), then run `p2p-install.sh` and
-   reboot, so the patched modules load at every boot. Then put the udev rules and
-   `nvidia-persistenced` back to default and reboot once more.
+8. Keep the NVIDIA driver out of the initramfs (needed on a fresh 26.04 install), put the udev rules and
+   `nvidia-persistenced` back to default (they are only needed for the swap), then run `p2p-install.sh` and reboot, so
+   the patched modules load at every boot.
+9. DRMShare too (memory sharing, the NCCL fork's DRMShare transport)? Put its `nvidia-drm` change into this build
+   before step 8, and give the programs that use it the `render` group
+   ([procedure step 16c](docs/procedure.md#16c-drmshare-too-one-build-one-install)).
 
 ## Status
 
@@ -258,6 +261,7 @@ use NVIDIA's stock driver instead: [docs/pascal-and-volta.md](docs/pascal-and-vo
 | When P2P is not possible: memory sharing with DRMShare ([drmshare](https://github.com/Cinderella-Man/drmshare)) | **works**, not P2P: Vulkan programs, and NCCL programs through its fork (llama.cpp's CUDA backend, PyTorch DDP, vLLM; vLLM on a V100 through volta-forever): Tesla V100 with an RTX 3090, an RTX 2060 or a GTX 1070 Ti on driver 580; RTX 2060 + RTX 3060 on 580, 595 and 615. Every copy byte-exact, as fast as CUDA P2P in the same slots; results in its repository |
 | Pascal: 2x P106-090 in the test rig (NVIDIA's stock driver 580, no patch, no override; [docs/pascal-and-volta.md](docs/pascal-and-volta.md)) | **works**: integrity test passed (264 cases, 1.4 TiB byte-exact). CUDA 12.4 and PyTorch 2.14.1 verified on a GTX 1070 Ti. A P106-090 mining board could not carry P2P: its switches and chipset reject the traffic |
 | Boot install: P2P on at every boot, with Ubuntu's default udev rules and `nvidia-persistenced` | **verified** over two reboots |
+| Boot install with DRMShare's change in the same build: P2P and DRMShare at every boot (three RTX 3090, X570) | **verified** over one reboot (2026-11-30) |
 | vLLM end to end on the Turing pair (Qwen3, tensor parallel 2, [benchmarks/vllm](benchmarks/vllm/README.md)) | **run**: NCCL P2P made generation 1 % faster and prompts no faster, because the GTX 1650 SUPER's compute sets the pace. vLLM's custom all-reduce reset the machine; use `--disable-custom-all-reduce` there. Possibly caused by the two different chips or the chipset slot, see the next row |
 | Both GPUs' kernels reading each other's memory at once (Turing pair, [troubleshooting](docs/troubleshooting.md#the-machine-resets-data-fabric-sync-flood)) | **resets the machine** at 36 x 512 threads (reproduced twice with `tools/p2p_patterns`, no vLLM); clean up to 24 x 512. One direction at a time, and CUDA's copy engines both ways, are clean; Vulkan copy engines reading both ways reset an RTX 3090 + RTX 2060 once ([DRMShare](https://github.com/Cinderella-Man/drmshare), memory sharing rather than P2P). With CUDA, seen only on this pair of two different chips (which need the CUDA shim), with GPU0 behind the chipset: either may be the reason. Identical cards in the same slots: not tested yet. An outside report with identical cards on an Intel B460 board saw every read through the chipset come back as `0xffffffff` ([troubleshooting](docs/troubleshooting.md#peer-reads-return-0xffffffff-writes-work)), which points to the chipset |
 | Kernel-update and rollback steps (17-18) | not run yet |

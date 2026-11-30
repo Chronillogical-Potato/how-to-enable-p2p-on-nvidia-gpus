@@ -44,7 +44,13 @@ PASS` on all three pairs, 264 cases each), then step 16b (`/etc/depmod.d/p2p.con
 every module resolving to `updates/p2p`, `p2p-check.sh`'s new check passing), every module unloaded and loaded again by
 `modprobe` from the install (our build, with its options; `ALL PASS` again), and step 18 with `--live` back to stock.
 `acd74cf`'s driver change compiles and has not run on a GPU; with the cards on one socket it changes nothing. The whole
-procedure has not been re-run with this pin.
+procedure has not been re-run with this pin. **On 2026-11-30 the same machine took this build for good**, with
+DRMShare's `nvidia-drm` change in it ([16c](#16c-drmshare-too-one-build-one-install)): the integrity test `ALL PASS` on
+all three pairs, the boot install and a reboot (geforce-bar1-resize at boot, the build loaded once, `p2p-check.sh`
+`SETUP OK`). Then to `13533a2` (scripts only: the verified cards are named by their device id, where every one was
+called "RTX 3080 20GB"; `p2p-install.sh` warns when installed 615 packages are not held; shellcheck 0.11 clean). Checked
+with the fork's stand-in tests (34 cases pass, run as a normal user) and its preflight on the three-card machine
+(`RTX 3090` for each card, `the 22 installed 615 packages are held`); the driver code is `85929ec`'s.
 
 Run everything below over **SSH** from another machine. Step 12 stops the desktop, because the GPUs must be idle while
 the modules are swapped.
@@ -206,6 +212,9 @@ apt-mark showhold
 ```
 
 Expected: about 20 packages, every one with `615` in its name. (Undo later with `apt-mark unhold`, the same way.)
+Hold them now even if you only try the driver by hand for a while: the boot install (step 16) is when it matters, and a
+three-card rig that ran the patched driver by hand for days had none held. Since fork commit `2d07df9`, `p2p-install.sh`
+warns when installed 615 packages are not held.
 
 ## 4. IOMMU in passthrough mode
 
@@ -305,7 +314,10 @@ also prints `behind a PCIe switch: yes`: on RTX 30 cards the kernel grew the win
 [turing.md T2](turing.md#t2-add-the-usb-c-pre-step) first.
 
 Install it with the layout module off, dry run first. The installer records each card's memory while the driver runs
-(step 3), so the next boot enlarges it:
+(step 3), so the next boot enlarges it. If the cards already have the large window in this boot (resized by hand
+earlier, for a trial), `check` prints `PLAN none: BAR1 already 32768 MiB, skip`: that describes this boot only, and the
+installed service still enlarges them at the next one (on a three-card X570 rig, 2026-11-30: `armed and resized to
+32768 MiB` and `resized to 32768 MiB` in its journal after the reboot).
 
 ```bash
 sudo ./install.sh --dry-run --layout off --enable
@@ -440,7 +452,7 @@ Clone the fork and pin the commit this guide was written against:
 cd ~
 git clone https://github.com/Cinderella-Man/geforce-dynbar1-p2p.git
 cd geforce-dynbar1-p2p
-git checkout 85929ec7ad9fda064f5d08fbc00172d86c5a4a46
+git checkout 13533a2e3beb2bfed640f3552d5072f81fe37319
 ```
 
 ```bash
@@ -450,9 +462,9 @@ git log --oneline -3
 Expected:
 
 ```
+13533a2e contrib, tests: shellcheck 0.11 clean (SC2001 on the two sed lines that bracket several characters at once)
+2d07df99 contrib: name the verified cards by their device id (every one was "RTX 3080 20GB"); p2p-install.sh warns when installed 615 packages are not held
 85929ec7 contrib: the integrity test prints what a mismatching transfer read, and what it expected
-6a79a2a9 contrib: p2p-check.sh FAILs when modprobe does not resolve a module to the boot install, and says why
-1d38c89b contrib: p2p-install.sh refuses a depmod.d override read after p2p.conf that wins over it
 ```
 
 Is the code safe to load? See [security-review.md](security-review.md): everything in the fork that is not NVIDIA's
@@ -460,7 +472,7 @@ official 615.71.09 source was reviewed, and no malicious code was found.
 
 ## 9. What the fork changes compared to upstream (nothing to do)
 
-The fork's `main` is upstream `ab0ee7d` (upstream `main` as of 2026-11-23) plus sixteen commits:
+The fork's `main` is upstream `ab0ee7d` (upstream `main` as of 2026-11-23) plus eighteen commits:
 
 | Commit | Why |
 |---|---|
@@ -480,6 +492,8 @@ The fork's `main` is upstream `ab0ee7d` (upstream `main` as of 2026-11-23) plus 
 | [`1d38c89`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/1d38c89b) depmod.d conflicts | `p2p-install.sh` refuses, before changing anything, when another depmod.d file read after its own overrides one of the modules for this kernel (the last override read wins), naming the file and line |
 | [`6a79a2a`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/6a79a2a9) boot install check | With a boot install, `p2p-check.sh` FAILs when modprobe resolves a module to anything but the installed build, and says why (a later override, its own line not applying, or modules.dep not rebuilt) |
 | [`85929ec`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/85929ec7ad9fda064f5d08fbc00172d86c5a4a46) integrity test | A failed transfer prints the first and last wrong word as read and as expected (an outside report's failing reads printed no value). Passing output unchanged |
+| [`2d07df9`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/2d07df99) card names, package hold | The scripts printed "RTX 3080 20GB" for every verified card; they now name it by its device id (an RTX 3090 is `2204`). `p2p-install.sh` warns, without refusing, when installed 615 packages are not held ([step 3](#pin-the-driver-version)): after a boot install an upgrade to a newer 615 user space leaves the modules behind |
+| [`13533a2`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/13533a2e3beb2bfed640f3552d5072f81fe37319) shellcheck | Two `shellcheck` comments, so the fork's own test case 90 passes with shellcheck 0.11 |
 
 To see the full difference:
 
@@ -711,7 +725,8 @@ sudo contrib/p2p-check.sh --integrity
 
 It does 264 copy cases, both directions, `cudaMalloc` and `cuMem`, 4 KiB to 4 GiB, every word compared, then measures
 bandwidth. It moves about 1.4 TiB, so it takes 4-11 minutes depending on the PCIe links (10.4 minutes on the test
-rig, where one card is on a x4 link). The last line must be
+rig, where one card is on a x4 link). That is per pair: with three cards it tests the three pairs one after another
+(about 12 minutes on three RTX 3090s on an X570, one of them behind the chipset). The last line must be
 `ALL PASS`. The full report goes to `/var/lib/geforce-dynbar1-p2p/reports/<time>/report.txt`, and the PASS is recorded
 in `/var/lib/geforce-dynbar1-p2p/integrity-pass`.
 
@@ -880,6 +895,72 @@ Verified on the test rig. After this reboot the patched build still loaded at bo
 it, the desktop came up on the patched driver, `p2p-check.sh` had no FAIL line, and the full integrity test ended in
 `ALL PASS`.
 Redo step 12 before any future live swap.
+
+**One reboot instead of two.** Both are needed only while a driver is swapped by hand. You can put them back right
+after the trial load and the integrity test (steps 13-14), before 16b: then 16b's reboot is the only one, and the
+patched build loads at boot next to Ubuntu's own rules. Done that way on three RTX 3090s on an X570 on 2026-11-30
+(after the reboot `p2p-check.sh` exit 0, `SETUP OK`, the driver loaded once, `nvidia-persistenced` and the desktop
+running).
+
+### 16c. DRMShare too: one build, one install
+
+[DRMShare](https://github.com/Cinderella-Man/drmshare) (memory sharing between GPUs through a dma-buf; the NCCL fork's
+DRMShare transport uses it) changes `nvidia-drm` only, the one module this patch leaves as NVIDIA wrote it. To have
+both at every boot, put DRMShare's change into this build before 16b, so that one boot install owns all five modules.
+Do not install DRMShare's own boot tool (`drmshare-boot`) beside it: both override `nvidia-drm` for the kernel, and each
+refuses the other.
+
+1. DRMShare's change for driver 615: three files of `nvidia-drm`, its `scripts/boot/peer-vidmem-dmabuf-615.diff`. The
+   file's header says `patch -p2`, which is for the driver source in `/usr/src`; at the root of this tree it is `-p1`:
+
+   ```bash
+   cd ~/geforce-dynbar1-p2p
+   curl -fLO https://raw.githubusercontent.com/Cinderella-Man/drmshare/0c04fb4bc142c5073b75abb69d51b59b30b3289b/scripts/boot/peer-vidmem-dmabuf-615.diff
+   ```
+
+   ```bash
+   sha256sum peer-vidmem-dmabuf-615.diff && patch -p1 < peer-vidmem-dmabuf-615.diff
+   ```
+
+   Expected: `256558d2172d7932...` and three `patching file kernel-open/nvidia-drm/...` lines.
+2. Build again (step 10) and record the new sums:
+
+   ```bash
+   make modules -j"$(nproc)" && (cd kernel-open && sha256sum nvidia*.ko > SHA256SUMS)
+   ```
+
+   ```bash
+   modinfo -p kernel-open/nvidia-drm.ko | grep peer_vidmem_dmabuf
+   ```
+
+   It must print the option.
+3. Its option at every boot (the stock `nvidia-drm` ignores it):
+
+   ```bash
+   echo 'options nvidia-drm peer_vidmem_dmabuf=1' | sudo tee /etc/modprobe.d/drmshare.conf
+   ```
+
+4. Steps 13-14 with this build, then 16a and 16b. `p2p-load.sh` loads `nvidia-drm` without the option, so DRMShare is
+   off during the trial; the boot's `modprobe` reads it. After the reboot, besides 16b's checks:
+
+   ```bash
+   cat /sys/module/nvidia_drm/parameters/peer_vidmem_dmabuf
+   ```
+
+   It must print `Y`.
+5. **A program that uses DRMShare needs the GPUs' render nodes** (`/dev/dri/renderD*`, group `render`, mode 0660):
+   add its user to the group (`sudo usermod -aG render $USER`, then log in again), and give a systemd service
+   `SupplementaryGroups=render`. Without it the NCCL fork sends every pair through host memory; it says so in a WARN line
+   (shown only with `NCCL_DEBUG` set) and, from release `v2.32.7-drmshare.2`, once on standard error. While such a
+   program runs, `sudo cat /sys/kernel/debug/dma_buf/bufinfo` lists DRMShare's buffers, exported by `nvidia_drm` (the
+   NCCL fork's are 16 MiB, one per pair and direction; a desktop's own screen buffers are listed there too).
+6. A new kernel (step 17): the change stays in the tree, so the rebuild there includes it.
+
+Verified on 2026-11-30 on three RTX 3090s on an AMD X570 (two on CPU lanes, one behind the chipset), Ubuntu 26.04.1,
+kernel 7.0.0-44: the build at `85929ec` with DRMShare's change, loaded by hand with the boot's options, the integrity
+test `ALL PASS` on all three pairs; then the install and one reboot: geforce-bar1-resize enlarged all three cards, the
+build loaded once from `updates/p2p` with `peer_vidmem_dmabuf` `Y`, `p2p-check.sh` `SETUP OK`, `topo -p2p r` `OK` on
+every pair. A program then used both at once: CUDA P2P stores between the cards and the NCCL fork's DRMShare buffers.
 
 ## 17. Kernel and driver updates (NOT YET VERIFIED)
 

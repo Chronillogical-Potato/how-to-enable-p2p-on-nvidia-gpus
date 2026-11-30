@@ -1,8 +1,10 @@
 # Three or more cards: three RTX 3090s
 
-P2P between three RTX 3090s, one of them behind the chipset, on a second machine. Everything was done on 2026-11-25 as a
-**trial load** (procedure step 13): the machine had to stay up, so nothing was installed for boot and it was not
-rebooted. The boot install and reboots are not tested on this machine.
+P2P between three RTX 3090s, one of them behind the chipset, on a second machine. Everything below was done on
+2026-11-25 as a **trial load** (procedure step 13): the machine had to stay up, so nothing was installed for boot and it
+was not rebooted. **On 2026-11-30 it took the boot install** ([procedure step 16](procedure.md#16-boot-install-make-it-survive-a-reboot),
+with DRMShare's `nvidia-drm` change in the same build, [16c](procedure.md#16c-drmshare-too-one-build-one-install)) and one
+reboot: [below](#the-boot-install-2026-11-30).
 
 | | |
 |---|---|
@@ -85,8 +87,9 @@ with the driver unloaded (after [step 12](procedure.md#12-prepare-the-live-swap-
 (`DRIVER_OPTION=auto`): a card that needs only the resize keeps static BAR1, and the driver refuses its pairs. Seen on
 this machine on 2026-11-28, after a card swap left `04:00.0` resize-only. Write the line for every card afterwards, with
 [step 11b](procedure.md#11b-driver-dynamic-bar1-for-each-card-rmforcestaticbar10)'s command. For a machine that keeps
-P2P, install the tool as in procedure.md step 4b and reboot: not tested on this machine, done at boot in outside
-reports (two RTX 3090s on an X99 board, [boards.md](boards.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)).
+P2P, install the tool as in procedure.md step 4b and reboot, as this machine did on 2026-11-30
+([below](#the-boot-install-2026-11-30)); also done at boot in outside reports (two RTX 3090s on an X99 board,
+[boards.md](boards.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)).
 
 **IOMMU, also without a reboot.** This machine had no `iommu=pt`
 ([step 4](procedure.md#4-iommu-in-passthrough-mode)). With the driver unloaded and each card's HDMI audio function
@@ -97,6 +100,23 @@ echo identity | sudo tee /sys/kernel/iommu_groups/<group>/type
 ```
 
 The integrity test then passed. For a lasting setup use step 4.
+
+### The boot install (2026-11-30)
+
+The same machine (Ubuntu 26.04.1, kernel 7.0.0-44), in procedure order: the 615 packages held (none had been, after days
+of trial loads), `iommu=pt` (step 4), geforce-bar1-resize at `5033f43` installed with `--layout off --enable` and
+`DRIVER_OPTION=on` (step 4b; its `check` said `PLAN none: BAR1 already 32768 MiB` for all three, since the trial windows
+were still there), the fork at `85929ec` with DRMShare's `nvidia-drm` change built in (16c), loaded by hand with the
+boot's options and checked with the integrity test (`ALL PASS` on all three pairs, about 12 minutes), udev and
+`nvidia-persistenced` back to Ubuntu's defaults right after that load, then `p2p-install.sh` and one reboot. After it:
+
+- `geforce-bar1-resize` before the driver: `0000:04:00.0 resized to 32768 MiB (resize only, 0x610 untouched)`, and
+  `armed and resized to 32768 MiB` for `0a:00.0` and `0b:00.0`;
+- `iommu: Default domain type: Passthrough (set via kernel command line)`;
+- the driver loaded once, 33 s into the boot, every module from `updates/p2p` with the build's `srcversion`;
+  `peer_vidmem_dmabuf` `Y`;
+- `p2p-check.sh` exit 0, `SETUP OK`; `topo -p2p r` `OK` on every pair; 0 Xid; the desktop, `nvidia-persistenced` and
+  the 250 W power-limit unit running.
 
 **Power limits.** This machine caps its cards at 250 W with a unit that runs `nvidia-smi -pm 1` and `-pl 250` at boot.
 The driver swap dropped both, as [step 13](procedure.md#13-trial-load-nothing-is-installed-a-reboot-returns-to-stock)
@@ -306,6 +326,6 @@ llama-server -m Qwen3.8-Flash-Next-IQ3_S-00001-of-00002.gguf -ngl 99 -sm layer -
   a lot when a request repeats an earlier answer (275 tokens/s on the repeated arithmetic). Useful for rewrites of
   long text and repeated questions, not as a general setting.
 
-Not tested here: the boot install, reboots, NCCL's own `nccl-tests` on three cards, long llama.cpp runs (hours of
+Not tested here: a second reboot or a kernel update with the boot install, NCCL's own `nccl-tests` on three cards, long llama.cpp runs (hours of
 serving), prompts and contexts beyond 16k tokens with NCCL, `tools/p2p_patterns`, and the driver's new log line for a
 refused window (a 3090 cannot fill another card's 32 GiB window).
