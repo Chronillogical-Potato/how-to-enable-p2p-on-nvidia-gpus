@@ -1,17 +1,59 @@
 # Troubleshooting
 
-Every problem below came up in this order, on the test rig unless noted. The `static BAR1` and initramfs entries showed
-up only on a fresh Ubuntu 26.04 install, the two `Turing:` entries only with Turing cards ([turing.md](turing.md)), the
-`IO_PAGE_FAULT` entry on a machine with two Tesla V100s ([pascal-and-volta.md](pascal-and-volta.md); its Intel form,
-`DMAR`, in an outside report with Tesla P40s), and the machine reset with vLLM on the Turing pair, two different chips
-([benchmarks/vllm](../benchmarks/vllm/README.md)). The next two entries come from outside reports on Intel boards:
-reads returning `0xffffffff`, and NCCL not using P2P (checked on the test rig). The four after them come from an
-outside report with four RTX 2080 Ti on an Intel X79 board: the board's 64-bit window, leftovers of Ubuntu's prebuilt
-modules, settings the driver swap drops, and memory with three or more cards. The last three, P2P between two CPU
-sockets, the integrity test's time limit and the driver's log line for a card whose window was not grown, come from an
-outside report with five RTX 2080 Ti on a four-socket server. The entry on `zz-drmshare.conf` is DRMShare's own boot
-install meeting this guide's: the two installs refuse each other. The last entry, NCCL reading instead of writing
-over P2P, comes from the three RTX 3090s on an X570 ([three-cards.md](three-cards.md)).
+Each entry has its symptom, its cause and the fix. Where each one came from: [results](results/README.md#where-each-troubleshooting-entry-came-from).
+
+**Building the driver**
+
+- [`make modules` fails in the CXL code](#make-modules-fails-in-the-cxl-code)
+- [`make modules` fails at the very end (BTF)](#make-modules-fails-at-the-very-end-btf)
+- [A CUDA program fails: `the provided PTX was compiled with an unsupported toolchain`](#a-cuda-program-fails-the-provided-ptx-was-compiled-with-an-unsupported-toolchain)
+
+**Loading it (the trial load)**
+
+- [`p2p-load.sh` refuses: GPUs still held](#p2p-loadsh-refuses-gpus-still-held)
+- [The driver keeps reloading every few seconds](#the-driver-keeps-reloading-every-few-seconds)
+- [`p2p-load.sh`: `nvidia.ko.sig not found`, then `neither the stock driver nor the build`](#p2p-loadsh-nvidiakosig-not-found-then-neither-the-stock-driver-nor-the-build)
+- [Cards fall off the bus after `p2p-load.sh` (`Xid 79`)](#cards-fall-off-the-bus-after-p2p-loadsh-xid-79)
+- [After the BAR1 resize every card fails: `kbusVerifyBar2_GM107: ... returned garbage`](#after-the-bar1-resize-every-card-fails-kbusverifybar2_gm107--returned-garbage)
+- [`cudaGetDeviceCount: invalid device ordinal` with one GPU that failed to start](#cudagetdevicecount-invalid-device-ordinal-with-one-gpu-that-failed-to-start)
+- [`p2p-fallback.sh` refuses: "restore the RMForceStaticBar1=0 option first"](#p2p-fallbacksh-refuses-restore-the-rmforcestaticbar10-option-first)
+- [`p2p-fallback.sh` fails its verification: modules `MISSING` / `WANT stock`](#p2p-fallbacksh-fails-its-verification-modules-missing--want-stock)
+
+**At every boot**
+
+- [`nvidia-smi` shows `GNS` again after a reboot](#nvidia-smi-shows-gns-again-after-a-reboot)
+- [`Driver/library version mismatch` after an update](#driverlibrary-version-mismatch-after-an-update)
+- [`p2p-check.sh --pairs` says `untested ... static BAR1 ... (no RMForceStaticBar1=0 ...)`](#p2p-checksh---pairs-says-untested--static-bar1--no-rmforcestaticbar10-)
+- [`p2p-install.sh` refuses: `ABORT: the initramfs carries an nvidia module`](#p2p-installsh-refuses-abort-the-initramfs-carries-an-nvidia-module)
+- [`p2p-install.sh` refuses: other modprobe.d lines "set the options this install owns, or hook nvidia"](#p2p-installsh-refuses-other-modprobed-lines-set-the-options-this-install-owns-or-hook-nvidia)
+- [`p2p-install.sh` refuses: `/etc/depmod.d/zz-drmshare.conf` overrides `nvidia-drm`](#p2p-installsh-refuses-etcdepmoddzz-drmshareconf-overrides-nvidia-drm)
+
+**Turing cards**
+
+- [Turing: `geforce-bar1-resize` logs `resize failed (No space left on device)`](#turing-geforce-bar1-resize-logs-resize-failed-no-space-left-on-device)
+- [Turing: `nvidia-smi topo -p2p r` shows `OK`, but CUDA has no peer access](#turing-nvidia-smi-topo--p2p-r-shows-ok-but-cuda-has-no-peer-access)
+- [Kernel log: `DynBar1P2P: ... BAR1 is smaller than VRAM; BAR1 P2P not advertised`](#kernel-log-dynbar1p2p--bar1-is-smaller-than-vram-bar1-p2p-not-advertised)
+
+**Data that does not arrive, or arrives wrong**
+
+- [`nvidia-smi topo -p2p r` says `OK`, but nothing arrives between two cards](#nvidia-smi-topo--p2p-r-says-ok-but-nothing-arrives-between-two-cards)
+- [Peer copies faster than the link allows, or `IO_PAGE_FAULT` from nvidia](#peer-copies-faster-than-the-link-allows-or-io_page_fault-from-nvidia)
+- [Peer reads return `0xffffffff`, writes work](#peer-reads-return-0xffffffff-writes-work)
+- [RTX 50 with 16 GB: `OK` and peer access, but copies lose their data](#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)
+- [The machine resets: `data fabric sync flood`](#the-machine-resets-data-fabric-sync-flood)
+
+**Speed and memory**
+
+- [P2P works but the bandwidth is low (~3 GB/s)](#p2p-works-but-the-bandwidth-is-low-3-gbs)
+- [Two CPU sockets: P2P works, but slower than copying through host memory](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory)
+- [Three or more cards: `cudaMalloc` runs out of memory with peer access between all of them](#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them)
+- [After the integrity test a card stays in P2 at full clocks](#after-the-integrity-test-a-card-stays-in-p2-at-full-clocks)
+- [`p2p-check.sh --integrity` times out on a slow pair, every case clean](#p2p-checksh---integrity-times-out-on-a-slow-pair-every-case-clean)
+
+**NCCL**
+
+- [NCCL goes `via SHM` although CUDA offers peer access](#nccl-goes-via-shm-although-cuda-offers-peer-access)
+- [NCCL over P2P: on AMD CPU lanes, faster when the cards read (`NCCL_P2P_READ_ENABLE=1`)](#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)
 
 ## `make modules` fails in the CXL code
 

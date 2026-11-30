@@ -70,3 +70,39 @@ all three pairs, the boot install and a reboot (geforce-bar1-resize at boot, the
 called "RTX 3080 20GB"; `p2p-install.sh` warns when installed 615 packages are not held; shellcheck 0.11 clean). Checked
 with the fork's stand-in tests (34 cases pass, run as a normal user) and its preflight on the three-card machine
 (`RTX 3090` for each card, `the 22 installed 615 packages are held`); the driver code is `85929ec`'s.
+
+## DRMShare's NCCL fork against P2P
+
+From the [README](../../README.md#when-p2p-is-not-possible-drmshare)'s comparison; the measurements are in DRMShare's repository.
+
+Use P2P whenever your pair has a route in the table above: it works for every CUDA program (NCCL, PyTorch, vLLM) and
+needs no change to them (on an Intel CPU, NCCL needs one variable,
+[`NCCL_P2P_LEVEL=PHB`](../troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access); with every card on
+CPU lanes, [`NCCL_P2P_READ_ENABLE=1`](../troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1) makes it faster). For the cases below, where no P2P route exists or none fits, the companion repository
+**[DRMShare](https://github.com/Cinderella-Man/drmshare)** (formerly Hidden GEM; experimental, like everything in it) shares video memory between the two cards instead: one opt-in option in `nvidia-drm` on
+NVIDIA's own driver (580, 595 or 615), no patched driver and no patched `libcuda`. It is **not P2P**: only Vulkan
+programs can use it, and llama.cpp can, for one model split across both cards. CUDA programs keep going through host
+RAM, unless they talk through DRMShare's NCCL fork ([nccl.md](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md)),
+which since 2026-11-29 also serves programs with one process per GPU (PyTorch DDP, vLLM). Where a P2P route exists,
+take it: it needs no fork and is the fastest on small transfers (an LLM writing its answer). On large transfers the
+fork came close to real P2P when writing into the other card (94-99 % on three RTX 3090s), and between two RTX 3090s
+on CPU lanes, where it chooses to read from the other card instead, it passed P2P: 107 % on vLLM's prompts, 103-104 %
+in GPT training, 95-98 % writing the answer
+([read or write mode](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#read-or-write-mode-chosen-by-the-fork)).
+Stock NCCL over P2P gets the same there by reading too: `NCCL_P2P_READ_ENABLE=1`, for cards on CPU lanes only
+([troubleshooting](../troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
+
+## Where each troubleshooting entry came from
+
+Every problem in [troubleshooting](../troubleshooting.md) came up in this order, on the test rig unless noted. The `static BAR1` and initramfs entries showed
+up only on a fresh Ubuntu 26.04 install, the two `Turing:` entries only with Turing cards ([turing.md](../turing.md)), the
+`IO_PAGE_FAULT` entry on a machine with two Tesla V100s ([pascal-and-volta.md](../pascal-and-volta.md); its Intel form,
+`DMAR`, in an outside report with Tesla P40s), and the machine reset with vLLM on the Turing pair, two different chips
+([benchmarks/vllm](../../benchmarks/vllm/README.md)). The next two entries come from outside reports on Intel boards:
+reads returning `0xffffffff`, and NCCL not using P2P (checked on the test rig). The four after them come from an
+outside report with four RTX 2080 Ti on an Intel X79 board: the board's 64-bit window, leftovers of Ubuntu's prebuilt
+modules, settings the driver swap drops, and memory with three or more cards. The last three, P2P between two CPU
+sockets, the integrity test's time limit and the driver's log line for a card whose window was not grown, come from an
+outside report with five RTX 2080 Ti on a four-socket server. The entry on `zz-drmshare.conf` is DRMShare's own boot
+install meeting this guide's: the two installs refuse each other. The last entry, NCCL reading instead of writing
+over P2P, comes from the three RTX 3090s on an X570 ([three-cards.md](../three-cards.md)).

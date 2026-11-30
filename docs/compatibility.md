@@ -1,6 +1,18 @@
 # Compatibility
 
-What `OK` from the driver does and does not prove, and every setup tried so far.
+Which page fits your cards, what `OK` from the driver does and does not prove, and every setup tried so far.
+
+## Which path, in detail
+
+| Your two cards | Chip | Driver | Follow | Tested here |
+|---|---|---|---|---|
+| RTX 3080, 3080 Ti, 3090, 3090 Ti | GA102 (Ampere) | the patched open driver, 615.71.09 | [procedure.md](procedure.md) | **verified**: 2x RTX 3090; RTX 3080 12 GB + 10 GB; 3x RTX 3090 on another machine, trial load ([three cards](three-cards.md)); outside reports: 2x RTX 3090 and RTX 3080 Ti + RTX 3090 on Intel X99 boards ([boards](results/outside-reports.md#outside-reports-rtx-30-pairs-on-two-huananzhi-x99-boards)) |
+| RTX 20 series, GTX 16 series | Turing | the patched driver, plus a bigger memory window at every boot and P2P switched on per card | [procedure.md](procedure.md), then [turing.md](turing.md) | **works, experimental**: RTX 2060 + GTX 1650 SUPER; outside reports: 4x RTX 2080 Ti on an Intel X79 board, 5x RTX 2080 Ti 22 GB on a four-socket server |
+| GTX 10 series, P106 / P104 mining cards | Pascal | NVIDIA's stock driver 580, no patch | [pascal-and-volta.md](pascal-and-volta.md) | **verified**: 2x P106-090 |
+| Tesla V100 | Volta | NVIDIA's stock driver 580, no patch | [pascal-and-volta.md](pascal-and-volta.md) | **verified**: 2x V100 PCIe 32 GB, on another machine |
+| Two generations: RTX 2060 + RTX 3060 | Turing + Ampere | the patched driver; then a patched copy of `libcuda` (CUDA peer access), or the fork's key for writes through the other card's memory window | [procedure.md](procedure.md) (step 4b for the Turing card's window, with [turing.md](turing.md) T2), then [mixed-generations.md](mixed-generations.md) | **works, experimental**: RTX 2060 + RTX 3060; outside report: RTX 2070 + RTX 3060 (CUDA peer access) |
+| RTX 3050 to 3070 Ti, RTX 40 series | other Ampere chips, Ada | the patched driver; P2P opt-in per card upstream | [procedure.md](procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) | not tested |
+| RTX 50 series | Blackwell | upstream leaves these to NVIDIA's own driver, which offers BAR1 P2P (untested upstream too). **16 GB cards** (BAR1 only as large as their memory) need static BAR1 forced first, or P2P shows `OK` while copies lose their data ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)) | upstream's [README](https://github.com/Cinderella-Man/geforce-dynbar1-p2p) | not tested here; outside report: RTX 5080 + RTX 5060 Ti 16 GB, `NS` on NVIDIA's 620.73.04, offered (`OK`) with another P2P patch, data not checked yet ([issue #4](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4)) |
 
 ## `OK` is not proof
 
@@ -58,7 +70,7 @@ What does prove it:
 | Boot install with DRMShare's change in the same build: P2P and DRMShare at every boot (three RTX 3090, X570) | **verified** over one reboot (2026-11-30) |
 | vLLM end to end on the Turing pair (Qwen3, tensor parallel 2, [benchmarks/vllm](../benchmarks/vllm/README.md)) | **run**: NCCL P2P made generation 1 % faster and prompts no faster, because the GTX 1650 SUPER's compute sets the pace. vLLM's custom all-reduce reset the machine; use `--disable-custom-all-reduce` there. Possibly caused by the two different chips or the chipset slot, see the next row |
 | Both GPUs' kernels reading each other's memory at once (Turing pair, [troubleshooting](troubleshooting.md#the-machine-resets-data-fabric-sync-flood)) | **resets the machine** at 36 x 512 threads (reproduced twice with `tools/p2p_patterns`, no vLLM); clean up to 24 x 512. One direction at a time, and CUDA's copy engines both ways, are clean; Vulkan copy engines reading both ways reset an RTX 3090 + RTX 2060 once ([DRMShare](https://github.com/Cinderella-Man/drmshare), memory sharing rather than P2P). With CUDA, seen only on this pair of two different chips (which need the CUDA shim), with GPU0 behind the chipset: either may be the reason. Identical cards in the same slots: not tested yet. An outside report with identical cards on an Intel B460 board saw every read through the chipset come back as `0xffffffff` ([troubleshooting](troubleshooting.md#peer-reads-return-0xffffffff-writes-work)), which points to the chipset |
-| Kernel-update and rollback steps (17-18) | not run yet |
+| Kernel-update and rollback steps (17-18) | step 17 **verified** for a new kernel (2026-11-30, three RTX 3090s, a second installed kernel standing in; a real kernel update through apt not run); step 18 run with `--live` back to stock (2026-11-28) |
 | Security review of everything in the fork that is not NVIDIA's code | [no malicious code found](security-review.md) |
 
 Test rig: Ryzen 9 3900X on a B550 board (one card in the chipset x4 slot), Ubuntu 26.04.1, kernel 7.0.0-44-generic,
@@ -66,3 +78,17 @@ driver 615.71.09, CUDA 13.5. Cards: 2x RTX 3090 (24 GiB, 32 GiB BAR1); then an R
 BAR1 each) in the same slots, both GA102; then an RTX 2060 6 GB (TU104, 8 GiB BAR1) + GTX 1650 SUPER 4 GB (TU116,
 4 GiB BAR1), see [docs/turing.md](turing.md); then two P106-090 mining cards (GP106, Pascal) on NVIDIA's stock driver
 580, see [docs/pascal-and-volta.md](pascal-and-volta.md).
+
+## When P2P is not possible: what DRMShare tested
+
+The cases the [README](../README.md#when-p2p-is-not-possible-drmshare) sends to DRMShare, each with what DRMShare tested.
+
+| Your situation | Why P2P does not fit | DRMShare, tested |
+|---|---|---|
+| A Tesla V100 with a GeForce card | the V100 runs only on NVIDIA's closed driver 580 (this guide's patched driver cannot run it), and CUDA refuses peer access between two architectures | V100 + RTX 3090, V100 + RTX 3080, V100 + RTX 2060, V100 + GTX 1070 Ti, on 580 |
+| A Pascal card (GTX 10, P106) with a card of another generation | the same: Pascal runs only on 580, and CUDA refuses peer access between two architectures | Volta + Pascal (V100 + GTX 1070 Ti); Pascal with Turing or Ampere not tested |
+| Two generations of Turing or newer (for example RTX 2060 + RTX 3060), on NVIDIA's stock driver | the routes of [mixed-generations.md](mixed-generations.md) need this guide's patched driver, plus a patched copy of `libcuda` or root | RTX 2060 + RTX 3060 on 580, 595 and 615 |
+| Your program uses Vulkan, not CUDA (llama.cpp's Vulkan backend) | P2P only reaches CUDA programs | llama.cpp tensor parallel with the all-reduce through shared video memory: same results; faster on V100 + RTX 3090 (prompts +18 %), not on RTX 2060 + RTX 3060. Together with this guide's patched driver: tested, in one build ([procedure step 16c](procedure.md#16c-drmshare-too-one-build-one-install)) |
+
+DRMShare does not get around the board: where the board does not carry peer traffic (the switches of mining boards),
+nothing arrives either way ([docs/boards.md](boards.md)).

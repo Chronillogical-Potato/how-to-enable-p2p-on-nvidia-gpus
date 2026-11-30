@@ -1,25 +1,60 @@
 # Procedure: P2P on GeForce RTX 3090s with Ubuntu 26.04
 
-Step by step, from a fresh Ubuntu 26.04 install to two RTX 3090s that copy directly into each other's memory over PCIe.
+Step by step, from a fresh Ubuntu 26.04 install to two RTX 3090s that copy directly into each other's memory over PCIe,
+with a check after each step.
 
 The patched driver is [Cinderella-Man/geforce-dynbar1-p2p](https://github.com/Cinderella-Man/geforce-dynbar1-p2p).
-That is a fork of [noon-at-cgn/geforce-dynbar1-p2p](https://github.com/noon-at-cgn/geforce-dynbar1-p2p)
-(NVIDIA's open kernel modules 615.71.09 with a dynamic-BAR1 P2P patch series) plus the two fixes it needs to build and
-run on Ubuntu 26.04 (step 9). Only the **kernel modules** are replaced. The userspace (libcuda, nvidia-smi) stays
-Ubuntu's stock 615.71.09 packages.
+That is a fork of [noon-at-cgn/geforce-dynbar1-p2p](https://github.com/noon-at-cgn/geforce-dynbar1-p2p): NVIDIA's open
+kernel modules 615.71.09 with a dynamic-BAR1 P2P patch series, plus the two fixes it needs to build and run on Ubuntu
+26.04 (step 9). Only the **kernel modules** are replaced. The user space (`libcuda`, `nvidia-smi`) stays Ubuntu's stock
+615.71.09 packages.
 
-**Is this page the one for your cards?** Let the machine answer before you start, and again whenever you want to see
-what is left: [`which-setup.py`](../tools/which-setup.py) reads each card's generation, slot, BAR1, the IOMMU, the
-driver, the CUDA toolkits and (with `--python <venv>/bin/python`) PyTorch, names the setup that fits (this procedure,
-the Turing or two-generation pages, NVIDIA's own driver for Pascal and Volta, or DRMShare where P2P is not possible),
-marks each of its steps done or to do, and prints Ubuntu's commands for what is left. It changes nothing.
+**Is this page the one for your cards?** Let the machine answer, before you start and whenever you want to see what is
+left. [`which-setup.py`](../tools/which-setup.py) names the setup that fits: this procedure, the Turing or
+two-generation pages, NVIDIA's own driver for Pascal and Volta, or DRMShare where P2P is not possible. Python 3 is all
+it needs, and it changes nothing:
 
 ```bash
 curl -sO https://raw.githubusercontent.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/main/tools/which-setup.py && python3 which-setup.py
 ```
 
+- **What it reads:** each card's generation and where it sits (CPU lanes, the chipset, a switch), BAR1, the IOMMU, the
+  driver, whether CUDA offers P2P between each pair now, and whether DRMShare's option is loaded, by hand or at every
+  boot.
+- **What it checks against your cards:** cards the driver does not run (a Tesla V100 under the open modules), the
+  driver branch (the closed 580 for Volta, Pascal and Maxwell), every CUDA toolkit installed (CUDA 13 cannot build for
+  those cards) and PyTorch. Give it `--python <venv>/bin/python` to check that PyTorch has kernels for every card.
+- **What it prints:** the setup for each pair, then its steps, each marked done or to do. For what is left it prints
+  Ubuntu's commands, to run yourself.
+- `python3 which-setup.py --test` also copies 64 MiB each way between every pair CUDA offers P2P for and checks every
+  byte: CUDA saying `OK` does not prove the data arrives ([`OK` is not proof](compatibility.md#ok-is-not-proof)).
+
 Run everything below over **SSH** from another machine. Step 12 stops the desktop, because the GPUs must be idle while
-the modules are swapped.
+the modules are swapped. How each step was verified: [results](results/README.md#status-of-each-step).
+
+## The procedure in short
+
+For RTX 30 cards (GA102). Turing cards need the extra steps in [turing.md](turing.md). Pascal and Volta cards use
+NVIDIA's stock driver instead: [pascal-and-volta.md](pascal-and-volta.md).
+
+1. BIOS ([procedure step 1](#1-bios)): **Above 4G Decoding on** (without it no BAR1 above 256 MB, so
+   no P2P), Resizable BAR (*Re-Size BAR Support*) on if the BIOS has it, Secure Boot off. BAR1 must be at least VRAM: a
+   card left at 256 MB (no Resizable BAR in the BIOS or in its vBIOS) gets its window from geforce-bar1-resize at every
+   boot, without flashing ([procedure step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory)).
+2. Ubuntu 26.04, then **`nvidia-driver-615-open`**. Not the `595` that `ubuntu-drivers` recommends. Hold the 615
+   packages.
+3. Kernel command line `iommu=pt` (IOMMU passthrough; Intel: `intel_iommu=on iommu=pt`). CUDA Toolkit 13.5 (`cuda-toolkit-13-5` only).
+4. Clone the fork (pinned to `13533a2`), install `pahole`, run `make modules`.
+5. Set `RMForceStaticBar1=0` for each card in modprobe.d. Set the card addresses and build path in `contrib/config.sh`.
+6. **Disable the `remove` rules in udev's `71-nvidia.rules` and mask `nvidia-persistenced`.** Otherwise udev puts the
+   stock driver back right after the swap.
+7. Stop the desktop, run `p2p-load.sh`, run `p2p-check.sh --integrity`. The result must be `ALL PASS`.
+8. Keep the NVIDIA driver out of the initramfs (needed on a fresh 26.04 install), put the udev rules and
+   `nvidia-persistenced` back to default (they are only needed for the swap), then run `p2p-install.sh` and reboot, so
+   the patched modules load at every boot.
+9. DRMShare too (memory sharing, the NCCL fork's DRMShare transport)? Put its `nvidia-drm` change into this build
+   before step 8, and give the programs that use it the `render` group
+   ([procedure step 16c](#16c-drmshare-too-one-build-one-install)).
 
 ## What you need
 
