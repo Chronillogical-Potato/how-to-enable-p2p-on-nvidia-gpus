@@ -1,19 +1,43 @@
 # What was done on the test rig (2026-11-22)
 
+- **What you find here:** the log of how this guide's procedure was worked out on our test rig: what was done, in
+  the order it happened, with the times and the dead ends.
+- **In short:** two RTX 3090s passed their first [integrity test](../glossary.md#integrity-test), which compares
+  every byte that crosses between the cards, at 19:30 on the first day: 264 cases, 1403.6 GiB. Before that, the
+  [stock driver](../glossary.md#stock-driver-patched-driver) kept coming back every few seconds, from 18:16 to
+  19:26. The next day the written procedure was followed twice more, the second time on a fresh Ubuntu 26.04.1
+  install by a session that knew only this repository. The same two slots then took four more pairs of cards. The
+  limit: all of it is one machine, with one card in a slow slot.
+- **Who it is for:** the curious, and anyone who wants to see where a step of [procedure.md](../procedure.md) comes
+  from. You do not need this page to set up your own machine: the procedure has every step.
+
 This was reconstructed from the shell history, apt/dpkg logs, the systemd journal of that boot, and the reports of the
 upstream scripts. Times are CET. It records where [procedure.md](../procedure.md) comes from, including the dead ends.
+
+## The log at a glance
+
+| When | What | How it ended |
+|---|---|---|
+| 2026-11-22 | [Hardware](#hardware) and [timeline](#timeline) of the first day: Ubuntu, the driver, the build, the first [trial load](../glossary.md#trial-load-boot-install) | integrity test ALL PASS at 19:30, once the reload loop was found and stopped |
+| 2026-11-23 | [State the next morning](#state-the-next-morning-2026-11-23) | back on the stock driver after the reboot; what the session left behind |
+| 2026-11-23 | [Re-run from the fork](#re-run-from-the-fork-2026-11-23) | steps 1-16 passed, with no hand patching |
+| 2026-11-23 | [Blind run on a fresh Ubuntu 26.04.1 install](#blind-run-on-a-fresh-ubuntu-26041-install-2026-11-23) | steps 6 and 16 failed and step 11c differed; all three are fixed in the procedure since |
+| 2026-11-23 | [RTX 3080 pair](#rtx-3080-pair-2026-11-23) | ALL PASS, with nothing rebuilt or reconfigured |
+| 2026-11-23 | [RTX 2060 + GTX 1650 SUPER](#turing-pair-rtx-2060--gtx-1650-super-2026-11-23) (Turing) | ALL PASS, after one hard freeze, larger [memory windows](../glossary.md#bar1-the-memory-window) and a [shim](../glossary.md#the-shim-the-patched-copy-of-libcuda) for CUDA |
+| 2026-11-23 | [Pascal software check on driver 580](#pascal-software-check-on-driver-580-2026-11-23): RTX 2060 + GTX 1070 Ti | CUDA 12.4 and PyTorch work on both cards; no P2P for this pair ([`NS`](../glossary.md#ok-gns-cns-tns-ns)) |
+| 2026-11-23 | [Two P106-090s on driver 580](#two-p106-090s-on-driver-580-2026-11-23) | P2P [offered](../glossary.md#offered-and-verified) by the stock driver, and the full integrity run passed |
 
 ## Hardware
 
 | | |
 |---|---|
-| GPUs | 2x ASUS GeForce RTX 3090 (`10de:2204`, subsystem `1043:87b5`, vBIOS `94.02.42.00.B2`), 24 GiB, BAR1 32 GiB (Resizable BAR) |
+| GPUs | 2x ASUS GeForce RTX 3090 (`10de:2204`, subsystem `1043:87b5`, vBIOS `94.02.42.00.B2`), 24 GiB, BAR1 32 GiB ([Resizable BAR](../glossary.md#resizable-bar-above-4g-decoding)) |
 | CPU / board | AMD Ryzen 9 3900X, MSI MPG B550 GAMING PLUS |
-| PCIe | GPU0 `04:00.0`: B550 chipset slot, x4. GPU1 `2b:00.0`: CPU slot, x16. `nvidia-smi topo -m`: `PHB` |
+| PCIe | GPU0 `04:00.0`: B550 [chipset slot](../glossary.md#cpu-slot-cpu-lanes-chipset-slot), x4. GPU1 `2b:00.0`: CPU slot, x16. `nvidia-smi topo -m`: [`PHB`](../glossary.md#phb-sys-node-pix-nv2) |
 | OS | Ubuntu 26.04.1 LTS, kernel `7.0.0-44-generic`, GCC 15.2 |
-| Driver | `nvidia-driver-615-open` 615.71.09-0ubuntu0.26.04.2 (DKMS, open kernel modules) |
+| Driver | `nvidia-driver-615-open` 615.71.09-0ubuntu0.26.04.2 (DKMS, [open kernel modules](../glossary.md#closed-driver-open-kernel-modules)) |
 | CUDA | 13.5.0 (`cuda-toolkit-13-5`, local repo deb) |
-| Boot | Secure Boot disabled; `amd_iommu=on iommu=pt` |
+| Boot | [Secure Boot](../glossary.md#secure-boot-mok) disabled; `amd_iommu=on iommu=pt` |
 
 ## Timeline
 
@@ -36,8 +60,8 @@ upstream scripts. Times are CET. It records where [procedure.md](../procedure.md
 - A small `cudaDeviceCanAccessPeer` program ([`tools/p2p_access.cu`](../../tools/p2p_access.cu)) needed `nvcc`, so
   **CUDA 13.5** was installed from NVIDIA's local repo deb (17:01) and `/usr/local/cuda/bin` added to `PATH`. Result:
   `NO` both ways.
-- Checked Resizable BAR (`lspci -vv`: BAR1 32 GiB on both cards), Secure Boot (off), and the IOMMU (`dmesg | grep
-  AMD-Vi`).
+- Checked Resizable BAR (`lspci -vv`: BAR1 32 GiB on both cards), Secure Boot (off), and the
+  [IOMMU](../glossary.md#iommu-passthrough-iommupt) (`dmesg | grep AMD-Vi`).
 - Added `amd_iommu=on iommu=pt` to `GRUB_CMDLINE_LINUX_DEFAULT`, ran `update-grub`, rebooted (17:58).
 
 ### 18:02-18:14: build
@@ -98,8 +122,9 @@ The kernel log showed the stock driver loading about every 4 seconds, roughly 15
 
 ### 19:40-22:09: checks, cleanup, shutdown
 
-- `./p2p` (the `cudaDeviceCanAccessPeer` program) ran again. The kernel log for the rest of the boot has no Xid, AER,
-  DMAR, `RmInitAdapter` or `DynBar1P2P:` lines.
+- `./p2p` (the `cudaDeviceCanAccessPeer` program) ran again. The [kernel log](../glossary.md#kernel-log) for the rest
+  of the boot has no [Xid](../glossary.md#xid), [AER](../glossary.md#aer), DMAR, `RmInitAdapter` or `DynBar1P2P:`
+  lines.
 - `rm /etc/udev/rules.d/71-nvidia.rules` and `udevadm control --reload-rules`. The override was removed again. That is
   harmless while the patched modules are loaded, but it is needed for the next live swap.
 - `lspci` link check, plus [`tools/pcie_bandwidth.cu`](../../tools/pcie_bandwidth.cu) and
@@ -109,8 +134,8 @@ The kernel log showed the stock driver loading about every 4 seconds, roughly 15
 ## State the next morning (2026-11-23)
 
 After the reboot the rig runs the **stock** modules again (`nvidia` srcversion `040E903C...` = the DKMS
-`.ko.zst`), and `nvidia-smi topo -p2p r` shows `GNS`. `p2p-install.sh` (the boot install) was never run. These are left
-over from the session:
+`.ko.zst`), and `nvidia-smi topo -p2p r` shows `GNS`. `p2p-install.sh` (the
+[boot install](../glossary.md#trial-load-boot-install)) was never run. These are left over from the session:
 
 | What | State |
 |---|---|
@@ -203,7 +228,7 @@ Results and how to repeat them: [pascal-and-volta.md](../pascal-and-volta.md).
 | Turing undo | `p2p-enable.sh --undo`, the USB-C pre-step and `geforce-bar1-resize` (with its DKMS layout module) removed. `p2p-fallback.sh` then refused with `ABORT: restore the RMForceStaticBar1=0 option first`: `uninstall.sh` had removed that option. Put back for a moment, the fallback moved the boot install to a backup. [turing.md](../turing.md#undo) now says to run the fallback first |
 | Driver swap | the 21 packages of 615.71.09 removed, `nvidia-driver-580` 580.178.04 installed and held, DKMS built the closed module for both kernels: 153 s in all. Rebooted with the Turing cards still in: one driver load, no errors, windows back to 256 MB, `topo -p2p` `NS` |
 | Cards | the GTX 1650 SUPER swapped for the GTX 1070 Ti (GP104), which now worked: RTX 2060 in the chipset slot, GTX 1070 Ti in the CPU slot. `topo -p2p` `NS`; the driver's capability answer for the pair `0x0800`, for the 1070 Ti with itself `0x67` |
-| CUDA 12.4 | Ubuntu's `nvidia-cuda-toolkit` next to CUDA 13.5: 73 packages, 48 s. `tools/` and `p2pBandwidthLatencyTest` built for `sm_61` and `sm_75`; no peer access, copies through host RAM 2.3-2.5 GB/s, 22 µs |
+| CUDA 12.4 | Ubuntu's `nvidia-cuda-toolkit` next to CUDA 13.5: 73 packages, 48 s. `tools/` and `p2pBandwidthLatencyTest` built for `sm_61` and `sm_75`; no peer access, copies through [system RAM](../glossary.md#system-ram) 2.3-2.5 GB/s, 22 µs |
 | PyTorch | 2.14.1, CUDA 12.6 build, in a venv (6.3 GB). Failed twice first: `python3-venv` missing, then `No space left on device` from the 3.6 GB RAM-backed `/tmp`; `TMPDIR` on disk fixed it. Correct results on both cards against the CPU |
 
 The rig was left on driver 580, CUDA 12.4 next to 13.5, with the RTX 2060 and GTX 1070 Ti installed.
@@ -217,8 +242,8 @@ rig's two usual slots, still on the stock driver 580.178.04 with `iommu=pt`. Res
 | Step | What happened |
 |---|---|
 | First boot | stopped at POST with the VGA debug LED: P106s have no video outputs and the 3900X no integrated graphics |
-| Display card | the GTX 1070 Ti on a mining riser in a PCIe x1 slot: POST passed. When the driver loaded it fell off the bus (`Xid 79`, `RmInitAdapter failed`), and every CUDA program then failed with `cudaGetDeviceCount: invalid device ordinal`; `tools/p2p_access` looped over a garbage count until killed (fixed since). Removing the card from the PCI bus (`/sys/bus/pci/devices/.../remove`) let CUDA start on the two P106s |
+| Display card | the GTX 1070 Ti on a mining riser in a PCIe x1 slot: POST passed. When the driver loaded it [fell off the bus](../glossary.md#falls-off-the-bus) (`Xid 79`, `RmInitAdapter failed`), and every CUDA program then failed with `cudaGetDeviceCount: invalid device ordinal`; `tools/p2p_access` looped over a garbage count until killed (fixed since). Removing the card from the PCI bus (`/sys/bus/pci/devices/.../remove`) let CUDA start on the two P106s |
 | Verdict | `nvidia-smi topo -p2p r`: `OK` both ways, no override (`RegistryDwords` empty). Both cards at PCIe 1.0 x4, their maximum. Peer copies 0.84 / 0.83 GB/s, at the link limit |
-| Heat | the user flagged the passive cooling: power limit 60 W (minimum), a guard logging temperatures every 2 s and set to stop the tests at 75 °C. Peak 46 °C |
+| Heat | the cards have only passive cooling, so: power limit 60 W (minimum), a guard logging temperatures every 2 s and set to stop the tests at 75 °C. Peak 46 °C |
 | Integrity | 64 MiB run: PASS (168 cases, 13.1 GiB, 26 s). Full run: PASS (264 cases, 1403.6 GiB, 33.7 min), 0 IOMMU faults, AER or Xid |
 | Benchmark | `p2pBandwidthLatencyTest`: latency 22 -> 3.1 µs, both directions 1.09 -> 1.48 GB/s |

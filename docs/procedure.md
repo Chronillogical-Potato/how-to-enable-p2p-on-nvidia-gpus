@@ -1,31 +1,47 @@
-# Procedure: P2P on GeForce RTX 3090s with Ubuntu 26.04
+<a id="procedure-p2p-on-geforce-rtx-3090s-with-ubuntu-2604"></a>
+# Step by step: your GeForce cards copy straight into each other's memory (P2P, Ubuntu 26.04)
 
-Step by step, from a fresh Ubuntu 26.04 install to two RTX 3090s that copy directly into each other's memory over PCIe,
-with a check after each step.
-
-The patched driver is [Cinderella-Man/geforce-dynbar1-p2p](https://github.com/Cinderella-Man/geforce-dynbar1-p2p).
-That is a fork of [noon-at-cgn/geforce-dynbar1-p2p](https://github.com/noon-at-cgn/geforce-dynbar1-p2p): NVIDIA's open
-kernel modules 615.71.09 with a dynamic-BAR1 P2P patch series, plus the two fixes it needs to build and run on Ubuntu
-26.04 (step 9). Only the **kernel modules** are replaced. The user space (`libcuda`, `nvidia-smi`) stays Ubuntu's stock
-615.71.09 packages.
+- **What you get:** one card copies directly into the other's memory, from slot to slot, without
+  [the detour through system RAM](glossary.md#the-detour-through-system-ram). That is
+  [P2P](glossary.md#p2p-peer-to-peer-peer-access) (peer-to-peer) in [CUDA](glossary.md#cuda-and-vulkan), which
+  PyTorch, vLLM and llama.cpp run on. The page goes step by step from a fresh Ubuntu 26.04 install to two RTX 3090s
+  that do this, with a check after each step, and ends with how your programs use it.
+- **Who it is for:** with two or more RTX 30 cards (RTX 3080, 3080 Ti, 3090 or 3090 Ti), follow it straight through.
+  With RTX 20 or GTX 16 cards (the Turing [generation](glossary.md#card-generations)), with one of those beside an
+  RTX 30 card (two generations), or with three or more cards, follow the same steps and open the boxes marked for
+  them. With GTX 10 cards (Pascal) or Tesla V100s (Volta), go to [pascal-and-volta.md](pascal-and-volta.md) instead.
+  With a pair CUDA cannot connect, see
+  [When P2P is not possible: VRAMShare](../README.md#when-p2p-is-not-possible-vramshare).
+- **What you need first:** a board that carries the traffic between the two slots, the BIOS settings of step 1,
+  Ubuntu 26.04, and a second machine to work from over SSH. The full list: [What you need](#what-you-need).
+- **What it costs:** several reboots (steps 2, 3, 4, 4b and 16), and step 12 stops the desktop. Step 13 is a
+  [trial load](glossary.md#trial-load-boot-install): nothing is installed, and a reboot returns to the
+  [stock driver](glossary.md#stock-driver-patched-driver). Step 18 goes back to stock after the install. The risk:
+  this loads a patched kernel driver, which can hang the machine or corrupt GPU memory
+  ([disclaimer](../README.md#disclaimer)). Step 14 checks every copy on your own cards before step 16 installs the
+  driver for every boot.
 
 **Is this page the one for your cards?** Let the machine answer, before you start and whenever you want to see what is
 left. [`which-setup.py`](../tools/which-setup.py) names the setup that fits: this procedure, the Turing or
-two-generation pages, NVIDIA's own driver for Pascal and Volta, or VRAMShare where P2P is not possible. Python 3 is all
-it needs, and it changes nothing:
+two-generation pages, NVIDIA's own driver for Pascal and Volta cards (GTX 10, Tesla P40, Tesla V100), or VRAMShare
+where P2P is not possible. Python 3 is all it needs, and it changes nothing:
 
 ```bash
 curl -sO https://raw.githubusercontent.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/main/tools/which-setup.py && python3 which-setup.py
 ```
 
-- **What it reads:** each card's generation and where it sits (CPU lanes, the chipset, a switch), BAR1, the IOMMU, the
-  driver, whether CUDA offers P2P between each pair now, and whether VRAMShare's option is loaded, by hand or at every
-  boot.
-- **What it checks against your cards:** cards the driver does not run (a Tesla V100 under the open modules), the
-  driver branch (the closed 580 for Volta, Pascal and Maxwell), every CUDA toolkit installed (CUDA 13 cannot build for
-  those cards) and PyTorch. Give it `--python <venv>/bin/python` to check that PyTorch has kernels for every card.
 - **What it prints:** the setup for each pair, then its steps, each marked done or to do. For what is left it prints
   Ubuntu's commands, to run yourself.
+- **What it reads:** each card's generation and where it sits (on
+  [CPU lanes](glossary.md#cpu-slot-cpu-lanes-chipset-slot), behind the chipset, behind a switch), its memory window
+  ([BAR1](glossary.md#bar1-the-memory-window)), the [IOMMU](glossary.md#iommu-passthrough-iommupt) that can block
+  traffic between cards, the driver, whether CUDA offers P2P between each pair now, and whether VRAMShare's option is
+  loaded, by hand or at every boot.
+- **What it checks against your cards:** cards the driver does not run (a Tesla V100 under the
+  [open modules](glossary.md#closed-driver-open-kernel-modules)), the driver branch (the closed
+  [580](glossary.md#driver-580-595-615) for Volta, Pascal and Maxwell: a Tesla V100, GTX 10 cards and older), every
+  CUDA toolkit installed (CUDA 13 cannot build for those cards) and PyTorch. Give it `--python <venv>/bin/python` to
+  check that PyTorch has kernels for every card.
 - `python3 which-setup.py --test` also copies 64 MiB each way between every pair CUDA offers P2P for and checks every
   byte: CUDA saying `OK` does not prove the data arrives ([`OK` is not proof](compatibility.md#ok-is-not-proof)).
 
@@ -34,79 +50,96 @@ the modules are swapped. How each step was verified: [results](results/README.md
 
 ## The procedure in short
 
-For RTX 30 cards (GA102). Turing cards, two generations and three or more cards follow the same steps, with the
-boxes marked for them. Pascal and Volta cards use NVIDIA's stock driver instead: [pascal-and-volta.md](pascal-and-volta.md).
+The whole procedure in nine lines, for RTX 30 cards (GA102), each line with the numbered steps it stands for. Turing
+cards, two generations and three or more cards follow the same steps, with the boxes marked for them. GTX 10 cards
+(Pascal) and Tesla V100s (Volta) use NVIDIA's stock driver instead: [pascal-and-volta.md](pascal-and-volta.md).
 
 1. BIOS ([procedure step 1](#1-bios)): **Above 4G Decoding on** (without it no BAR1 above 256 MB, so
-   no P2P), Resizable BAR (*Re-Size BAR Support*) on if the BIOS has it, Secure Boot off. BAR1 must be at least VRAM: a
-   card left at 256 MB (no Resizable BAR in the BIOS or in its vBIOS) gets its window from geforce-bar1-resize at every
+   no P2P), [Resizable BAR](glossary.md#resizable-bar-above-4g-decoding) (*Re-Size BAR Support*) on if the BIOS has
+   it, [Secure Boot](glossary.md#secure-boot-mok) off. BAR1 must be at least VRAM, the card's
+   [video memory](glossary.md#vram-video-memory): a card left at 256 MB (no Resizable BAR in the BIOS or in its vBIOS,
+   the card's own firmware) gets its window from [geforce-bar1-resize](glossary.md#geforce-bar1-resize) at every
    boot, without flashing ([procedure step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory)).
 2. Ubuntu 26.04, then **`nvidia-driver-615-open`**. Not the `595` that `ubuntu-drivers` recommends. Hold the 615
-   packages.
-3. Kernel command line `iommu=pt` (IOMMU passthrough; Intel: `intel_iommu=on iommu=pt`). CUDA Toolkit 13.5 (`cuda-toolkit-13-5` only).
-4. Clone the fork (pinned to `13533a2`), install `pahole`, run `make modules`.
-5. Set `RMForceStaticBar1=0` for each card in modprobe.d. Set the card addresses and build path in `contrib/config.sh`.
-6. **Disable the `remove` rules in udev's `71-nvidia.rules` and mask `nvidia-persistenced`.** Otherwise udev puts the
-   stock driver back right after the swap.
-7. Stop the desktop, run `p2p-load.sh`, run `p2p-check.sh --integrity`. The result must be `ALL PASS`.
-8. Keep the NVIDIA driver out of the initramfs (needed on a fresh 26.04 install), put the udev rules and
-   `nvidia-persistenced` back to default (they are only needed for the swap), then run `p2p-install.sh` and reboot, so
-   the patched modules load at every boot.
-9. VRAMShare too (memory sharing, the NCCL fork's VRAMShare transport)? Put its `nvidia-drm` change into this build
-   before step 8, and give the programs that use it the `render` group
+   packages. (Steps 2 and 3.)
+3. Kernel command line `iommu=pt` (IOMMU passthrough; Intel: `intel_iommu=on iommu=pt`). CUDA Toolkit 13.5
+   (`cuda-toolkit-13-5` only). (Steps 4 and 5.)
+4. Clone the fork (pinned to `13533a2`), install `pahole`, run `make modules`. (Steps 7 to 10.)
+5. Set `RMForceStaticBar1=0` for each card in modprobe.d. Set the card addresses and build path in
+   `contrib/config.sh`. (Step 11.)
+6. **Disable the `remove` rules in udev's `71-nvidia.rules` and mask `nvidia-persistenced`.** Otherwise udev, the
+   service that loads drivers when devices appear, puts the stock driver back right after the swap. (Step 12.)
+7. Stop the desktop, run `p2p-load.sh`, run `p2p-check.sh --integrity`. The result must be `ALL PASS`. (Steps 12c, 13
+   and 14.)
+8. Keep the NVIDIA driver out of the initramfs, the small image the machine boots from (needed on a fresh 26.04
+   install). Put the udev rules and `nvidia-persistenced` back to default (they are only needed for the swap). Then
+   run `p2p-install.sh` and reboot, so the patched modules load at every boot. (Step 16.)
+9. VRAMShare too ([memory sharing](glossary.md#memory-sharing-vramshare), the
+   [NCCL fork](glossary.md#nccl-fork)'s VRAMShare transport)? Put its `nvidia-drm` change into this build
+   before line 8 here, and give the programs that use it the `render` group
    ([procedure step 16c](#16c-vramshare-too-one-build-one-install)).
 
 ## What you need
 
-- Two or more GeForce cards that run on NVIDIA's open driver: GA102 (RTX 3080 / 3080 Ti / 3090 / 3090 Ti), tested
-  with two RTX 3090s and with an RTX 3080 12 GB + RTX 3080 10 GB (a mixed pair works).
-  - **Turing cards (RTX 20 / GTX 16)** follow this page too; the boxes marked *Turing* add what they need (steps 4b,
+- Two or more GeForce cards that run on NVIDIA's open driver. This page is written for the GA102 chip: RTX 3080,
+  3080 Ti, 3090 and 3090 Ti. It was tested with two RTX 3090s and with an RTX 3080 12 GB + RTX 3080 10 GB (a mixed pair
+  works).
+  - **RTX 20 and GTX 16 cards (Turing)** follow this page too; the boxes marked *Turing* add what they need (steps 4b,
     14, 15 and 16). Background and results: [turing.md](turing.md).
-  - **Two generations** (a Turing card with an Ampere one): this page, plus the boxes marked *Two generations* in steps
-    14 and 15. Background, and a second route without CUDA peer access: [mixed-generations.md](mixed-generations.md).
-  - **Three or more cards**: the commands below take every card; step 15 has the one NCCL setting they need. Results:
+  - **Two generations** (an RTX 20 or GTX 16 card with an RTX 30 one: a Turing card with an Ampere one): this page,
+    plus the boxes marked *Two generations* in steps 14 and 15. Background, and a second route without CUDA peer
+    access: [mixed-generations.md](mixed-generations.md).
+  - **Three or more cards**: the commands below take every card. Step 15 has the one setting they need for
+    [NCCL](glossary.md#nccl), NVIDIA's library for moving data between cards. Results:
     [three-cards.md](three-cards.md).
-  - Other Ampere chips and RTX 40 cards are opt-in upstream; see its README.
-  - GTX 10 (Pascal), Volta (V100) and older cannot use the patched driver: the open kernel modules do not run on them.
-    What works for them with NVIDIA's stock driver: [pascal-and-volta.md](pascal-and-volta.md).
-- A board that carries the traffic between the two slots. Both cards on CPU lanes is best; a chipset slot works with
-  limits; cards behind a mining board's PCIe switches do not get P2P. What is known per board:
-  [boards.md](boards.md).
-- Each card's BAR1 at least as large as its VRAM (32 GiB for a 24 GiB 3090, 16 GiB for a 10 or 12 GB 3080): from
-  Resizable BAR in the BIOS, or, where the BIOS has no such option or the card's vBIOS stops at 256 MB, from
-  geforce-bar1-resize at every boot, without flashing anything ([step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory)).
+  - Other Ampere chips (the other RTX 30 cards) and RTX 40 cards are opt-in upstream; see its README.
+  - GTX 10 (Pascal), Tesla V100 (Volta) and older cards cannot use the patched driver: the open
+    [kernel modules](glossary.md#kernel-module-nvidia-drm), the pieces of the driver that the kernel loads, do not run
+    on them. What works for them with NVIDIA's stock driver: [pascal-and-volta.md](pascal-and-volta.md).
+- A board that carries the traffic between the two [PCIe slots](glossary.md#pcie-slot-lanes-x4-x8-x16). Both cards on
+  CPU lanes is best. A chipset slot works with limits. Cards behind a mining board's PCIe switches do not get P2P.
+  What is known per board: [boards.md](boards.md).
+- Each card's BAR1 at least as large as its VRAM (32 GiB for a 24 GiB RTX 3090, 16 GiB for a 10 or 12 GB RTX 3080):
+  from Resizable BAR in the BIOS, or, where the BIOS has no such option or the card's vBIOS stops at 256 MB, from
+  geforce-bar1-resize at every boot, without flashing anything
+  ([step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory)).
   Either way **Above 4G Decoding** must be on in the BIOS ([step 1](#1-bios)): without it no BAR1 can be larger than
   256 MB, and P2P cannot work.
 - Secure Boot **off**. The modules you build here are unsigned.
 - Ubuntu 26.04 with the `nvidia-driver-615-open` package: version **615.71.09** exactly. Any other driver branch
   will not work with this patch set.
+- A second machine to work from over SSH: step 12 stops the desktop.
 
 ---
 
 ## 1. BIOS
 
+This step lets each card get a memory window as large as its memory, and lets the kernel load the modules you build.
 The names differ between board makers; the test rig's MSI names are given where they differ.
 
 - **Above 4G Decoding: on. Without it P2P cannot work.** (MSI: *Above 4G memory/Crypto Currency mining*; ASUS,
   Gigabyte and ASRock: *Above 4G Decoding*.) It lets the firmware place memory windows above 4 GB. Without it no card
-  gets a BAR1 larger than 256 MB: neither Resizable BAR nor geforce-bar1-resize ([step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory)) can enlarge it
-  (the resize fails with `No space left on device`), and a card with a large window of its own, such as a Tesla V100
-  (32 GB), cannot get its window at all. **Check it again after changing Resizable BAR:** on the test rig's MSI B550,
+  gets a BAR1 larger than 256 MB. Neither Resizable BAR nor geforce-bar1-resize
+  ([step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory)) can enlarge it: the resize fails with
+  `No space left on device`. A card with a large window of its own, such as a Tesla V100 (32 GB), cannot get its
+  window at all. **Check it again after changing Resizable BAR:** on the test rig's MSI B550,
   the boot after Re-Size BAR Support was switched off never reached the network, and the machine came up normally once
   Above 4G memory was enabled again.
 - **Resizable BAR: on, if the BIOS has it.** (MSI, ASUS, Gigabyte: *Re-Size BAR Support*; on ASRock's AMD boards also
   *C.A.M. (Clever Access Memory)*.) It gives each card the largest window its vBIOS offers. It needs UEFI boot (CSM
-  off). If the BIOS has no such option, or the card's vBIOS offers only 256 MB, [step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory) does the same job
-  without it.
-- **CSM (Compatibility Support Module): off** if you use Resizable BAR from the BIOS. geforce-bar1-resize (step 4b) works
-  either way: an outside report booted in legacy mode ([boards.md](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)).
+  off). If the BIOS has no such option, or the card's vBIOS offers only 256 MB,
+  [step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory) does the same job without it.
+- **CSM (Compatibility Support Module): off** if you use Resizable BAR from the BIOS. geforce-bar1-resize (step 4b)
+  works either way: an outside report booted in legacy mode
+  ([the report](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)).
 - **IOMMU / AMD-Vi (or VT-d): on or auto.** Step 4 puts it in passthrough mode; without passthrough, peer copies can be
   lost without any error.
 - **Secure Boot: off.** The modules you build here are unsigned, and with Secure Boot on the kernel refuses to load
-  them (unless you sign them with a key the machine trusts, a MOK, as two outside reports did).
-- **A bifurcation splitter** (several cards in one x16 slot): set that slot's lane split first (MSI: *PCI_E1 Lanes
-  Configuration*, for example x4x4x4x4) and its speed (MSI: *PCI_E1 Gen Switch*, Gen3 for a Gen 3 splitter); with the
-  defaults the board finds no card behind it ([boards.md](boards.md)).
+  them. The other way is to sign them with a key the machine trusts, a MOK, as two outside reports did.
+- **A [bifurcation splitter](glossary.md#riser-oculink-bifurcation-splitter)** (several cards in one x16 slot): set
+  that slot's lane split first (MSI: *PCI_E1 Lanes Configuration*, for example x4x4x4x4) and its speed (MSI: *PCI_E1
+  Gen Switch*, Gen3 for a Gen 3 splitter). With the defaults the board finds no card behind it
+  ([boards.md](boards.md)).
 
 Check after Ubuntu is installed (step 2):
 
@@ -119,12 +152,14 @@ for d in $(lspci -D -d 10de::0300 | awk '{print $1}'); do echo "== $d"; sudo lsp
 ```
 
 Each card must show a BAR 1 at least as large as its memory: `Region 1: ... [size=32G]` and
-`BAR 1: current size: 32GB` on an RTX 3090, `16G` / `16GB` on an RTX 3080. If it shows `256M`, Resizable BAR is
-not active: turn it on in the BIOS if the BIOS has the option. If it has none, or the card's vBIOS lists nothing above
-256 MB (`supported: 64MB 128MB 256MB`), [step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory) gives the card its
-full window with geforce-bar1-resize, with no vBIOS update and no BIOS option. Nothing after step 4b works with a
-256 MB BAR1. `LnkSta` showing `2.5GT/s (downgraded)` at idle
-is normal: the link slows down to save power and speeds up under load.
+`BAR 1: current size: 32GB` on an RTX 3090, `16G` / `16GB` on an RTX 3080.
+
+If it shows `256M`, Resizable BAR is not active: turn it on in the BIOS if the BIOS has the option. If it has none, or
+the card's vBIOS lists nothing above 256 MB (`supported: 64MB 128MB 256MB`),
+[step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory) gives the card its full window with geforce-bar1-resize,
+with no vBIOS update and no BIOS option. Nothing after step 4b works with a 256 MB BAR1.
+
+`LnkSta` showing `2.5GT/s (downgraded)` at idle is normal: the link slows down to save power and speeds up under load.
 
 ```bash
 mokutil --sb-state
@@ -134,8 +169,8 @@ The output must be `SecureBoot disabled`.
 
 ## 2. Ubuntu base
 
-Install Ubuntu 26.04. It is fine to tick "install third-party drivers" in the installer, because step 3 replaces that
-driver anyway. Then:
+This step gives you an up-to-date Ubuntu 26.04 to work on. Install Ubuntu 26.04. It is fine to tick "install
+third-party drivers" in the installer, because step 3 replaces that driver anyway. Then:
 
 ```bash
 sudo apt update && sudo apt full-upgrade -y
@@ -151,6 +186,7 @@ sudo reboot
 
 ## 3. NVIDIA driver 615.71.09 (open kernel modules) from the Ubuntu archive
 
+This step installs the one driver version the patched build fits: 615.71.09, from Ubuntu's own packages.
 `ubuntu-drivers devices` lists `nvidia-driver-595-open` as **recommended**. Do **not** take that one. Install the 615
 branch by name:
 
@@ -186,18 +222,15 @@ patched modules need exactly this firmware.
 
 ### Leftovers of Ubuntu's prebuilt modules
 
-If the machine had Ubuntu's prebuilt NVIDIA modules before (`linux-modules-nvidia-595-<kernel>`, for example from
-`ubuntu-drivers`), check that none of their packages are left:
+This clears out what an earlier driver install can leave behind. If the machine had Ubuntu's prebuilt NVIDIA modules
+before (`linux-modules-nvidia-595-<kernel>`, for example from `ubuntu-drivers`), check that none of their packages are
+left:
 
 ```bash
 dpkg -l | awk '/^ii/ && $2 ~ /^linux-(modules|objects|signatures)-nvidia/ && $2 !~ /-615/ {print $2}'
 ```
 
-Expected: nothing. The switch to 615 can leave `linux-objects-nvidia-595-<kernel>` and
-`linux-signatures-nvidia-<kernel>` installed. Their files in `/lib/modules/<kernel>/kernel/nvidia-595/bits/` made
-`p2p-load.sh` stop in step 13 before fork commit `4c5a97a` (an outside report;
-[troubleshooting](troubleshooting.md#p2p-loadsh-nvidiakosig-not-found-then-neither-the-stock-driver-nor-the-build)).
-Nothing of the 615 driver depends on them. Remove what the check lists:
+Expected: nothing. If it lists packages, remove what the check lists:
 
 ```bash
 sudo apt purge $(dpkg -l | awk '/^ii/ && $2 ~ /^linux-(modules|objects|signatures)-nvidia/ && $2 !~ /-615/ {print $2}')
@@ -205,10 +238,17 @@ sudo apt purge $(dpkg -l | awk '/^ii/ && $2 ~ /^linux-(modules|objects|signature
 
 apt lists what it will remove before it asks: only those packages, nothing with `615` in its name.
 
+Why: the switch to 615 can leave `linux-objects-nvidia-595-<kernel>` and `linux-signatures-nvidia-<kernel>` installed.
+Their files in `/lib/modules/<kernel>/kernel/nvidia-595/bits/` made `p2p-load.sh` stop in step 13 before fork commit
+`4c5a97a` (an outside report;
+[troubleshooting](troubleshooting.md#p2p-loadsh-nvidiakosig-not-found-then-neither-the-stock-driver-nor-the-build)).
+Nothing of the 615 driver depends on them.
+
 ### Pin the driver version
 
-The patched kernel modules only work with userspace 615.71.09. If apt (or unattended-upgrades) moves the 615 packages to
-a newer upstream release, `nvidia-smi` fails with `Driver/library version mismatch`. Hold every 615 package:
+This keeps an update from breaking the driver later. The patched kernel modules only work with userspace 615.71.09:
+the driver's other parts, such as `libcuda` and `nvidia-smi`. If apt (or unattended-upgrades) moves the 615 packages
+to a newer upstream release, `nvidia-smi` fails with `Driver/library version mismatch`. Hold every 615 package:
 
 ```bash
 dpkg -l | awk '/^ii/ && $2 ~ /615/ {print $2}' | xargs sudo apt-mark hold
@@ -220,18 +260,16 @@ apt-mark showhold
 
 Expected: about 20 packages, every one with `615` in its name. (Undo later with `apt-mark unhold`, the same way.)
 Hold them now even if you only try the driver by hand for a while: the boot install (step 16) is when it matters, and a
-three-card rig that ran the patched driver by hand for days had none held. Since fork commit `2d07df9`, `p2p-install.sh`
-warns when installed 615 packages are not held.
+three-card rig that ran the patched driver by hand for days had none held. `p2p-install.sh` warns when installed 615
+packages are not held (since fork commit `2d07df9`).
 
 ## 4. IOMMU in passthrough mode
 
-The patch needs the IOMMU either off or in passthrough mode. Add `iommu=pt` to `GRUB_CMDLINE_LINUX_DEFAULT`. On an
-**Intel** CPU add `intel_iommu=on iommu=pt` instead. Do not skip it because P2P seems to work without it: on a machine
-with two Tesla V100s and NVIDIA's stock driver, CUDA reported peer access while the IOMMU silently dropped the copies
-in one direction, and an outside report saw every copy between two Tesla P40s on an Intel X99 board come back wrong
-([troubleshooting](troubleshooting.md#peer-copies-faster-than-the-link-allows-or-io_page_fault-from-nvidia)). (On AMD the IOMMU is on whenever the BIOS enables it.
-`amd_iommu=on` is not a valid option: the kernel logs `AMD-Vi: Unknown option - 'on'` and ignores it. Both test runs
-had it, harmlessly.)
+This step makes sure the copies between your cards arrive. The IOMMU is the part of the CPU that checks which device
+may touch which memory. The patch needs the IOMMU either off or in passthrough mode, where it lets the traffic between
+the cards pass. Add `iommu=pt` to `GRUB_CMDLINE_LINUX_DEFAULT`. On an **Intel** CPU add `intel_iommu=on iommu=pt`
+instead. Do not skip it because P2P seems to work without it: on two machines the copies were dropped or came back
+wrong (below).
 
 AMD:
 
@@ -269,10 +307,18 @@ sudo dmesg | grep -i 'Default domain type'
 
 Expected: `iommu: Default domain type: Passthrough (set via kernel command line)`
 
+**Why not to skip it.** On a machine with two Tesla V100s and NVIDIA's stock driver, CUDA reported peer access while
+the IOMMU silently dropped the copies in one direction. An outside report saw every copy between two Tesla P40s on an
+Intel X99 board come back wrong
+([troubleshooting](troubleshooting.md#peer-copies-faster-than-the-link-allows-or-io_page_fault-from-nvidia)).
+
+**About `amd_iommu=on`.** On AMD the IOMMU is on whenever the BIOS enables it. `amd_iommu=on` is not a valid
+option: the kernel logs `AMD-Vi: Unknown option - 'on'` and ignores it. Both test runs had it, harmlessly.
+
 ## 4b. A BAR1 at least as large as each card's memory
 
-P2P needs each card's BAR1 (its memory window, `Region 1`) to be at least as large as its memory. Check it as in step
-1:
+This step gives each card a memory window large enough for P2P: P2P needs each card's BAR1 (its memory window,
+`Region 1`) to be at least as large as its memory. Check it as in step 1:
 
 ```bash
 for d in $(lspci -D -d 10de::0300 | awk '{print $1}'); do echo "$d $(sudo lspci -vv -s $d | grep -oE 'Region 1:.*|BAR 1: current size.*' | tr '\n' ' ')"; done
@@ -283,21 +329,24 @@ for d in $(lspci -D -d 10de::0300 | awk '{print $1}'); do echo "$d $(sudo lspci 
 - **A card shows less** (`[size=256M]`), and the BIOS has a Resizable BAR option that is off: turn it on, reboot, check
   again.
 - **Otherwise**: the BIOS has no such option, or the card itself offers nothing larger (`supported: 64MB 128MB 256MB`).
-  That is every Turing card (RTX 20, GTX 16) and many RTX 30 cards, RTX 3090s included. A vBIOS update is not needed:
-  [geforce-bar1-resize](https://github.com/Cinderella-Man/geforce-bar1-resize) enlarges BAR1 at every boot, before
-  the NVIDIA driver loads, through the card's frame-buffer size override in PCI config space (`0x610`). Nothing is
-  flashed, a boot without it returns the stock window, and it needs no Resizable BAR option in the BIOS. It does need
-  **Above 4G Decoding** on ([step 1](#1-bios); MSI: *Above 4G memory/Crypto Currency mining*): without it the resize
-  fails with `No space left on device`. It gave 32 GiB to RTX 3090s
-  whose vBIOS stops at 256 MB ([three-cards.md](three-cards.md#bar1-on-cards-without-resizable-bar)), also on an X99
-  board without any Resizable BAR option, where two RTX 3090s of the same model took different routes (an outside
-  report, [boards.md](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)), and 8 GB and 4 GB to the
-  Turing cards of the test rig ([turing.md](turing.md)).
+  That is every Turing card (RTX 20, GTX 16) and many RTX 30 cards, RTX 3090s included. Install geforce-bar1-resize,
+  as the rest of this step describes. A vBIOS update is not needed.
 
-geforce-bar1-resize is a fork of [noon-at-cgn's](https://github.com/noon-at-cgn/geforce-bar1-resize), by the author
-of the patched driver. We reviewed its code (no network access, no writes outside its documented files; its optional
-"layout" kernel module stays unused here). The fork is upstream's `5346660` plus our own fixes. Pin the reviewed
-commit:
+**What geforce-bar1-resize does.**
+[geforce-bar1-resize](https://github.com/Cinderella-Man/geforce-bar1-resize) enlarges BAR1 at every boot, before the
+NVIDIA driver loads. Nothing is flashed, a boot without it returns the stock window, and it needs no Resizable BAR
+option in the BIOS. It does need **Above 4G Decoding** on ([step 1](#1-bios); MSI: *Above 4G memory/Crypto Currency
+mining*): without it the resize fails with `No space left on device`. It works through the card's frame-buffer size
+override in PCI config space (`0x610`), the `0x610` in its output below.
+
+**Where it worked.** It gave 32 GiB to RTX 3090s whose vBIOS stops at 256 MB
+([three-cards.md](three-cards.md#bar1-on-cards-without-resizable-bar)), also on an X99 board without any Resizable BAR
+option, where two RTX 3090s of the same model took different routes (an outside report,
+[the report](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)), and 8 GB and 4 GB to the
+Turing cards of the test rig ([turing.md](turing.md)).
+
+We reviewed its code (no network access, no writes outside its documented files; its optional "layout" kernel module
+stays unused here). Pin the reviewed commit. If `git` is missing, install it first with the `apt` line of step 6:
 
 ```bash
 cd ~
@@ -306,8 +355,11 @@ cd geforce-bar1-resize
 git checkout 5033f430c9d0a9728e24386eb310d51e1f1ee8fd
 ```
 
-Read-only check, one card at a time, with its memory size (`24G` for an RTX 3090, `10G` or `12G` for an RTX 3080, `8G`,
-`6G`, `4G` for the Turing cards):
+geforce-bar1-resize is a fork of [noon-at-cgn's](https://github.com/noon-at-cgn/geforce-bar1-resize), by the author
+of the patched driver. The fork is upstream's `5346660` plus our own fixes.
+
+Now ask the tool what it would do. This check is read-only. Run it for one card at a time, with its memory size (`24G`
+for an RTX 3090, `10G` or `12G` for an RTX 3080, `8G`, `6G`, `4G` for the Turing cards):
 
 ```bash
 sudo scripts/geforce-bar1-resize check --vram 24G 0000:01:00.0
@@ -315,16 +367,13 @@ sudo scripts/geforce-bar1-resize check --vram 24G 0000:01:00.0
 
 The card must show six lines starting with `ok` (S1 to S6) and a `PLAN` line: `arm 0x610 VAL=9, resize to 32768 MiB`
 for a 24 GB card (`VAL=8` and 16384 MiB for 10 and 12 GB, `VAL=7` and 8192 MiB for 6 and 8 GB, `VAL=6` and 4096 MiB for
-4 GB), or `resize-only to ...` for a card that already lists the size. A card behind a chipset or other PCIe switch
-also prints `behind a PCIe switch: yes`: on RTX 30 cards the kernel grew the windows by itself
-([three-cards.md](three-cards.md#bar1-on-cards-without-resizable-bar)); Turing cards need
-[turing.md T2](#t2-add-the-usb-c-pre-step) first.
+4 GB), or `resize-only to ...` for a card that already lists the size.
 
-Install it with the layout module off, dry run first. The installer records each card's memory while the driver runs
-(step 3), so the next boot enlarges it. If the cards already have the large window in this boot (resized by hand
-earlier, for a trial), `check` prints `PLAN none: BAR1 already 32768 MiB, skip`: that describes this boot only, and the
-installed service still enlarges them at the next one (on a three-card X570 rig, 2026-11-30: `armed and resized to
-32768 MiB` and `resized to 32768 MiB` in its journal after the reboot).
+A card behind a chipset or other PCIe switch also prints `behind a PCIe switch: yes`. On RTX 30 cards the kernel grew
+the windows by itself ([three-cards.md](three-cards.md#bar1-on-cards-without-resizable-bar)). Turing cards need
+[T2](#t2-add-the-usb-c-pre-step) first, in the box below.
+
+Install it with the layout module off, dry run first:
 
 ```bash
 sudo ./install.sh --dry-run --layout off --enable
@@ -334,32 +383,34 @@ sudo ./install.sh --dry-run --layout off --enable
 sudo ./install.sh --layout off --enable --yes
 ```
 
-The patched driver needs dynamic BAR1 on every card (step 11b). Let the tool write that for every card, not only for
-those it enlarges through `0x610`:
+The installer records each card's memory while the driver runs (step 3), so the next boot enlarges it. If the cards
+already have the large window in this boot (resized by hand earlier, for a trial), `check` prints
+`PLAN none: BAR1 already 32768 MiB, skip`: that describes this boot only, and the installed service still enlarges
+them at the next one (on a three-card X570 rig, 2026-11-30: `armed and resized to 32768 MiB` and
+`resized to 32768 MiB` in its journal after the reboot).
+
+Then let the tool write the driver setting for [dynamic BAR1](glossary.md#static-and-dynamic-bar1) for every card, not
+only for those it enlarges through `0x610`. The patched driver needs dynamic BAR1 on every card (step 11b):
 
 ```bash
 sudo sed -i 's/^DRIVER_OPTION=auto$/DRIVER_OPTION=on/' /etc/geforce-bar1-resize.conf
 sudo geforce-bar1-resize driver-option --write
 ```
 
+**On a fresh 26.04 install, do [step 16a](#16a-keep-the-nvidia-driver-out-of-the-initramfs) now, before the reboot.**
 The resize has to run before the NVIDIA driver loads. On a fresh 26.04 install dracut copies the driver into the
-initramfs (the 615 install does it again), so it loads first, and the resize logs `already bound to nvidia, skip`: do
-[step 16a](#16a-keep-the-nvidia-driver-out-of-the-initramfs) now, before the reboot.
+initramfs (the 615 install does it again), so it loads first, and the resize logs `already bound to nvidia, skip`.
 
 <details>
 <summary><b>Turing cards (RTX 20, GTX 16): add the USB-C pre-step now</b></summary>
 
 #### T2. Add the USB-C pre-step
 
-RTX 20 and GTX 16 cards have a USB-C controller (and a UCSI function) next to the GPU. Their address ranges sit in
-the same window as the GPU's BAR1, and the kernel refuses to grow a window that holds another device's range: the
-resize fails with `No space left on device`. Remove those two functions first and the kernel's own resize grows every
-window up to the root port by itself, also behind the B550 chipset, and without touching the chipset's other devices
-(network, SATA, USB).
-
-[`tools/turing/gpu-usbc-off`](../tools/turing/gpu-usbc-off) does exactly that: it removes only NVIDIA functions of
-class USB xHCI (`0c0330`) or UCSI (`0c8000`) that share a slot with an NVIDIA GPU. Run it before the resize tool,
-through a systemd drop-in (the tool's own files stay unchanged):
+This makes room for the larger window on RTX 20 and GTX 16 cards, where the resize otherwise fails with
+`No space left on device`. [`tools/turing/gpu-usbc-off`](../tools/turing/gpu-usbc-off) removes the cards' USB-C
+functions before the resize. Run it before the resize tool, through a systemd drop-in (the tool's own files stay
+unchanged). The script is in this guide's checkout: if you have not cloned the guide yet, do the `git clone` of step 6
+first.
 
 ```bash
 cd ~/how-to-enable-p2p-on-nvidia-gpus
@@ -370,6 +421,13 @@ sudo systemctl daemon-reload
 ```
 
 Side effect: the cards' USB-C ports do not work while this is in place.
+
+Why it is needed: RTX 20 and GTX 16 cards have a USB-C controller (and a UCSI function) next to the GPU. Their address
+ranges sit in the same window as the GPU's BAR1, and the kernel refuses to grow a window that holds another device's
+range: the resize fails with `No space left on device`. Remove those two functions first and the kernel's own resize
+grows every window up to the [root port](glossary.md#root-port-host-bridge-socket) by itself, also behind the B550
+chipset, and without touching the chipset's other devices (network, SATA, USB). `gpu-usbc-off` does exactly that: it
+removes only NVIDIA functions of class USB xHCI (`0c0330`) or UCSI (`0c8000`) that share a slot with an NVIDIA GPU.
 
 Larger windows on Turing are not new in themselves. [NvStrapsReBar](https://github.com/terminatorul/NvStrapsReBar)
 does it by flashing a modified UEFI onto the motherboard, cmp50hx-unlock with kernel and firmware patches, and
@@ -390,7 +448,7 @@ journalctl -b -u geforce-bar1-resize --no-pager -o cat | grep -E 'armed and resi
 
 Expected, per card: `... armed and resized to 32768 MiB` (or `resized to ...` for a resize-only card). Then the check
 command at the top of this step: every `Region 1` at least the card's memory. And the driver must have started on every
-card with the new window:
+card with the new window. The [kernel log](glossary.md#kernel-log), read with `sudo dmesg`, shows it:
 
 ```bash
 sudo dmesg | grep -E 'RmInitAdapter failed|kbusVerifyBar2' || echo clean
@@ -404,8 +462,8 @@ needed `ResourceSizeForEachRb`).
 
 ## 5. CUDA Toolkit 13.5
 
-You need this for `nvcc` (the integrity test and the test programs). These are NVIDIA's local-repo installer commands
-for Ubuntu 26.04, as run on the test rig:
+This step installs NVIDIA's compiler `nvcc`, which builds the integrity test and the test programs. These are NVIDIA's
+local-repo installer commands for Ubuntu 26.04, as run on the test rig:
 
 ```bash
 cd ~
@@ -441,8 +499,9 @@ nvcc --version | tail -2
 
 ## 6. Baseline: P2P is off with the stock driver
 
-Clone this guide onto the machine. The three small test programs are in `tools/`. The NVIDIA benchmarks are git
-submodules, fetched only when you ask for them (see [benchmarks.md](benchmarks.md)):
+This step shows where you start: with the stock driver, the cards cannot reach each other. Clone this guide onto the
+machine first. The three small test programs are in `tools/`. The NVIDIA benchmarks are git submodules, fetched only
+when you ask for them (see [benchmarks.md](benchmarks.md)):
 
 ```bash
 sudo apt install -y git
@@ -468,10 +527,13 @@ nvidia-smi topo -p2p r
 ./tools/p2p_access
 ```
 
-Stock driver: `topo -p2p r` shows `GNS` (GPU not supported) between the cards, and `p2p_access` prints `NO`.
-`./tools/p2p_bandwidth` prints `CanAccessPeer 0->1: 0, 1->0: 0` and exits with status 1.
+Expected with the stock driver: `topo -p2p r` shows [`GNS`](glossary.md#ok-gns-cns-tns-ns) (GPU not supported) between
+the cards, and `p2p_access` prints `NO`. `./tools/p2p_bandwidth` prints `CanAccessPeer 0->1: 0, 1->0: 0` and exits
+with status 1.
 
 ## 7. Build prerequisites
+
+This step installs what the driver build needs:
 
 ```bash
 sudo apt install -y git build-essential dkms linux-headers-$(uname -r) pciutils pahole
@@ -483,7 +545,8 @@ fixes that, see step 9.)
 
 ## 8. Get the patched driver source
 
-Clone the fork and pin the commit this guide was written against:
+This step fetches the source of the patched driver, at the commit this guide was written against. Clone the fork and
+pin that commit:
 
 ```bash
 cd ~
@@ -507,11 +570,20 @@ Expected:
 Is the code safe to load? See [security-review.md](security-review.md): everything in the fork that is not NVIDIA's
 official 615.71.09 source was reviewed, and no malicious code was found.
 
+What you just fetched: the patched driver is
+[Cinderella-Man/geforce-dynbar1-p2p](https://github.com/Cinderella-Man/geforce-dynbar1-p2p).
+That is a fork of [noon-at-cgn/geforce-dynbar1-p2p](https://github.com/noon-at-cgn/geforce-dynbar1-p2p): NVIDIA's open
+kernel modules 615.71.09 with a dynamic-BAR1 P2P patch series, plus the two fixes it needs to build and run on Ubuntu
+26.04 (step 9). Only the **kernel modules** are replaced. The user space (`libcuda`, `nvidia-smi`) stays Ubuntu's stock
+615.71.09 packages.
+
 ## 9. What the fork changes compared to upstream (nothing to do)
 
-What the fork changes, commit by commit: [how-it-works.md](how-it-works.md).
+There is nothing to run in this step. What the fork changes, commit by commit: [how-it-works.md](how-it-works.md).
 
 ## 10. Build
+
+This step builds the patched driver from that source: five kernel modules.
 
 ```bash
 make modules -j"$(nproc)"
@@ -523,9 +595,14 @@ On the test rig (12 cores) this takes under a minute. Warnings are normal and do
 `-Wframe-larger-than` in `nvidia-drm-drv.c`. The build failed only if `make` exits non-zero or `kernel-open/*.ko` is
 missing.
 
+Record the checksums of the build:
+
 ```bash
 (cd kernel-open && sha256sum nvidia*.ko > SHA256SUMS)
 ```
+
+`SHA256SUMS` pins the build. The scripts refuse any `.ko` that does not match it, so re-run that line after every
+rebuild.
 
 Check:
 
@@ -536,10 +613,9 @@ cd kernel-open && for f in nvidia*.ko; do echo "== $f"; modinfo "$f" | grep -E '
 Every module must report `version: 615.71.09` and a `vermagic` that starts with `$(uname -r)`. You get five modules:
 `nvidia`, `nvidia-modeset`, `nvidia-drm`, `nvidia-uvm`, `nvidia-peermem`.
 
-`SHA256SUMS` pins the build. The scripts refuse any `.ko` that does not match it, so re-run that line after every
-rebuild.
-
 ## 11. Configure
+
+This step tells the scripts which cards and which build to use, and tells the driver to use dynamic BAR1 on each card.
 
 ### 11a. Scripts: which cards, which build
 
@@ -590,33 +666,35 @@ The separators here are semicolons. In `GPUS` they are spaces.
 
 ### 11c. Read-only check
 
+This shows what the scripts make of your cards. It changes nothing:
+
 ```bash
 contrib/p2p-check.sh --pairs
 ```
 
-This judges the options of the **running** driver. Right after 11b that is still the stock driver loaded at boot,
-which has not seen the new setting yet, so on a first run it prints:
+What matters at this point is that both cards are listed as `GA102` with `BAR1 32768 MiB, VRAM 24576 MiB`.
+
+The command judges the options of the **running** driver. Right after 11b that is still the stock driver loaded at
+boot, which has not seen the new setting yet, so on a first run it prints:
 
 ```
 0000:04:00.0 <-> 0000:2b:00.0: untested (GA102 + GA102): run p2p-check.sh --integrity on a trial load ..., then enable with: p2p-enable.sh --yes ...; static BAR1 on 0000:04:00.0 0000:2b:00.0 (no RMForceStaticBar1=0 ...)
 ```
 
-That is expected here. Do **not** run `p2p-enable.sh`; this guide never needs it. What matters at this point is that
-both cards are listed as `GA102` with `BAR1 32768 MiB, VRAM 24576 MiB`. Once a driver has loaded with the 11b setting
-(after the trial load in step 13, or after any reboot), the same command prints
+That is expected here. Do **not** run `p2p-enable.sh`; this guide never needs it. Once a driver has loaded with the
+11b setting (after the trial load in step 13, or after any reboot), the same command prints
 `on by default, untested (GA102 + GA102 ...)`. "Untested" only means that upstream has verified the RTX 3080 20GB
 alone.
 
 ## 12. Prepare the live swap: stop everything that reloads the stock driver
 
-**This is the step that cost hours on the test rig.** `p2p-load.sh` unloads the stock modules and insmods the patched
-ones while udev is paused. When udev resumes, it replays the events it held back. Ubuntu's
-`/usr/lib/udev/rules.d/71-nvidia.rules` runs `modprobe -r nvidia-modeset / nvidia-drm / nvidia-uvm` on the `remove`
-event of the nvidia driver. That unloads the patched stack, and the next `add` event loads the **stock** modules again.
-After that the two rules keep ping-ponging: about 1000 unload/reload cycles in an hour on the test rig, one every ~4 s.
-See [troubleshooting.md](troubleshooting.md#the-driver-keeps-reloading-every-few-seconds).
+This step keeps the patched driver in place once step 13 has loaded it. Without it, Ubuntu's own rules put the stock
+driver back right after the swap. **This is the step that cost hours on the test rig**: do all three parts. The
+reason is at [the end of the step](#why-step-12-is-needed).
 
 ### 12a. Disable the `remove` rules (override in /etc, the package file stays untouched)
+
+This stops udev from unloading the patched modules:
 
 ```bash
 sudo cp /usr/lib/udev/rules.d/71-nvidia.rules /etc/udev/rules.d/71-nvidia.rules
@@ -633,8 +711,9 @@ patched modules already loaded they are no-ops.
 
 ### 12b. Stop and mask nvidia-persistenced
 
-The same rules file starts `nvidia-persistenced` on every driver `add` event (`SYSTEMD_WANTS`), and it holds
-`/dev/nvidia*`. A plain `stop` is not enough, because the next event starts it again. Mask it:
+This stops a service that holds the cards. `nvidia-persistenced` holds `/dev/nvidia*`, and the same rules file starts
+it on every driver `add` event (`SYSTEMD_WANTS`). A plain `stop` is not enough, because the next event starts it
+again. Mask it:
 
 ```bash
 sudo systemctl stop nvidia-persistenced
@@ -645,6 +724,8 @@ If you have your own units with `Wants=nvidia-persistenced.service` or anything 
 (a power-limit service, monitoring, containers), stop them too.
 
 ### 12c. Stop the desktop and check that nothing holds the GPUs
+
+The cards must be idle while the driver is swapped. Stop the desktop:
 
 ```bash
 sudo systemctl stop display-manager
@@ -657,7 +738,19 @@ sudo fuser -v /dev/nvidia* /dev/dri/* 2>&1
 In the good case this prints **nothing** (and exits with status 1). If it lists processes, stop them, or set
 `DRAIN_CMD` and `RESTORE_CMD` in `contrib/config.sh`.
 
+### Why step 12 is needed
+
+`p2p-load.sh` unloads the stock modules and insmods the patched ones while udev is paused. When udev resumes, it
+replays the events it held back. Ubuntu's `/usr/lib/udev/rules.d/71-nvidia.rules` runs
+`modprobe -r nvidia-modeset / nvidia-drm / nvidia-uvm` on the `remove` event of the nvidia driver. That unloads the
+patched stack, and the next `add` event loads the **stock** modules again. After that the two rules keep
+ping-ponging: about 1000 unload/reload cycles in an hour on the test rig, one every ~4 s. See
+[troubleshooting.md](troubleshooting.md#the-driver-keeps-reloading-every-few-seconds).
+
 ## 13. Trial load (nothing is installed; a reboot returns to stock)
+
+This step puts the patched driver in place of the running one, as a trial. Nothing is installed, and a reboot returns
+to the stock driver. Look at the plan first:
 
 ```bash
 cd ~/geforce-dynbar1-p2p
@@ -679,8 +772,8 @@ thing, made explicit. It is what was run on the test rig.
 for m in nvidia nvidia_modeset nvidia_drm nvidia_uvm; do printf '%-16s loaded=%-26s build=%s\n' "$m" "$(cat /sys/module/$m/srcversion 2>/dev/null || echo NOT_LOADED)" "$(modinfo -F srcversion kernel-open/${m//_/-}.ko)"; done
 ```
 
-`loaded` must equal `build` on every line. `nvidia` and `nvidia_uvm` are the two that differ from stock. `nvidia_modeset`
-and `nvidia_drm` have the same srcversion in both builds, so they prove nothing.
+`loaded` must equal `build` on every line. `nvidia` and `nvidia_uvm` are the two that differ from stock.
+`nvidia_modeset` and `nvidia_drm` have the same srcversion in both builds, so they prove nothing.
 
 ```bash
 sudo dmesg | grep 'loading NVIDIA UNIX' | tail -3
@@ -703,14 +796,16 @@ Tailscale SSH also log your own commands that contain the text.)
 nvidia-smi topo -p2p r
 ```
 
-Expected: `OK` between the two GPUs (instead of `GNS`). `OK` says only that the driver offers P2P for the pair, not
-that the data arrives: step 14 checks that ([cases where `OK` was wrong](compatibility.md#ok-is-not-proof)).
+Expected: `OK` between the two GPUs (instead of `GNS`). `OK` says only that the driver
+[offers](glossary.md#offered-and-verified) P2P for the pair, not that the data arrives: step 14 checks that
+([cases where `OK` was wrong](compatibility.md#ok-is-not-proof)).
 
-**Power and clock settings.** The swap unloads the driver, and every setting made with `nvidia-smi` since boot goes
-with it: power limits (`-pl`), locked clocks (`-lgc`), persistence mode. With `nvidia-persistenced` masked (12b), a
-setting made now also lasts only while a program holds the card. If your cards need such settings to run stable (in an
-outside report, four RTX 2080 Ti fell off the bus, `Xid 79`, without a 1650 MHz clock lock), set them again right
-after the load, persistence mode first:
+**Power and clock settings: set them again.** The swap unloads the driver, and every setting made with `nvidia-smi`
+since boot goes with it: power limits (`-pl`), locked clocks (`-lgc`), persistence mode. With `nvidia-persistenced`
+masked (12b), a setting made now also lasts only while a program holds the card. If your cards need such settings to
+run stable (in an outside report, four RTX 2080 Ti [fell off the bus](glossary.md#falls-off-the-bus),
+[`Xid 79`](glossary.md#xid), without a 1650 MHz clock lock), set them again right after the load, persistence mode
+first:
 
 ```bash
 sudo nvidia-smi -pm 1
@@ -729,16 +824,22 @@ sudo nvidia-smi -pl 150 && sudo nvidia-smi -lgc 1650
 
 ## 14. Integrity test
 
+This step proves that the data arrives: the [integrity test](glossary.md#integrity-test) copies between the cards in
+both directions and compares every word. Only this verifies your pair.
+
 ```bash
 sudo contrib/p2p-check.sh --integrity
 ```
 
+The last line must be `ALL PASS`. If it is not, look the output up in [troubleshooting.md](troubleshooting.md) before
+you go on.
+
 It does 264 copy cases, both directions, `cudaMalloc` and `cuMem`, 4 KiB to 4 GiB, every word compared, then measures
 bandwidth. It moves about 1.4 TiB, so it takes 4-11 minutes depending on the PCIe links (10.4 minutes on the test
 rig, where one card is on a x4 link). That is per pair: with three cards it tests the three pairs one after another
-(about 12 minutes on three RTX 3090s on an X570, one of them behind the chipset). The last line must be
-`ALL PASS`. The full report goes to `/var/lib/geforce-dynbar1-p2p/reports/<time>/report.txt`, and the PASS is recorded
-in `/var/lib/geforce-dynbar1-p2p/integrity-pass`.
+(about 12 minutes on three RTX 3090s on an X570, one of them behind the chipset). The full report goes to
+`/var/lib/geforce-dynbar1-p2p/reports/<time>/report.txt`, and the PASS is recorded in
+`/var/lib/geforce-dynbar1-p2p/integrity-pass`.
 
 Result on the test rig (one card in a B550 chipset slot, PCIe 3.0 x4):
 
@@ -749,14 +850,17 @@ RESULT PASS 0000:04:00.0 0000:2b:00.0 max-mib 4096 cases 264 transfers 2112 copi
 ALL PASS
 ```
 
-Since fork commit `21f0c27` the output also counts the pairs, `integrity: 1 pair(s) tested, 0 skipped, 0 not run (no
-peer access)`, and a run that tests no pair ends in a `FAIL` line instead of `ALL PASS`. A `SKIP` or `NOT RUN` line for
-your pair means it was not tested: the script names the reason.
+The output also counts the pairs, `integrity: 1 pair(s) tested, 0 skipped, 0 not run (no peer access)`, and a run that
+tests no pair ends in a `FAIL` line instead of `ALL PASS` (both since fork commit `21f0c27`). A `SKIP` or `NOT RUN`
+line for your pair means it was not tested: the script names the reason.
 
 <details>
 <summary><b>Turing cards: two different chips need a shim for CUDA</b></summary>
 
 #### T5. CUDA, and the integrity test
+
+This gets CUDA to accept a pair of two different Turing chips, such as an RTX 2060 with a GTX 1650 SUPER, and then
+runs the integrity test on it. Two identical chips need none of it. See which case is yours:
 
 ```bash
 ~/how-to-enable-p2p-on-nvidia-gpus/tools/p2p_access
@@ -764,15 +868,11 @@ your pair means it was not tested: the script names the reason.
 
 Two identical Turing chips should print `YES` here: go straight to the integrity test below, without the shim.
 
-A pair of **different** chips prints `NO` although the driver says `OK`. The kernel driver really does report P2P
-as supported: traced on the test rig, its capability answer to CUDA was `0x2043` (reads, writes, PCIe, PCIe-BAR1) for
-both directions. But NVIDIA's closed CUDA library, libcuda, refuses peer access between GPUs whose chip
-*implementation* differs. It reads that from each GPU through the driver call `MC_GET_ARCH_INFO`: architecture
-`0x160` (Turing) for both, implementation `0x4` (TU104) for the RTX 2060 and `0x8` (TU116) for the 1650 SUPER.
-
-[`tools/turing/chipid-shim.c`](../tools/turing/chipid-shim.c) is a small preload library that rewrites that one answer
-inside one process, so libcuda sees one chip. It changes nothing in the kernel, the driver or the GPUs, and does
-nothing unless you set `P2P_CHIP_IMPL_MAP=ARCH:FROM:TO`. Build it and look up your values:
+A pair of **different** chips prints `NO` although the driver says `OK`: NVIDIA's CUDA library refuses the pair. The
+way around it is [the shim](glossary.md#the-shim-the-patched-copy-of-libcuda).
+[`tools/turing/chipid-shim.c`](../tools/turing/chipid-shim.c) is a small preload library that rewrites one answer of
+the driver inside one process, so libcuda sees one chip. It changes nothing in the kernel, the driver or the GPUs, and
+does nothing unless you set `P2P_CHIP_IMPL_MAP=ARCH:FROM:TO`. Build it and look up your values:
 
 ```bash
 cd ~/how-to-enable-p2p-on-nvidia-gpus/tools/turing
@@ -812,12 +912,19 @@ note: a run below --max-mib 4096 (264 cases) does not count for p2p-enable.sh
 ```
 
 The run on the trial load before it passed the same way (3.28 / 2.95 / 5.52 GB/s). Each took just under 5 minutes,
-and the kernel log had no Xid, AER or DMAR errors. The note in the last line is why T6 needs `--skip-integrity`.
+and the kernel log had no Xid, [AER](glossary.md#aer) or DMAR errors. The note in the last line is why T6 needs
+`--skip-integrity`.
 
 **The shim is a workaround, not a fix.** libcuda may use the chip implementation for more than this check. On the
 test rig the integrity test, `p2pBandwidthLatencyTest`, `nvbandwidth` and NCCL all ran clean with it, but that is one
 pair. Use it only for the programs that need P2P, never in `/etc/ld.so.preload`, and repeat the integrity test after
 any driver update.
+
+**Why CUDA says `NO` without it.** The kernel driver really does report P2P as supported: traced on the test rig, its
+capability answer to CUDA was `0x2043` (reads, writes, PCIe, PCIe-BAR1) for both directions. But NVIDIA's closed CUDA
+library, libcuda, refuses peer access between GPUs whose chip *implementation* differs. It reads that from each GPU
+through the driver call `MC_GET_ARCH_INFO`: architecture `0x160` (Turing) for both, implementation `0x4` (TU104) for
+the RTX 2060 and `0x8` (TU116) for the GTX 1650 SUPER. That is the one answer the shim rewrites.
 
 </details>
 
@@ -826,17 +933,14 @@ any driver update.
 
 #### M2. Patch a copy of libcuda
 
-[aikitoria's fork](https://github.com/aikitoria/open-gpu-kernel-modules) of the open driver ships a script that
-patches `libcuda` for P2P between generations. It is a pinned submodule of this repository:
+This makes a copy of NVIDIA's CUDA library, `libcuda`, that accepts a pair of two generations. The library the system
+uses stays as it is. [aikitoria's fork](https://github.com/aikitoria/open-gpu-kernel-modules) of the open driver ships
+a script that patches `libcuda` for P2P between generations. It is a pinned submodule of this repository:
 
 ```bash
 cd ~/how-to-enable-p2p-on-nvidia-gpus
 git submodule update --init tools/aikitoria-open-gpu-kernel-modules
 ```
-
-It finds four comparisons in `libcuda` (the GPU code at offset `0xc50` of two devices, equal or one of a few allowed
-pairs) and turns each `je` (`0x74`) into a `jmp` (`0xeb`), so every pair counts as compatible. It refuses if a
-pattern is not found exactly once. Written for driver 615.78.08, all four patterns match 615.71.09 too.
 
 Patch a **copy**, never the system library:
 
@@ -859,7 +963,14 @@ A program uses the copy only when you start it with `LD_LIBRARY_PATH=~/libcuda-p
 system library. This is a modified NVIDIA binary: use it only on your own machine, and patch a new copy after every
 driver update (the script refuses when a pattern no longer matches).
 
+What the script changes: it finds four comparisons in `libcuda` (the GPU code at offset `0xc50` of two devices, equal
+or one of a few allowed pairs) and turns each `je` (`0x74`) into a `jmp` (`0xeb`), so every pair counts as compatible.
+It refuses if a pattern is not found exactly once. Written for driver 615.78.08, all four patterns match 615.71.09
+too.
+
 #### M3. Check peer access
+
+This shows that CUDA accepts the pair once a program uses the copy:
 
 ```bash
 ~/how-to-enable-p2p-on-nvidia-gpus/tools/p2p_access
@@ -870,8 +981,8 @@ Expected: `NO` both ways with the system library, `YES` both ways with the copy.
 
 #### M4. Integrity test
 
-`p2p-check.sh --integrity` skips a pair it calls unsupported (`SKIP`, then `FAIL integrity: no pair was tested`), so
-run the test itself, with the copy:
+This proves that the data arrives between the two cards. `p2p-check.sh --integrity` skips a pair it calls unsupported
+(`SKIP`, then `FAIL integrity: no pair was tested`), so run the test itself, with the copy:
 
 ```bash
 cd ~/geforce-dynbar1-p2p/contrib/integrity
@@ -894,7 +1005,8 @@ Check the kernel log afterwards: no `Xid`, `AER` or `DMAR` lines.
 
 ## 15. Quick checks with the test programs
 
-From the guide checkout of step 6:
+This step shows P2P from a program's side: CUDA grants peer access now, and you see the speed between your cards. It
+then gives the settings your own programs need to use it. From the guide checkout of step 6:
 
 ```bash
 cd ~/how-to-enable-p2p-on-nvidia-gpus
@@ -913,59 +1025,69 @@ cd ~/how-to-enable-p2p-on-nvidia-gpus
 python3 tools/which-setup.py --test
 ```
 
-`p2p_access` must print `YES` both ways, and `p2p_bandwidth` reports GPU0 <-> GPU1 GB/s. `pcie_bandwidth` shows each
-card's host link. A card behind the chipset is visibly slower, and that card caps the P2P bandwidth. On the test rig
-GPU0 (B550 chipset slot) does about 3 GB/s to the host, GPU1 (CPU x16 slot) about 26 GB/s, and P2P runs at about
-3.27 / 2.97 GB/s, the same as step 14 within run-to-run noise. `which-setup.py --test` sums the setup up: every step
-it can see `[done]`, "CUDA P2P now: yes" for every pair, and its copy check (64 MiB each way, every byte compared)
-"every byte right" in both directions. On three RTX 3090s with this driver: 13.1 GB/s between the two cards on CPU
-lanes, 6.6 GB/s with the one behind the chipset. A quick check, not step 14's integrity test.
+`p2p_access` must print `YES` both ways, and `p2p_bandwidth` reports GPU0 <-> GPU1 GB/s. `pcie_bandwidth` shows the
+speed of each card's own link to the machine. A card behind the chipset is visibly slower, and that card caps the P2P
+bandwidth. On the test rig GPU0 (B550 chipset slot) does about 3 GB/s to system RAM, GPU1 (CPU x16 slot) about
+26 GB/s, and P2P runs at about 3.27 / 2.97 GB/s, the same as step 14 within run-to-run noise.
+
+`which-setup.py --test` sums the setup up: every step it can see `[done]`, "CUDA P2P now: yes" for every pair, and its
+copy check (64 MiB each way, every byte compared) "every byte right" in both directions. On three RTX 3090s with this
+driver: 13.1 GB/s between the two cards on CPU lanes, 6.6 GB/s with the one behind the chipset. A quick check, not
+step 14's integrity test.
 
 ### NCCL: two settings for your programs
 
-PyTorch, vLLM and llama.cpp built with NCCL send their data between the cards through NCCL, which now takes P2P
-(`NCCL_DEBUG=INFO` says `via P2P`). Two environment variables decide how well, set in the shell or service that starts
-the program; `python3 tools/which-setup.py` prints the ones that fit your machine:
+These two settings let your programs get the most out of P2P. PyTorch, vLLM and llama.cpp built with NCCL send their
+data between the cards through NCCL, which now takes P2P (`NCCL_DEBUG=INFO` says `via P2P`). Two environment variables
+decide how well, set in the shell or service that starts the program. `python3 tools/which-setup.py` prints the ones
+that fit your machine:
 
 - **Every card on CPU lanes** (no card behind the chipset or a PCIe switch; `pcie_bandwidth` above and
   `which-setup.py` show where each card sits): `export NCCL_P2P_READ_ENABLE=1`. NCCL then has each card read from the
-  other instead of writing into it. On two RTX 3090s on CPU lanes of an AMD X570 that made large all-reduces 19 %
-  faster and vLLM's prompts and GPT training about 6 % faster, every result the same ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
+  other instead of writing into it. On two RTX 3090s on CPU lanes of an AMD X570 that made vLLM's prompts and GPT
+  training about 6 % faster and large [all-reduces](glossary.md#all-reduce) 19 % faster, every result the same
+  ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
+  An all-reduce is the exchange in which the cards add up their partial results after each layer.
   **With a card behind the chipset, leave it off**: it applies to every pair, and through the X570's chipset it made
   large all-reduces 43 % slower. The test rig has GPU0 in the B550's chipset slot, so it stays off there.
   Measured on that one AMD board; on an Intel board compare with and without first
   ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)).
-- **An Intel CPU, or three or more cards on an AMD CPU:** NCCL goes through host RAM despite P2P until
-  `NCCL_P2P_LEVEL` allows it: `PHB` on Intel, `PHB` or `SYS` with three cards on one AMD socket
-  ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
+- **An Intel CPU, or three or more cards on an AMD CPU:** NCCL goes through system RAM despite P2P until
+  `NCCL_P2P_LEVEL` allows it: [`PHB`](glossary.md#phb-sys-node-pix-nv2) on Intel, `PHB` or `SYS` with three cards on
+  one AMD socket ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
 
 ### llama.cpp: build it with NCCL
 
-For one model split across several cards (llama.cpp's tensor parallelism, `-sm tensor`), build llama.cpp with NCCL. That is the biggest single step for llama.cpp, with P2P or without:
+For one model split across several cards (llama.cpp's
+[tensor parallelism](glossary.md#tensor-parallel-tensor-split-layer-split), `-sm tensor`), build llama.cpp with NCCL.
+That is the biggest single step for llama.cpp, with P2P or without:
 
-1. **NCCL**: install NVIDIA's packages, or build it ([NVIDIA/nccl](https://github.com/NVIDIA/nccl): `make src.build
-   NVCC_GENCODE="-gencode=arch=compute_86,code=sm_86"` with your cards' compute capabilities). A Tesla V100 needs a CUDA
-   12 toolkit and an NCCL built with it: CUDA 13 dropped Volta.
-2. **llama.cpp**: `cmake -B build -DGGML_CUDA=ON -DNCCL_ROOT=<nccl>/build` (NCCL is on by default, `GGML_CUDA_NCCL=ON`).
-   CMake must print `Found NCCL`; when it finds none it builds without, saying only `NCCL not found, performance for
-   multiple CUDA GPUs will be suboptimal`.
+1. **NCCL**: install NVIDIA's packages, or build it ([NVIDIA/nccl](https://github.com/NVIDIA/nccl):
+   `make src.build NVCC_GENCODE="-gencode=arch=compute_86,code=sm_86"` with your cards' compute capabilities). A
+   Tesla V100 needs a CUDA 12 toolkit and an NCCL built with it: CUDA 13 dropped Volta.
+2. **llama.cpp**: `cmake -B build -DGGML_CUDA=ON -DNCCL_ROOT=<nccl>/build` (NCCL is on by default,
+   `GGML_CUDA_NCCL=ON`). CMake must print `Found NCCL`; when it finds none it builds without, saying only
+   `NCCL not found, performance for multiple CUDA GPUs will be suboptimal`.
 3. **Run with `-sm tensor`.** On Linux llama.cpp then adds up through NCCL by default (`GGML_CUDA_ALLREDUCE` picks
    another way). With P2P on an AMD CPU and three or more cards, NCCL needs `NCCL_P2P_LEVEL=PHB` (one socket) or `SYS`
    ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With P2P and every
    card on CPU lanes (none behind the chipset), also `NCCL_P2P_READ_ENABLE=1`: the cards read from each other instead
-   of writing, about 6 % faster on two RTX 3090s ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)); with a
-   card behind the chipset leave it off (43 % slower there).
+   of writing, about 6 % faster on two RTX 3090s
+   ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1));
+   with a card behind the chipset leave it off (43 % slower there).
    **Cards with different amounts of memory need `-ts` too**: `-sm tensor` gives every card an equal share of each
    layer (the default layer split divides by free memory instead), so the smaller card fills up first, and llama.cpp's
    automatic fit (`--fit`, on by default in `llama-server`) does not handle `-sm tensor`. Split by memory, in the order
    llama.cpp lists the devices when it starts: `-ts 12/8` for a 12 GB card first and an 8 GB card second (`llama-bench`
    separates the numbers with `/`, `llama-server` with `,`). An outside report with an RTX 3060 12 GB and an RTX 2070
    8 GB ran out of memory on the 8 GB card with Qwen3-30B-A3B (17.3 GiB) at the even split
-   ([#6](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/6)); a split by memory was not tried there.
+   ([#6](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/6)); a split by memory was not
+   tried there.
 
 NCCL matters most from three cards on. With two cards llama.cpp's own two-card all-reduce comes close (two RTX 3090s
-on CPU lanes, prompt 2048 / generation: 1,668 / 42.8 without NCCL, 1,818 / 42.1 with NCCL and P2P). And only
-`-sm tensor` uses it: llama.cpp's default layer split passes each card's output to the next and adds nothing up.
+on CPU lanes, tokens per second, [prompt](glossary.md#prompt-processing-and-generation) 2048 / generation:
+1,668 / 42.8 without NCCL, 1,818 / 42.1 with NCCL and P2P). And only `-sm tensor` uses it: llama.cpp's default layer
+split passes each card's output to the next and adds nothing up.
 
 How much it gains, and llama.cpp-vramshare's tensor-parallel changes: [llama-cpp.md](llama-cpp.md).
 
@@ -974,39 +1096,46 @@ How much it gains, and llama.cpp-vramshare's tensor-parallel changes: [llama-cpp
 
 #### Using it
 
-Run every CUDA program that should use P2P with the two variables, for example:
+This is how your programs get P2P on a pair of two different Turing chips: start every CUDA program that should use
+P2P with the shim's two variables, for example:
 
 ```bash
 P2P_CHIP_IMPL_MAP=0x160:0x8:0x4 LD_PRELOAD=$HOME/how-to-enable-p2p-on-nvidia-gpus/tools/turing/libchipid-shim.so python3 your_script.py
 ```
 
+Two identical chips need neither of the two variables.
+
 NCCL picks `via P2P/direct` by itself once CUDA offers peer access (on an Intel CPU only with `NCCL_P2P_LEVEL=PHB`:
-[troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). Two identical chips need
-neither of the two variables. With every card on CPU lanes, also set `NCCL_P2P_READ_ENABLE=1`: each card then reads
-from the other instead of writing into it, about 6 % faster on two RTX 3090s
-([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1); not measured on Turing cards, so compare with and
-without). With a card behind the chipset, as GPU0 on this test rig, leave it off (43 % slower there).
+[troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With every card on CPU
+lanes, also set `NCCL_P2P_READ_ENABLE=1`: each card then reads from the other instead of writing into it, about 6 %
+faster on two RTX 3090s
+([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1);
+not measured on Turing cards, so compare with and without). With a card behind the chipset, as GPU0 on this test rig,
+leave it off (43 % slower there).
 
 **llama.cpp** uses peer access only with `GGML_CUDA_P2P=1` (checked at llama.cpp `52975342`), or through NCCL when it
-was built with NCCL (CMake prints `NCCL not found` otherwise). **Three or more cards:** `GGML_CUDA_P2P=1` gives every
-card access to all memory of every other card. Up to fork commit `25c929e` the patched driver then let each card map
-only about one card's BAR1 of the others' memory in total: with four RTX 2080 Ti, about 5.3 of 11 GB per card
-([troubleshooting](troubleshooting.md#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them)). The pinned
-`b70b69c` counts per other card instead, which lifts that (checked on three RTX 3090s,
-[three-cards.md](results/setups.md#peer-memory-old-and-new-build)). llama.cpp
-built with NCCL, without `GGML_CUDA_P2P`, does not run into it with any build. With three or more cards, building llama.cpp with
-NCCL matters more than P2P: about 4 times the prompt speed on three RTX 3090s even through host memory
-([three-cards.md](three-cards.md#llamacpp-build-it-with-nccl)).
+was built with NCCL (CMake prints `NCCL not found` otherwise).
+
+**Three or more cards:** `GGML_CUDA_P2P=1` gives every card access to all memory of every other card. Up to fork
+commit `25c929e` the patched driver then let each card map only about one card's BAR1 of the others' memory in total:
+with four RTX 2080 Ti, about 5.3 of 11 GB per card
+([troubleshooting](troubleshooting.md#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them)).
+From fork commit `b70b69c` on, which the pinned build includes, the driver counts per other card instead, which lifts
+that (checked on three RTX 3090s, [the two builds compared](results/setups.md#peer-memory-old-and-new-build)).
+llama.cpp built with NCCL, without `GGML_CUDA_P2P`, does not run into it with any build. With three or more cards,
+building llama.cpp with NCCL matters more than P2P: about 4 times the prompt speed on three RTX 3090s even through
+system RAM ([three-cards.md](three-cards.md#llamacpp-build-it-with-nccl)).
 
 **vLLM: pass `--disable-custom-all-reduce`.** On the test rig, vLLM's custom all-reduce reset the whole machine with an
 "uncorrected error caused a data fabric sync flood event". The trigger is both GPUs' kernels reading each other's memory
 at the same time, which [`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu) reproduces without vLLM
 ([troubleshooting](troubleshooting.md#the-machine-resets-data-fabric-sync-flood)). It may come from this pair being two
 different chips that run through the shim above, or from GPU0 sitting behind the chipset; an outside report with
-identical cards on an Intel board points to the chipset. A second reset on this board needed no shim: the copy engines
-of an RTX 3090 behind the chipset and this RTX 2060 on CPU lanes reading each other's memory at once through Vulkan
-(memory sharing rather than P2P, one run). A pair of identical Turing cards has not been tested. vLLM with NCCL's P2P
-ran clean for an hour. The end-to-end numbers: [benchmarks/vllm](../benchmarks/vllm/README.md).
+identical cards on an Intel board points to the chipset. A second reset on this board needed no shim: the
+[copy engines](glossary.md#copy-engine) of an RTX 3090 behind the chipset and this RTX 2060 on CPU lanes reading each
+other's memory at once through Vulkan (memory sharing rather than P2P, one run). A pair of identical Turing cards has
+not been tested. vLLM with NCCL's P2P ran clean for an hour. The end-to-end numbers:
+[benchmarks/vllm](../benchmarks/vllm/README.md).
 
 </details>
 
@@ -1015,8 +1144,9 @@ ran clean for an hour. The end-to-end numbers: [benchmarks/vllm](../benchmarks/v
 
 #### M5. NCCL, PyTorch, vLLM
 
-Start them with `LD_LIBRARY_PATH=~/libcuda-p2p` and NCCL picks P2P by itself. Build NCCL and `nccl-tests` for both
-architectures, as in [benchmarks.md](benchmarks.md#4-nccl-and-nccl-tests) but with two `-gencode` entries:
+This is how your programs get P2P on a pair of two generations. Start them with `LD_LIBRARY_PATH=~/libcuda-p2p` and
+NCCL picks P2P by itself. Build NCCL and `nccl-tests` for both architectures, as in
+[benchmarks.md](benchmarks.md#4-nccl-and-nccl-tests) but with two `-gencode` entries:
 
 ```bash
 cd ~/how-to-enable-p2p-on-nvidia-gpus/tools
@@ -1034,13 +1164,18 @@ NCCL_P2P_DISABLE=1 LD_LIBRARY_PATH=~/libcuda-p2p:$PWD/nccl/build/lib ./nccl-test
 ```
 
 Both runs check every result (the `#wrong` column must stay 0). With `NCCL_DEBUG=INFO` the first one logs
-`via P2P/direct` (one process drives both cards; PyTorch's separate processes log `via P2P/CUMEM`), the second
-`via SHM/direct`. On an Intel CPU the first one goes `via SHM` too unless `NCCL_P2P_LEVEL=PHB` is set
-([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With both cards on CPU
-lanes, also set `NCCL_P2P_READ_ENABLE=1` (each card reads from the other instead of writing: about 6 % faster on two
-RTX 3090s, [troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1); not measured on a Turing + Ampere pair, so compare with and
-without); with a card behind the chipset, as on this test rig, leave it off (43 % slower there). On the test rig, NCCL
-2.32.6, bus bandwidth:
+`via P2P/direct` ([one process](glossary.md#one-process-for-all-cards-or-one-process-per-card) drives both cards;
+PyTorch's separate processes log `via P2P/CUMEM`), the second `via SHM/direct`, which is the route through system RAM.
+On an Intel CPU the first one goes `via SHM` too unless `NCCL_P2P_LEVEL=PHB` is set
+([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
+
+With both cards on CPU lanes, also set `NCCL_P2P_READ_ENABLE=1` (each card reads from the other instead of writing:
+about 6 % faster on two RTX 3090s,
+[troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1);
+not measured on a Turing + Ampere pair, so compare with and without); with a card behind the chipset, as on this test
+rig, leave it off (43 % slower there).
+
+On the test rig, NCCL 2.32.6, bus bandwidth:
 
 | `all_reduce_perf` | 1 MiB | 64 MiB | 1 GiB |
 |---|---|---|---|
@@ -1054,7 +1189,7 @@ vLLM's tensor parallelism across a Turing and an Ampere card needs two settings,
 has no bf16) and `--attention-backend TRITON_ATTN`. Otherwise vLLM picks FlashAttention from the first card, the Turing
 card's worker fails ("FlashAttention only supports Ampere GPUs"), and the engine waits forever without an error. A 6 GB
 Turing card may also need `--gpu-memory-utilization 0.9` to keep room for its KV cache. Seen with vLLM 0.34.0 on an RTX
-2060 + RTX 3090 (2026-11-29, through host memory and through
+2060 + RTX 3090 (2026-11-29, through system RAM and through
 [VRAMShare's NCCL fork](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#one-process-per-gpu-pytorch-vllm-torchrun-mpirun));
 vLLM with this guide's patched `libcuda` was not run.
 
@@ -1065,19 +1200,19 @@ vLLM with this guide's patched `libcuda` was not run.
 For proper numbers, P2P off against P2P on, use NVIDIA's own tools: `p2pBandwidthLatencyTest` (CUDA samples) and
 `nvbandwidth`. Both are in this repository as pinned submodules. How to fetch, build and read them, and the test rig's
 results, are in [benchmarks.md](benchmarks.md). The headline on the test rig: GPU-to-GPU latency 18-20 µs ->
-1-2 µs, bidirectional bandwidth 3.49 -> 5.52 GB/s.
+1-2 µs, bidirectional bandwidth 3.49 -> 5.52 GB/s. Latency is the delay before a copy to the other card starts, and
+the bandwidth is with both cards sending at once.
 
 ## 16. Boot install: make it survive a reboot
 
-Steps 13-15 only swap the running driver. A reboot loads the stock modules again. That is what happened on the test
-rig the first time. The upstream installer makes the patched build the one `modprobe` resolves, for the running kernel
-only. But first the initramfs has to be free of NVIDIA modules.
+This step makes the patched driver load at every boot. Steps 13-15 only swap the running driver. A reboot loads the
+stock modules again. That is what happened on the test rig the first time. The upstream installer makes the patched
+build the one `modprobe` resolves, for the running kernel only. But first the initramfs has to be free of NVIDIA
+modules.
 
 ### 16a. Keep the NVIDIA driver out of the initramfs
 
-If the initramfs carries the NVIDIA modules, the stock driver loads from it early in boot (about 6 s on the test rig),
-before the root file system with the patched modules is even mounted. `p2p-install.sh` checks for this and refuses
-with `ABORT: the initramfs carries an nvidia module`. Check:
+This keeps the stock driver from loading first, out of the initramfs. Check whether the initramfs carries it:
 
 ```bash
 lsinitramfs /boot/initrd.img-$(uname -r) | grep -E '(^|/)nvidia(-drm|-modeset|-uvm|-peermem)?\.ko' || echo none
@@ -1100,10 +1235,16 @@ kernels are covered too. Side effect: no early NVIDIA mode setting, so the boot 
 NVIDIA driver a few seconds later, once the root file system is up. Verified on the fresh 26.04.1 install: the
 initramfs shrank from 130 MB to 40 MB, and the patched driver then loaded at boot.
 
+Why it matters: if the initramfs carries the NVIDIA modules, the stock driver loads from it early in boot (about 6 s
+on the test rig), before the root file system with the patched modules is even mounted. `p2p-install.sh` checks for
+this and refuses with `ABORT: the initramfs carries an nvidia module`.
+
 <details>
 <summary><b>Turing cards: switch P2P on for every boot first</b></summary>
 
 #### T6. Switch P2P on for every boot
+
+This makes the driver offer P2P for a Turing pair at every boot. Use your own two card addresses:
 
 ```bash
 cd ~/geforce-dynbar1-p2p
@@ -1126,13 +1267,16 @@ cd ~/geforce-dynbar1-p2p && sudo contrib/p2p-check.sh
 ```
 
 Expected: `opted in (on, TU104 + TU116: RMDynBar1P2PEnable=1; ...)` and `SETUP OK, DATA NOT CHECKED` (no data moved:
-the integrity test above checked the data); `nvidia-smi topo -p2p r` shows `OK`, P2P offered. With the shim, `p2p_access` prints `YES`; without it, `NO` (as it should).
+the integrity test above checked the data); `nvidia-smi topo -p2p r` shows `OK`, P2P offered. With the shim,
+`p2p_access` prints `YES`; without it, `NO` (as it should).
 
 </details>
 
 **Two generations:** that route was run as a trial load only; its boot install has not been tested.
 
 ### 16b. Install and reboot
+
+This installs the build for the running kernel, so that the next boot loads it. Dry run first:
 
 ```bash
 cd ~/geforce-dynbar1-p2p
@@ -1143,7 +1287,11 @@ sudo contrib/p2p-install.sh --dry-run
 sudo contrib/p2p-install.sh --yes
 ```
 
-It:
+After `--yes` the `== verify` section must show every module resolving to `updates/p2p/...`, followed by
+`INSTALLED for <kernel>`. The dry run lists `modules.dep resolves: nvidia updates/dkms/nvidia.ko.zst` and so on: the
+stock modules. Plain upstream prints `MISSING` there; the fork's `.ko.zst` commit fixes that.
+
+The installer:
 
 1. backs up to `/var/backups/p2p-modules/<time>/`,
 2. copies the five modules to `/lib/modules/$(uname -r)/updates/p2p/`,
@@ -1152,12 +1300,9 @@ It:
 4. runs `depmod`.
 
 The stock DKMS modules stay where they are. Other kernels still boot stock. It refuses if the initramfs carries an
-nvidia module (see 16a), and if a depmod.d file read after its own overrides one of the five modules, as VRAMShare's boot
-install does for `nvidia-drm` ([troubleshooting](troubleshooting.md#p2p-installsh-refuses-etcdepmoddzz-vramshareconf-overrides-nvidia-drm)).
-
-Its dry run lists `modules.dep resolves: nvidia updates/dkms/nvidia.ko.zst` and so on: the stock modules. Plain upstream
-prints `MISSING` there; the fork's `.ko.zst` commit fixes that. After `--yes` the `== verify` section must show every
-module resolving to `updates/p2p/...`, followed by `INSTALLED for <kernel>`.
+nvidia module (see 16a), and if a depmod.d file read after its own overrides one of the five modules, as VRAMShare's
+boot install does for `nvidia-drm`
+([troubleshooting](troubleshooting.md#p2p-installsh-refuses-etcdepmoddzz-vramshareconf-overrides-nvidia-drm)).
 
 ```bash
 sudo reboot
@@ -1171,15 +1316,15 @@ cd ~/geforce-dynbar1-p2p && sudo contrib/p2p-check.sh
 
 The exit status is the number of FAIL lines. It must be 0 and the last line `SETUP OK, DATA NOT CHECKED: ...`: this
 check moves no data, it shows that the boot loaded the build and the driver offers P2P where it should (`ALL PASS`
-comes only from `--integrity`, step 14). Then run the srcversion loop
-from step 13, `nvidia-smi topo -p2p r`, and `~/how-to-enable-p2p-on-nvidia-gpus/tools/p2p_access` again. `sudo dmesg | grep -c 'loading NVIDIA UNIX'`
-must now be `1`: the patched build is loaded at boot, and nothing is swapped.
+comes only from `--integrity`, step 14). Then run the srcversion loop from step 13, `nvidia-smi topo -p2p r`, and
+`~/how-to-enable-p2p-on-nvidia-gpus/tools/p2p_access` again. `sudo dmesg | grep -c 'loading NVIDIA UNIX'` must now be
+`1`: the patched build is loaded at boot, and nothing is swapped.
 
 ### Put udev and nvidia-persistenced back to Ubuntu's defaults
 
-With the boot install in place nothing is swapped at runtime, so the udev override (12a) and the masked persistenced
-(12b) are only needed for **live** swaps (`p2p-load.sh`, `p2p-rollback.sh`, `p2p-fallback.sh --live`). Undo both and
-reboot:
+This undoes the two changes of step 12, which the installed driver no longer needs. With the boot install in place
+nothing is swapped at runtime, so the udev override (12a) and the masked persistenced (12b) are only needed for
+**live** swaps (`p2p-load.sh`, `p2p-rollback.sh`, `p2p-fallback.sh --live`). Undo both and reboot:
 
 ```bash
 sudo rm /etc/udev/rules.d/71-nvidia.rules && sudo udevadm control --reload-rules
@@ -1195,8 +1340,7 @@ sudo reboot
 
 Verified on the test rig. After this reboot the patched build still loaded at boot, `nvidia-persistenced` ran next to
 it, the desktop came up on the patched driver, `p2p-check.sh` had no FAIL line, and the full integrity test ended in
-`ALL PASS`.
-Redo step 12 before any future live swap.
+`ALL PASS`. Redo step 12 before any future live swap.
 
 **One reboot instead of two.** Both are needed only while a driver is swapped by hand. You can put them back right
 after the trial load and the integrity test (steps 13-14), before 16b: then 16b's reboot is the only one, and the
@@ -1207,11 +1351,10 @@ running).
 <a id="16c-drmshare-too-one-build-one-install"></a>
 ### 16c. VRAMShare too: one build, one install
 
-[VRAMShare](https://github.com/Cinderella-Man/vramshare) (memory sharing between GPUs through a dma-buf; the NCCL fork's
-VRAMShare transport uses it) changes `nvidia-drm` only, the one module this patch leaves as NVIDIA wrote it. To have
-both at every boot, put VRAMShare's change into this build before 16b, so that one boot install owns all five modules.
-Do not install VRAMShare's own boot tool (`vramshare-boot`) beside it: both override `nvidia-drm` for the kernel, and each
-refuses the other.
+This gives you CUDA P2P and the memory sharing of [VRAMShare](https://github.com/Cinderella-Man/vramshare) together;
+skip it if you do not use VRAMShare. To have both at every boot, put VRAMShare's change into this build before 16b, so
+that one boot install owns all five modules. Do not install VRAMShare's own boot tool (`vramshare-boot`) beside it:
+both override `nvidia-drm` for the kernel, and each refuses the other.
 
 1. VRAMShare's change for driver 615: three files of `nvidia-drm`, its `scripts/boot/peer-vidmem-dmabuf-615.diff`. The
    file's header says `patch -p2`, which is for the driver source in `/usr/src`; at the root of this tree it is `-p1`:
@@ -1243,8 +1386,8 @@ refuses the other.
    echo 'options nvidia-drm peer_vidmem_dmabuf=1' | sudo tee /etc/modprobe.d/vramshare.conf
    ```
 
-   Set up before VRAMShare's rename (it was DRMShare), with `/etc/modprobe.d/drmshare.conf`? That file keeps working
-   (modprobe reads every `.conf` there): leave it, or rename it to `vramshare.conf`.
+   A machine that still has `/etc/modprobe.d/drmshare.conf` from an older setup: that file keeps working (modprobe
+   reads every `.conf` there). Leave it, or rename it to `vramshare.conf`.
 
 4. Steps 13-14 with this build, then 16a and 16b. `p2p-load.sh` loads `nvidia-drm` without the option, so VRAMShare is
    off during the trial; the boot's `modprobe` reads it. After the reboot, besides 16b's checks:
@@ -1256,11 +1399,14 @@ refuses the other.
    It must print `Y`.
 5. **A program that uses VRAMShare needs the GPUs' render nodes** (`/dev/dri/renderD*`, group `render`, mode 0660):
    add its user to the group (`sudo usermod -aG render $USER`, then log in again), and give a systemd service
-   `SupplementaryGroups=render`. Without it the NCCL fork sends every pair through host memory; it says so in a WARN line
-   (shown only with `NCCL_DEBUG` set) and, from release `v2.32.7-drmshare.2`, once on standard error. While such a
+   `SupplementaryGroups=render`. Without it the NCCL fork sends every pair through system RAM. It says so in a WARN
+   line (shown only with `NCCL_DEBUG` set) and, from release `v2.32.7-drmshare.2`, once on standard error. While such a
    program runs, `sudo cat /sys/kernel/debug/dma_buf/bufinfo` lists VRAMShare's buffers, exported by `nvidia_drm` (the
    NCCL fork's are 16 MiB, one per pair and direction; a desktop's own screen buffers are listed there too).
 6. A new kernel (step 17): the change stays in the tree, so the rebuild there includes it.
+
+Why one build: VRAMShare (memory sharing between GPUs through a [dma-buf](glossary.md#dma-buf); the NCCL fork's
+VRAMShare transport uses it) changes `nvidia-drm` only, the one module this patch leaves as NVIDIA wrote it.
 
 Verified on 2026-11-30 on three RTX 3090s on an AMD X570 (two on CPU lanes, one behind the chipset), Ubuntu 26.04.1,
 kernel 7.0.0-44: the build at `85929ec` with VRAMShare's change, loaded by hand with the boot's options, the integrity
@@ -1269,6 +1415,9 @@ build loaded once from `updates/p2p` with `peer_vidmem_dmabuf` `Y`, `p2p-check.s
 every pair. A program then used both at once: CUDA P2P stores between the cards and the NCCL fork's VRAMShare buffers.
 
 ## 17. Kernel and driver updates
+
+This step is for later: it brings P2P back after Ubuntu installs a new kernel, and says what a new NVIDIA driver
+release means.
 
 - **New kernel** (from `apt upgrade` / unattended-upgrades): the boot install is for one kernel. The new kernel boots
   with the stock DKMS modules: no P2P, but a working driver. To get P2P back, boot the new kernel, then:
@@ -1310,10 +1459,12 @@ every pair. A program then used both at once: CUDA P2P stores between the cards 
   `ALL PASS` on all three pairs (1,403.6 GiB copied per pair, every word compared).
 
 - **New NVIDIA driver release**: the patch series targets 615.71.09 only. Keep the 615 packages on hold (step 3).
-  Moving to another version means waiting for upstream to port the patch series, then rebasing the fork's
-  two commits onto it.
+  Moving to another version means waiting for upstream to port the patch series, then rebasing the fork's own commits
+  onto it.
 
 ## 18. Back to stock
+
+This step returns the machine to NVIDIA's stock driver from the next boot on:
 
 ```bash
 cd ~/geforce-dynbar1-p2p

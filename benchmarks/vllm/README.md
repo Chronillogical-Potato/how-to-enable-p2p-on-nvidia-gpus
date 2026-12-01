@@ -1,21 +1,32 @@
-# vLLM on two GPUs: P2P off vs on
+<a id="vllm-on-two-gpus-p2p-off-vs-on"></a>
+# vLLM on two cards: does P2P make a real model faster?
 
-Does GPU-to-GPU P2P make a real language model faster? This folder runs **vLLM** with **tensor parallel 2** (every
-layer split across both cards, which then exchange their partial results twice per layer) on Qwen3 models. It compares
-P2P off (the exchange goes through host RAM) with P2P on, and measures the exchange on its own and inside the model.
+- **What you find here:** vLLM running one model split across two cards, with P2P off and on: what it gave on the
+  test rig's RTX 2060 + GTX 1650 SUPER, the scripts to measure your own pair, and a failure that reset the machine.
+- **In short:** on that pair, no meaningful speedup: generation 1 % faster, prompts between 4 % slower and 3 %
+  faster. The data exchange itself got 30-47 % faster, but the slower card's compute sets the pace. vLLM's own P2P
+  [all-reduce](../../docs/glossary.md#all-reduce), its exchange between the cards after every layer, reset the
+  machine there.
+- **Who it is for:** you run vLLM with one model split across two cards and want to know what P2P gives you. Two
+  equal, faster cards, like two RTX 3090s, are the setup that can show a real difference: the scripts here measure it
+  on yours.
 
-Everything here was run on the test rig's **Turing pair** on 2026-11-24 (the RTX 2060 in the B550 board's chipset slot,
-PCIe 3.0 x4, which caps every transfer at about 3.3 GB/s each way; the GTX 1650 SUPER in a CPU slot, PCIe 3.0 x16). The scripts work on any two-GPU setup from
-this guide.
+This folder runs **vLLM** with [tensor parallel](../../docs/glossary.md#tensor-parallel-tensor-split-layer-split) 2:
+every layer is split across both cards, which then exchange their partial results twice per layer. The models are
+Qwen3. It compares [P2P](../../docs/glossary.md#p2p-peer-to-peer-peer-access) off (the exchange goes through
+[system RAM](../../docs/glossary.md#system-ram)) with P2P on, and measures the exchange on its own and inside the
+model. The scripts work on any two-GPU setup from this guide.
 
 ## Short answer
 
-On the Turing pair: **no meaningful speedup.** P2P off -> P2P on (through NCCL), two rounds each:
+On the test rig's [Turing](../../docs/glossary.md#card-generations) pair, an RTX 2060 and a GTX 1650 SUPER: **no
+meaningful speedup.** P2P off -> P2P on (through [NCCL](../../docs/glossary.md#nccl), the library vLLM moves data
+between cards with), two rounds each:
 
 | | Result |
 |---|---|
 | Generating tokens, one user (Qwen3-0.6B fp32 / Qwen3-1.7B fp16) | **+1 %** / **+1 %** |
-| Reading the prompt (prefill), without the web server | between 4 % slower and 3 % faster, depending on prompt size |
+| Reading the prompt ([prefill](../../docs/glossary.md#prompt-processing-and-generation)), without the web server | between 4 % slower and 3 % faster, depending on prompt size |
 | Time to first token through the web server | 2-9 % worse |
 | NCCL's data exchange on its own, same software | **30-47 % faster** for 0.5-64 MiB |
 | vLLM's own P2P all-reduce (the path behind upstream's +8-31 % in generation) | **reset the machine**, possibly because of the two different chips or the chipset slot, see [below](#vllms-custom-all-reduce-reset-the-machine) |
@@ -26,14 +37,131 @@ slower than the RTX 2060, and with tensor parallel the fast card waits for it on
 ([where the time goes](#where-the-time-goes)). A pair of two equal, faster cards, like the RTX 3090s, is the setup
 that can show a real difference.
 
+Everything here was run on the test rig's **Turing pair** on 2026-11-24: the RTX 2060 in the B550 board's
+[chipset slot](../../docs/glossary.md#cpu-slot-cpu-lanes-chipset-slot), PCIe 3.0 x4, which caps every transfer at
+about 3.3 GB/s each way; the GTX 1650 SUPER in a CPU slot, PCIe 3.0 x16. Upstream is the project the
+[patched driver](../../docs/glossary.md#stock-driver-patched-driver) comes from: its own vLLM numbers are
+[below](#compared-with-upstream).
+
+## Running it yourself
+
+The scripts measure what P2P gives vLLM on your own two cards. The defaults fit a 4 GB card
+([memory settings](#memory-settings)). Before you start:
+
+- **P2P working** ([docs/procedure.md](../../docs/procedure.md), or [docs/turing.md](../../docs/turing.md) for
+  Turing cards: RTX 20, GTX 16) and the [integrity test](../../docs/glossary.md#integrity-test) passed.
+- **Disk space:** the downloads and the finished venv take about 9 GB each, the models 1.5 and 4 GB.
+- **System RAM:** 8 GB was enough here. With the
+  [trial load](../../docs/glossary.md#trial-load-boot-install), the desktop is stopped, which also frees RAM.
+
+The scripts leave vLLM's custom all-reduce off: it reset the test rig
+([the report](#vllms-custom-all-reduce-reset-the-machine)). `NO_CAR=1` does that for `smoke.py`, and `bench.sh`
+refuses the setting `car` unless `ALLOW_CAR=1`.
+
+### Install vLLM
+
+In its own venv, so nothing touches the system Python. Triton, which vLLM uses, compiles a small C helper at run time
+and needs the Python headers (without them: `fatal error: Python.h: No such file or directory`):
+
+```bash
+sudo apt install -y python3-venv python3-dev
+python3 -m venv ~/vllm-venv
+~/vllm-venv/bin/pip install uv
+~/vllm-venv/bin/uv pip install --python ~/vllm-venv/bin/python vllm==0.34.0
+```
+
+Then the models:
+
+```bash
+~/vllm-venv/bin/hf download Qwen/Qwen3-0.6B
+~/vllm-venv/bin/hf download Qwen/Qwen3-1.7B
+```
+
+### Two different Turing chips
+
+Only for a pair of two different Turing chips, like the RTX 2060 and the GTX 1650 SUPER here. CUDA offers peer access
+between them only through the [shim](../../docs/glossary.md#the-shim-the-patched-copy-of-libcuda)
+([procedure step T5](../../docs/procedure.md#t5-cuda-and-the-integrity-test)). Export it in the shell you run the
+scripts from; vLLM's processes inherit it. With your own implementation values:
+
+```bash
+export LD_PRELOAD=$HOME/how-to-enable-p2p-on-nvidia-gpus/tools/turing/libchipid-shim.so
+export P2P_CHIP_IMPL_MAP=0x160:0x8:0x4
+```
+
+Without it NCCL uses system RAM in both settings, and `bench.sh` prints a warning after the `nccl` run.
+
+### Run
+
+First a short test that the model loads and generates:
+
+```bash
+cd ~/how-to-enable-p2p-on-nvidia-gpus/benchmarks/vllm
+NO_CAR=1 ~/vllm-venv/bin/python smoke.py 2 1100000000 2048
+```
+
+Expected: a line of text, then `SMOKE tp=2 ... tok/s=...` and `PREFILL tp=2 ...` (here 111 and 2,188 tokens/s). Then
+the whole benchmark, about 45 minutes, and the summary:
+
+```bash
+./run-all.sh
+```
+
+```bash
+python3 analyze.py results/local
+```
+
+The profile, with vLLM's built-in PyTorch profiler (no other tools needed; about 3 minutes):
+
+```bash
+./profile.sh
+```
+
+Single pieces: `./bench.sh base run1` or `./bench.sh nccl run1` for one setting, `~/vllm-venv/bin/python gemm.py` for
+each card's matrix-multiply speed, `NCCL_P2P_DISABLE=1 ~/vllm-venv/bin/python allreduce.py` (and `=0`) for the exchange
+alone. The settings `base` and `nccl` are explained under [Test setup](#test-setup).
+
+### Memory settings
+
+The defaults fit the 4 GB card. Each is an environment variable of `bench.sh`:
+
+| Variable | Default | What it sets |
+|---|---|---|
+| `KV_BYTES` | `1100000000` | KV cache per card, in bytes (`--kv-cache-memory-bytes`). 1.1 GB gave about 9,500 tokens for Qwen3-0.6B in float32 |
+| `MAXLEN` | `8448` | longest prompt plus output (`--max-model-len`); the 8k test needs 8256 |
+| `MODEL`, `DTYPE` | `Qwen/Qwen3-0.6B`, `float32` | `run-all.sh` also runs `Qwen/Qwen3-1.7B` in `half` with `MAXLEN=2048 KV_BYTES=600000000` |
+
+`bench.sh` also caps CUDA graphs at batch size 64 and requests at 32. With the defaults, CUDA graphs alone took 1 GB
+per card on the 4 GB card and it ran out of memory. On cards with 10 GB or more, raise `KV_BYTES` and use a larger
+model. With tensor cores on both cards (RTX 20 except GTX 16, RTX 30), float16 is the normal choice.
+
+## Files
+
+| File | What it does |
+|---|---|
+| [bench.sh](bench.sh) | one setting: starts `vllm serve` with tensor parallel 2, sends the request suite, records NCCL's transport |
+| [run-all.sh](run-all.sh) | the full run: both models, both settings, two rounds in alternating order, then `prefill.py` and `allreduce.py` |
+| [smoke.py](smoke.py) | loads a model, generates once, times one prompt |
+| [prefill.py](prefill.py) | prompt processing without the web server, several prompt sizes |
+| [allreduce.py](allreduce.py) | NCCL all-reduce alone, 4 KiB to 64 MiB, one process per card |
+| [gemm.py](gemm.py) | matrix-multiply speed per card in fp16 and fp32 |
+| [profile.sh](profile.sh), [profile_kernels.py](profile_kernels.py) | profile of one prompt batch with vLLM's PyTorch profiler, split into model compute, NCCL and idle per card |
+| [analyze.py](analyze.py) | the P2P off vs on table from `bench.sh` results |
+| [results/2026-11-24-turing-pair/](results/2026-11-24-turing-pair) | the test rig's results: every `vllm bench serve` JSON, NCCL's transport per run, and the outputs of the other scripts |
+
+Logs (`server.log`, `nccl.*.log`) and profiler traces stay in `results/local`, which git ignores: the logs contain the
+machine's hostname and paths, and the traces are large.
+
 ## Test setup
+
+From here on: the test rig's run in full, then [the failure](#vllms-custom-all-reduce-reset-the-machine).
 
 | | |
 |---|---|
 | GPU0 | RTX 2060 6 GB (TU104), B550 chipset slot, PCIe 3.0 x4 |
 | GPU1 | GTX 1650 SUPER 4 GB (TU116), CPU slot, PCIe 3.0 x16 |
-| P2P | set up with [docs/turing.md](../../docs/turing.md): 8 GB and 4 GB memory windows, the patched driver loaded live (P2P on), the CUDA shim for the two different chips. Integrity test passed before the run and again after the reset below |
-| Host | Ryzen 9 3900X, 8 GB RAM, Ubuntu 26.04.1, kernel 7.0.0-44-generic, driver 615.71.09 (the fork at `e5ad35d`) |
+| P2P | set up with [docs/turing.md](../../docs/turing.md): 8 GB and 4 GB [memory windows](../../docs/glossary.md#bar1-the-memory-window), the patched driver as a trial load (P2P on), the CUDA shim for the two different chips. Integrity test passed before the run and again after the reset below |
+| Machine | Ryzen 9 3900X, 8 GB RAM, Ubuntu 26.04.1, kernel 7.0.0-44-generic, driver 615.71.09 (the fork at `e5ad35d`) |
 | vLLM | 0.34.0 in its own venv, Python 3.14.4, PyTorch 2.14.0+cu130, NCCL 2.30.7, Triton 3.8.0. Attention backend `TRITON_ATTN` (FlashAttention needs RTX 30 or newer) |
 | Models | [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) in float32 (everything), [Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) in float16 (single-user generation only). Why: [choosing the model](#choosing-the-model) |
 
@@ -41,7 +169,7 @@ The settings compared, as in upstream's own vLLM test:
 
 | Setting | P2P | How |
 |---|---|---|
-| `base` | off | `NCCL_P2P_DISABLE=1` and `--disable-custom-all-reduce`: NCCL goes through host RAM (`via SHM/direct`) |
+| `base` | off | `NCCL_P2P_DISABLE=1` and `--disable-custom-all-reduce`: NCCL goes through system RAM (`via SHM/direct`) |
 | `nccl` | on | NCCL picks P2P by itself on this rig (`via P2P/CUMEM`; on an Intel CPU it needs `NCCL_P2P_LEVEL=PHB`, [troubleshooting](../../docs/troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)); vLLM's custom all-reduce off |
 | `car` | on | as `nccl`, plus vLLM's custom all-reduce. **Not run**: it reset the machine on this pair of two different chips. `bench.sh` refuses it unless `ALLOW_CAR=1` |
 
@@ -114,7 +242,8 @@ tokens/s, against 2,950 at 256).
 
 ### NCCL's data exchange on its own (`allreduce.py`)
 
-Same NCCL as vLLM (2.30.7), one process per card as vLLM runs it:
+Same NCCL as vLLM (2.30.7),
+[one process per card](../../docs/glossary.md#one-process-for-all-cards-or-one-process-per-card) as vLLM runs it:
 
 | All-reduce size | P2P off | P2P on | |
 |---|---|---|---|
@@ -143,11 +272,12 @@ GPUs ([profile-kernels.txt](results/2026-11-24-turing-pair/profile-kernels.txt))
 - **On the slow card, P2P shortened the time in NCCL by only 5 %**, although the exchange on its own is 30-47 % faster.
   The likely reason, not verified further: the fast card arrives early and sends its part of each exchange while the
   slow card is still computing, so only the slow card's own part is left on the critical path. And the route through
-  host RAM costs that card little: it sits on the x16 CPU link, and the slow x4 leg is done by the RTX 2060, which is
+  system RAM costs that card little: it sits on the x16 CPU link, and the slow x4 leg is done by the RTX 2060, which is
   waiting anyway.
 - **Neither GPU is idle** (0.3 %): vLLM's own work on the CPU between steps is not what limits the speed.
 - **While generating**, each exchange is 4 KiB, where NCCL takes about the same time with or without P2P. vLLM's custom
-  all-reduce is the P2P path built for these small exchanges, and it is the one that reset the machine on this pair of two different chips.
+  all-reduce is the P2P path built for these small exchanges, and it is the one that reset the machine on this pair of
+  two different chips.
 
 The same 8 x 1024 batch, timed in four separate runs: P2P off 3287-3507 ms, P2P on 3334-3438 ms. The run-to-run spread
 is about as large as the difference.
@@ -163,11 +293,24 @@ NCCL P2P gave +7-10 % on prompts and -1 to +32 % on generation, and the custom a
 speculative decoding, which upstream notes makes generation numbers noisy). Two equal cards with tensor cores, a larger
 model and long prompts make the data exchange a bigger share of the time.
 
-## vLLM's custom all-reduce reset the machine
+<a id="vllms-custom-all-reduce-reset-the-machine"></a>
+## RTX 2060 + GTX 1650 SUPER on a B550: vLLM's custom all-reduce reset the machine (does not work)
 
-vLLM's own all-reduce, which it switches on when P2P is available, was used for two short smoke tests that finished
-normally. In the next test (prompt processing, P2P on, vLLM's defaults) the machine froze and reset. The kernel log
-just stops; kdump saved nothing. The next boot logged:
+**In short:** vLLM has its own all-reduce and switches it on when P2P is available. On this pair it got through two
+short tests, then froze and reset the whole machine while reading prompts. NCCL's P2P ran clean on the same pair. On a
+setup like this one, run vLLM with `--disable-custom-all-reduce`
+([troubleshooting](../../docs/troubleshooting.md#the-machine-resets-data-fabric-sync-flood)).
+
+| | |
+|---|---|
+| Cards | RTX 2060 6 GB (TU104) in the B550 chipset slot, PCIe 3.0 x4; GTX 1650 SUPER 4 GB (TU116) in the CPU slot, PCIe 3.0 x16. Two different chips: CUDA offers peer access between them only through the shim |
+| Board | B550, Ryzen 9 3900X |
+| Software | vLLM 0.34.0 with its defaults, driver 615.71.09; the rest as in [Test setup](#test-setup) |
+| Who, when | the test rig, 2026-11-24 |
+
+**Result:** vLLM's own all-reduce, which it switches on when P2P is available, was used for two short smoke tests
+that finished normally. In the next test (prompt processing, P2P on, vLLM's defaults) the machine froze and reset. The
+[kernel log](../../docs/glossary.md#kernel-log) just stops; kdump saved nothing. The next boot logged:
 
 ```
 x86/amd: Previous system reset reason [0x08000800]: an uncorrected error caused a data fabric sync flood event
@@ -176,11 +319,12 @@ mce: [Hardware Error]: CPU 16: Machine Check: 0 Bank 5: bea0000000000108
 
 A data fabric sync flood is the Ryzen's reaction to an error it cannot recover from on its internal interconnect: it
 stops and resets the whole machine. After that, the integrity test passed again and NCCL P2P ran for about an hour
-(every result above) with no Xid, AER or machine-check errors.
+(every result above) with no [Xid](../../docs/glossary.md#xid), [AER](../../docs/glossary.md#aer) or machine-check
+errors: the error lines of the driver, of the PCIe links and of the CPU.
 
-**The trigger, reproduced without vLLM:** the kernels of both GPUs reading each other's memory at the same time. Why
-the machine cannot take it is still open, and the two different chips are one of the two suspects
-([below](#still-open-two-different-chips-or-the-chipset-slot)).
+**The trigger, reproduced without vLLM:** the kernels of both GPUs reading each other's memory at the same time. A
+kernel here is a program running on the GPU. Why the machine cannot take it is still open, and the two different chips
+are one of the two suspects ([below](#still-open-two-different-chips-or-the-chipset-slot)).
 [`tools/p2p_patterns.cu`](../../tools/p2p_patterns.cu) runs one access pattern at a time
 ([p2p-patterns.txt](results/2026-11-24-turing-pair/p2p-patterns.txt)):
 
@@ -188,7 +332,7 @@ the machine cannot take it is still open, and the two different chips are one of
 |---|---|
 | One GPU's kernels read the other's memory, either direction | clean |
 | One GPU's kernels read while the other's kernels write | clean |
-| Copy engines, both directions at once, reading or writing | clean, 2.77 GB/s each |
+| [Copy engines](../../docs/glossary.md#copy-engine), both directions at once, reading or writing | clean, 2.77 GB/s each |
 | Both GPUs' kernels read each other's memory at once, 1 to 24 blocks x 512 threads | clean |
 | Both GPUs' kernels read each other's memory at once, **36 blocks x 512 threads** | **reset within a second, twice**, with the same reason and machine-check status |
 
@@ -197,9 +341,9 @@ generating, a message is 4 KiB and keeps only 256 threads busy, so the smoke tes
 prompt fill the whole grid. NCCL's P2P transport mostly **writes** into the other card's memory, the pattern the
 integrity test and the NCCL benchmarks cover. The integrity test reads too, but in one direction at a time.
 
-### Still open: two different chips, or the chipset slot?
-
-Everything above happened on one pair, and two things about it are unusual. Either may be the real reason:
+<a id="still-open-two-different-chips-or-the-chipset-slot"></a>
+**Not tested: two different chips, or the chipset slot?** Everything above happened on one pair, and two things about
+it are unusual. Either may be the real reason:
 
 - **Two different chips** (TU104 + TU116). CUDA offers peer access between them only through the shim, which makes it
   treat both cards as the same chip, and `docs/turing.md` warns that CUDA may rely on that chip identity for more than
@@ -213,101 +357,5 @@ pair; if not, the mixed chips are.
 An outside report, not verified here, points to the chipset: on an Intel B460 board with two identical RTX 4060 Ti
 cards (no shim), one behind the chipset, peer writes worked both ways but every peer read came back as `0xffffffff`
 ([troubleshooting](../../docs/troubleshooting.md#peer-reads-return-0xffffffff-writes-work)). Reads through a consumer
-chipset fail there outright; on the B550 they work until both GPUs read heavily at once. Until then, run vLLM with `--disable-custom-all-reduce` on a setup like this one
-([troubleshooting](../../docs/troubleshooting.md#the-machine-resets-data-fabric-sync-flood)).
-
-## Running it yourself
-
-You need P2P working first ([docs/procedure.md](../../docs/procedure.md), or [docs/turing.md](../../docs/turing.md) for
-Turing cards) and the integrity test passed. With the live load, the desktop is stopped, which also frees RAM: 8 GB
-was enough here.
-
-### Install vLLM
-
-In its own venv, so nothing touches the system Python. Triton, which vLLM uses, compiles a small C helper at run time and
-needs the Python headers (without them: `fatal error: Python.h: No such file or directory`):
-
-```bash
-sudo apt install -y python3-venv python3-dev
-python3 -m venv ~/vllm-venv
-~/vllm-venv/bin/pip install uv
-~/vllm-venv/bin/uv pip install --python ~/vllm-venv/bin/python vllm==0.34.0
-```
-
-The downloads and the finished venv take about 9 GB each. Then the models (1.5 and 4 GB):
-
-```bash
-~/vllm-venv/bin/hf download Qwen/Qwen3-0.6B
-~/vllm-venv/bin/hf download Qwen/Qwen3-1.7B
-```
-
-### Two different Turing chips
-
-CUDA offers peer access only through the shim ([docs/turing.md, T5](../../docs/procedure.md#t5-cuda-and-the-integrity-test)).
-Export it in the shell you run the scripts from; vLLM's processes inherit it. With your own implementation values:
-
-```bash
-export LD_PRELOAD=$HOME/how-to-enable-p2p-on-nvidia-gpus/tools/turing/libchipid-shim.so
-export P2P_CHIP_IMPL_MAP=0x160:0x8:0x4
-```
-
-Without it NCCL uses host RAM in both settings, and `bench.sh` prints a warning after the `nccl` run.
-
-### Run
-
-```bash
-cd ~/how-to-enable-p2p-on-nvidia-gpus/benchmarks/vllm
-NO_CAR=1 ~/vllm-venv/bin/python smoke.py 2 1100000000 2048
-```
-
-Expected: a line of text, then `SMOKE tp=2 ... tok/s=...` and `PREFILL tp=2 ...` (here 111 and 2,188 tokens/s). Then the
-whole benchmark, about 45 minutes, and the summary:
-
-```bash
-./run-all.sh
-```
-
-```bash
-python3 analyze.py results/local
-```
-
-The profile, with vLLM's built-in PyTorch profiler (no other tools needed; about 3 minutes):
-
-```bash
-./profile.sh
-```
-
-Single pieces: `./bench.sh base run1` or `./bench.sh nccl run1` for one setting, `~/vllm-venv/bin/python gemm.py` for
-each card's matrix-multiply speed, `NCCL_P2P_DISABLE=1 ~/vllm-venv/bin/python allreduce.py` (and `=0`) for the exchange
-alone.
-
-### Memory settings
-
-The defaults fit the 4 GB card. Each is an environment variable of `bench.sh`:
-
-| Variable | Default | What it sets |
-|---|---|---|
-| `KV_BYTES` | `1100000000` | KV cache per card, in bytes (`--kv-cache-memory-bytes`). 1.1 GB gave about 9,500 tokens for Qwen3-0.6B in float32 |
-| `MAXLEN` | `8448` | longest prompt plus output (`--max-model-len`); the 8k test needs 8256 |
-| `MODEL`, `DTYPE` | `Qwen/Qwen3-0.6B`, `float32` | `run-all.sh` also runs `Qwen/Qwen3-1.7B` in `half` with `MAXLEN=2048 KV_BYTES=600000000` |
-
-`bench.sh` also caps CUDA graphs at batch size 64 and requests at 32. With the defaults, CUDA graphs alone took 1 GB
-per card on the 4 GB card and it ran out of memory. On cards with 10 GB or more, raise `KV_BYTES` and use a larger
-model. With tensor cores on both cards (RTX 20 except GTX 16, RTX 30), float16 is the normal choice.
-
-## Files
-
-| File | What it does |
-|---|---|
-| [bench.sh](bench.sh) | one setting: starts `vllm serve` with tensor parallel 2, sends the request suite, records NCCL's transport |
-| [run-all.sh](run-all.sh) | the full run: both models, both settings, two rounds in alternating order, then `prefill.py` and `allreduce.py` |
-| [smoke.py](smoke.py) | loads a model, generates once, times one prompt |
-| [prefill.py](prefill.py) | prompt processing without the web server, several prompt sizes |
-| [allreduce.py](allreduce.py) | NCCL all-reduce alone, 4 KiB to 64 MiB, one process per card |
-| [gemm.py](gemm.py) | matrix-multiply speed per card in fp16 and fp32 |
-| [profile.sh](profile.sh), [profile_kernels.py](profile_kernels.py) | profile of one prompt batch with vLLM's PyTorch profiler, split into model compute, NCCL and idle per card |
-| [analyze.py](analyze.py) | the P2P off vs on table from `bench.sh` results |
-| [results/2026-11-24-turing-pair/](results/2026-11-24-turing-pair) | the test rig's results: every `vllm bench serve` JSON, NCCL's transport per run, and the outputs of the other scripts |
-
-Logs (`server.log`, `nccl.*.log`) and profiler traces stay in `results/local`, which git ignores: the logs contain the
-machine's hostname and paths, and the traces are large.
+chipset fail there outright; on the B550 they work until both GPUs read heavily at once. Until the test on identical
+cards is done, the advice above stands: `--disable-custom-all-reduce` on a setup like this one.

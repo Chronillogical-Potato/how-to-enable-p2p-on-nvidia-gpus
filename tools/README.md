@@ -1,10 +1,15 @@
 # tools
 
+- **What you get:** the programs the guides run on your machine.
+- **Who it is for:** you are following [the procedure](../docs/procedure.md) and want to know what a tool does, or
+  you want to check your own pair of cards.
+
+**Ask your machine which setup fits**
+
 - [`which-setup.py`](which-setup.py): which setup fits the cards in this machine. It asks the questions of the
   README's picture as one command, and with `--test` checks P2P byte for byte.
-- [`vllm-volta`](vllm-volta): vLLM tensor parallelism with a Tesla V100 beside newer cards, for volta-forever's
-  release v0.1.6. It starts a process per card, the V100's through volta-forever. volta-forever's `main` needs no
-  script: vLLM's own start, every card through `vf` ([pascal-and-volta.md](../docs/pascal-and-volta.md)).
+
+**Check that P2P works, and how fast**
 
 Seven small CUDA programs:
 
@@ -17,11 +22,19 @@ Seven small CUDA programs:
 - [`staged_baseline.cu`](staged_baseline.cu): a copy through system memory, the baseline.
 - [`p2p_peermap.cu`](p2p_peermap.cu): how much each card can allocate with every other card mapping it.
 
-Helpers:
+**Run your program**
+
+- [`vllm-volta`](vllm-volta): vLLM tensor parallelism with a Tesla V100 beside newer cards, for volta-forever's
+  release v0.1.6. It starts a process per card, the V100's through volta-forever. volta-forever's `main` needs no
+  script: vLLM's own start, every card through `vf` ([pascal-and-volta.md](../docs/pascal-and-volta.md)).
+
+**Helpers for particular cards**
 
 - [`turing/`](turing): the two Turing helpers, `gpu-usbc-off` and `chipid-shim.c` ([turing.md](../docs/turing.md)).
 - [`riser/`](riser): a boot service for cards on PCIe x1 risers
   ([troubleshooting](../docs/troubleshooting.md#cards-fall-off-the-bus-after-p2p-loadsh-xid-79)).
+
+**Pinned code**
 
 Pinned submodules: NVIDIA's `cuda-samples`, `nvbandwidth`, `nccl` and `nccl-tests`, and aikitoria's
 `open-gpu-kernel-modules` (for its `libcuda` patch).

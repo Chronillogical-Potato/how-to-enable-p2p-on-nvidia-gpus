@@ -1,101 +1,167 @@
-# Troubleshooting
+<a id="troubleshooting"></a>
+# Troubleshooting: what the line on your screen means, and what to do
 
-Each entry has its symptom, its cause and the fix. Where each one came from: [results](results/README.md#where-each-troubleshooting-entry-came-from).
+- **What you get:** for every problem met so far, what you see, what it means and what to do. The cause and where it was
+  found come after.
+- **Who it is for:** you followed [the procedure](procedure.md) and a step stopped, the machine froze, nothing arrives
+  on the other card, or it is not faster.
+- **How to use it:** search this page for the line on your screen, or pick the moment it happened in the index. Words
+  you do not know are in the [glossary](glossary.md).
 
-**Building the driver**
+Is your problem not here? [Report it](../README.md#problems-and-reports). Where each entry came from:
+[results](results/README.md#where-each-troubleshooting-entry-came-from). The entries below stand in the order the
+problems were found, so use the index or the search to reach yours.
 
-- [`make modules` fails in the CXL code](#make-modules-fails-in-the-cxl-code)
-- [`make modules` fails at the very end (BTF)](#make-modules-fails-at-the-very-end-btf)
-- [A CUDA program fails: `the provided PTX was compiled with an unsupported toolchain`](#a-cuda-program-fails-the-provided-ptx-was-compiled-with-an-unsupported-toolchain)
+**While building** (the driver, or a CUDA program)
 
-**Loading it (the trial load)**
+- [The build stops with errors around `struct nv_cxl`, or at `field 'cxlds' has incomplete
+  type`](#make-modules-fails-in-the-cxl-code)
+- [Everything compiles, then the last step fails: `pahole: not found`, BTF
+  generation](#make-modules-fails-at-the-very-end-btf)
+- [A CUDA program stops with `the provided PTX was compiled with an unsupported
+  toolchain`](#a-cuda-program-fails-the-provided-ptx-was-compiled-with-an-unsupported-toolchain)
 
-- [`p2p-load.sh` refuses: GPUs still held](#p2p-loadsh-refuses-gpus-still-held)
-- [The driver keeps reloading every few seconds](#the-driver-keeps-reloading-every-few-seconds)
-- [`p2p-load.sh`: `nvidia.ko.sig not found`, then `neither the stock driver nor the build`](#p2p-loadsh-nvidiakosig-not-found-then-neither-the-stock-driver-nor-the-build)
-- [Cards fall off the bus after `p2p-load.sh` (`Xid 79`)](#cards-fall-off-the-bus-after-p2p-loadsh-xid-79)
-- [After the BAR1 resize every card fails: `kbusVerifyBar2_GM107: ... returned garbage`](#after-the-bar1-resize-every-card-fails-kbusverifybar2_gm107--returned-garbage)
-- [`cudaGetDeviceCount: invalid device ordinal` with one GPU that failed to start](#cudagetdevicecount-invalid-device-ordinal-with-one-gpu-that-failed-to-start)
-- [`p2p-fallback.sh` refuses: "restore the RMForceStaticBar1=0 option first"](#p2p-fallbacksh-refuses-restore-the-rmforcestaticbar10-option-first)
-- [`p2p-fallback.sh` fails its verification: modules `MISSING` / `WANT stock`](#p2p-fallbacksh-fails-its-verification-modules-missing--want-stock)
+**While loading the patched driver** (the trial load)
 
-**At every boot**
+- [Right after step 11b, `p2p-check.sh --pairs` prints `untested` and `static BAR1 on <both cards> (no
+  RMForceStaticBar1=0 ...)`](#p2p-checksh---pairs-says-untested--static-bar1--no-rmforcestaticbar10-)
+- [`p2p-load.sh` prints `holders:` with a list of processes, then `ABORT: GPUs still held; nothing
+  unloaded`](#p2p-loadsh-refuses-gpus-still-held)
+- [`p2p-load.sh` prints `nvidia.ko.sig not found`, then `ABORT: loaded nvidia (srcversion ...) is neither the stock
+  driver nor the build`](#p2p-loadsh-nvidiakosig-not-found-then-neither-the-stock-driver-nor-the-build)
+- [The load reports success, then the kernel log repeats `Unloading driver` and `loading NVIDIA UNIX Open Kernel Module`
+  every few seconds](#the-driver-keeps-reloading-every-few-seconds). The integrity test then says `FAIL nvidia loaded`
+  and `RESULT NO_P2P`.
+- [Cards that ran stable drop out under load after the swap: `GPU has fallen off the bus` (`Xid
+  79`)](#cards-fall-off-the-bus-after-p2p-loadsh-xid-79). Or a card on an x1 riser drops out seconds after the driver
+  loads.
+- [Every CUDA program fails with `cudaGetDeviceCount: invalid device ordinal`, although `nvidia-smi` lists the
+  cards](#cudagetdevicecount-invalid-device-ordinal-with-one-gpu-that-failed-to-start)
+- [RTX 20 or GTX 16 cards (Turing): `nvidia-smi topo -p2p r` shows `OK`, but `tools/p2p_access` prints
+  `NO`](#turing-nvidia-smi-topo--p2p-r-shows-ok-but-cuda-has-no-peer-access), and the integrity test stops with `RESULT
+  NO_P2P`.
 
-- [`nvidia-smi` shows `GNS` again after a reboot](#nvidia-smi-shows-gns-again-after-a-reboot)
+**After a reboot** (the BAR1 resize, the boot install)
+
+- [`nvidia-smi` shows `GNS` again](#nvidia-smi-shows-gns-again-after-a-reboot)
+- [`p2p-install.sh` stops with `ABORT: the initramfs carries an nvidia
+  module`](#p2p-installsh-refuses-abort-the-initramfs-carries-an-nvidia-module)
+- [`p2p-install.sh` stops with `other modprobe.d lines set the options this install owns, or hook
+  nvidia:`](#p2p-installsh-refuses-other-modprobed-lines-set-the-options-this-install-owns-or-hook-nvidia)
+- [`p2p-install.sh` stops with `ABORT: these depmod.d lines are read after /etc/depmod.d/p2p.conf and override the same
+  modules`, and names `zz-vramshare.conf`](#p2p-installsh-refuses-etcdepmoddzz-vramshareconf-overrides-nvidia-drm). Or
+  `p2p-check.sh` says `modprobe resolves nvidia-drm to` a file under `updates/vramshare`.
+- [RTX 20 or GTX 16 cards (Turing): the journal of `geforce-bar1-resize` shows `resize failed (No space left on
+  device)`](#turing-geforce-bar1-resize-logs-resize-failed-no-space-left-on-device), and BAR1 stays at 256 MB.
+- [After the BAR1 resize the driver fails on every card: `kbusVerifyBar2_GM107: ... returned garbage`, `RmInitAdapter
+  failed`](#after-the-bar1-resize-every-card-fails-kbusverifybar2_gm107--returned-garbage)
+- [The kernel log says `BAR1 is smaller than VRAM; BAR1 P2P not
+  advertised`](#kernel-log-dynbar1p2p--bar1-is-smaller-than-vram-bar1-p2p-not-advertised), and pairs with that card get
+  no peer access.
+
+**P2P is offered (`OK`), but the data is wrong or the machine resets**
+
+- [Between two of the cards every write is lost and every read fails, with nothing in the kernel
+  log](#nvidia-smi-topo--p2p-r-says-ok-but-nothing-arrives-between-two-cards). llama.cpp prints `0000...`.
+- [One direction copies faster than the slot can carry, or the integrity test fails, and the kernel log has
+  `IO_PAGE_FAULT` lines (AMD) or `DMAR` lines
+  (Intel)](#peer-copies-faster-than-the-link-allows-or-io_page_fault-from-nvidia). NVMe drives may drop off during heavy
+  writes.
+- [Writes arrive, but everything read from the other card comes back as
+  `0xffffffff`](#peer-reads-return-0xffffffff-writes-work)
+- [RTX 50 cards with 16 GB (seen on an RTX 5060 Ti): `OK` and peer access, but every copy loses its
+  data](#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data), at a speed no link can carry.
+- [The whole machine freezes and resets while a program uses P2P, and the next boot logs `data fabric sync
+  flood`](#the-machine-resets-data-fabric-sync-flood). vLLM did it on its first prompt.
+
+**It works, but it is slow, or a card does not go back to idle**
+
+- [Copies between the cards reach only about 3 GB/s](#p2p-works-but-the-bandwidth-is-low-3-gbs)
+- [A server or board with two or more CPUs: `OK` and a clean integrity test, but copies between cards on different CPU
+  sockets crawl at 0.23 GB/s](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-system-ram). Or the pair shows
+  `TNS`.
+- [`p2p-check.sh --integrity` ends in `timed out (hung peer transfer?...)` and `STOPPED after the timeout: the GPUs may
+  be wedged`](#p2p-checksh---integrity-times-out-on-a-slow-pair-every-case-clean), although every case was byte-exact.
+- [After the integrity test one card stays in `P2` at about 165 W with 0 %
+  use](#after-the-integrity-test-a-card-stays-in-p2-at-full-clocks)
+
+**With NCCL** (PyTorch, vLLM, llama.cpp built with NCCL)
+
+- [It is not faster with P2P: NCCL logs `via SHM/direct` although `nvidia-smi topo -p2p r` shows
+  `OK`](#nccl-goes-via-shm-although-cuda-offers-peer-access). An Intel CPU, or three or more cards on an AMD CPU.
+- [NCCL goes `via P2P/direct pointer`, but large messages are slower than through system
+  RAM](#nccl-goes-via-shm-although-cuda-offers-peer-access). One card sits on an x4 link.
+- [NCCL goes `via P2P/CUMEM` between cards on CPU lanes, but large all-reduces run no faster than the cards can
+  write](#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)
+
+**With three or more cards**
+
+- [`cudaMalloc` fails with out of memory long before the cards are full, with peer access between all
+  cards](#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them), for example in
+  llama.cpp with `GGML_CUDA_P2P=1`.
+- [NCCL goes `via SHM/direct` with three cards on an AMD board, although two of the same cards went `via
+  P2P/direct`](#nccl-goes-via-shm-although-cuda-offers-peer-access)
+- [`OK` for every pair, but between two of the cards nothing
+  arrives](#nvidia-smi-topo--p2p-r-says-ok-but-nothing-arrives-between-two-cards)
+
+**After an update, or when going back to the stock driver**
+
 - [`Driver/library version mismatch` after an update](#driverlibrary-version-mismatch-after-an-update)
-- [`p2p-check.sh --pairs` says `untested ... static BAR1 ... (no RMForceStaticBar1=0 ...)`](#p2p-checksh---pairs-says-untested--static-bar1--no-rmforcestaticbar10-)
-- [`p2p-install.sh` refuses: `ABORT: the initramfs carries an nvidia module`](#p2p-installsh-refuses-abort-the-initramfs-carries-an-nvidia-module)
-- [`p2p-install.sh` refuses: other modprobe.d lines "set the options this install owns, or hook nvidia"](#p2p-installsh-refuses-other-modprobed-lines-set-the-options-this-install-owns-or-hook-nvidia)
-- [`p2p-install.sh` refuses: `/etc/depmod.d/zz-vramshare.conf` overrides `nvidia-drm`](#p2p-installsh-refuses-etcdepmoddzz-vramshareconf-overrides-nvidia-drm)
-
-**Turing cards**
-
-- [Turing: `geforce-bar1-resize` logs `resize failed (No space left on device)`](#turing-geforce-bar1-resize-logs-resize-failed-no-space-left-on-device)
-- [Turing: `nvidia-smi topo -p2p r` shows `OK`, but CUDA has no peer access](#turing-nvidia-smi-topo--p2p-r-shows-ok-but-cuda-has-no-peer-access)
-- [Kernel log: `DynBar1P2P: ... BAR1 is smaller than VRAM; BAR1 P2P not advertised`](#kernel-log-dynbar1p2p--bar1-is-smaller-than-vram-bar1-p2p-not-advertised)
-
-**Data that does not arrive, or arrives wrong**
-
-- [`nvidia-smi topo -p2p r` says `OK`, but nothing arrives between two cards](#nvidia-smi-topo--p2p-r-says-ok-but-nothing-arrives-between-two-cards)
-- [Peer copies faster than the link allows, or `IO_PAGE_FAULT` from nvidia](#peer-copies-faster-than-the-link-allows-or-io_page_fault-from-nvidia)
-- [Peer reads return `0xffffffff`, writes work](#peer-reads-return-0xffffffff-writes-work)
-- [RTX 50 with 16 GB: `OK` and peer access, but copies lose their data](#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)
-- [The machine resets: `data fabric sync flood`](#the-machine-resets-data-fabric-sync-flood)
-
-**Speed and memory**
-
-- [P2P works but the bandwidth is low (~3 GB/s)](#p2p-works-but-the-bandwidth-is-low-3-gbs)
-- [Two CPU sockets: P2P works, but slower than copying through host memory](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory)
-- [Three or more cards: `cudaMalloc` runs out of memory with peer access between all of them](#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them)
-- [After the integrity test a card stays in P2 at full clocks](#after-the-integrity-test-a-card-stays-in-p2-at-full-clocks)
-- [`p2p-check.sh --integrity` times out on a slow pair, every case clean](#p2p-checksh---integrity-times-out-on-a-slow-pair-every-case-clean)
-
-**NCCL**
-
-- [NCCL goes `via SHM` although CUDA offers peer access](#nccl-goes-via-shm-although-cuda-offers-peer-access)
-- [NCCL over P2P: on AMD CPU lanes, faster when the cards read (`NCCL_P2P_READ_ENABLE=1`)](#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)
+- [On another kernel, `make modules` stops at `field 'cxlds' has incomplete type`](#make-modules-fails-in-the-cxl-code)
+- [`p2p-fallback.sh` stops with `ABORT: restore the RMForceStaticBar1=0 option
+  first`](#p2p-fallbacksh-refuses-restore-the-rmforcestaticbar10-option-first)
+- [`p2p-fallback.sh` ends in `verification failed`, with the modules listed as
+  `MISSING`](#p2p-fallbacksh-fails-its-verification-modules-missing--want-stock)
 
 ## `make modules` fails in the CXL code
 
-**Symptom:** the build of `geforce-dynbar1-p2p` stops with errors in `nv-linux.h` / `nv-pci.h` around `struct nv_cxl`
-(`struct cxl_dev_state`, `cxl_memdev`).
+**You see:** the build of `geforce-dynbar1-p2p` stops with errors in `nv-linux.h` / `nv-pci.h` around `struct nv_cxl`
+(`struct cxl_dev_state`, `cxl_memdev`). Or it stops at `common/inc/nv-linux.h:1280: field 'cxlds' has incomplete type`.
 
-**Cause:** Linux 7.0 has `<cxl/cxl.h>` and `<cxl/pci.h>`, so the driver's conftest defines `NV_CXL_CXL_H_PRESENT`.
-But the kernel's CXL API is not the one the 615.71.09 sources were written for. The headers are guarded only on
-"header present", not on "API usable".
+**What it means:** the driver source does not fit the CXL code of your kernel. Either you are building NVIDIA's plain
+source instead of this guide's fork of the [patched driver](glossary.md#stock-driver-patched-driver), or the tree still
+holds build results from another kernel.
 
-**Fix:** already in the fork as commit [`9504c3e`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/9504c3e0237a2a46c24cb43664b1654b5222a3b3). It adds
-`&& defined(NV_CXL_INIT_SUPPORTED)` to the four guards and is cherry-picked from
-[Ubsefor's commit `0e23c574`](https://github.com/Ubsefor/open-gpu-kernel-modules/commit/0e23c574b430c27d7b5ae394bc6ca488aff346cd).
-If you see this error, you are building plain upstream. Check that the fix is in your tree:
+**What to do:** check that the fix is in your tree:
 
 ```bash
 grep -n 'NV_CXL_CXL_H_PRESENT.*NV_CXL_INIT_SUPPORTED' kernel-open/common/inc/nv-linux.h kernel-open/common/inc/nv-pci.h
 ```
 
-**The same error with the fix in the tree:** an outside report
-([boards.md](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)) stopped at
-`common/inc/nv-linux.h:1280: field 'cxlds' has incomplete type` with the guards above in place. The tree's
-`kernel-open/conftest/` had been generated on another kernel, and its results described that kernel's CXL headers,
-not the running one's. Build from a clean tree, as step 17 does after a kernel update (`make clean` removes
+If it prints nothing, you are building plain upstream, without the fix. Take the fork at the commit that [procedure step
+8](procedure.md#8-get-the-patched-driver-source) pins.
+
+If the fix is there, build from a clean tree, as step 17 does after a kernel update (`make clean` removes
 `kernel-open/conftest/`):
 
 ```bash
 make clean && make modules -j"$(nproc)"
 ```
 
-The reporter moved the old `conftest/` aside, and also took `cxl/cxl.h` and `cxl/pci.h` out of
+**Why it happens:** Linux 7.0 has `<cxl/cxl.h>` and `<cxl/pci.h>`, so the driver's conftest defines
+`NV_CXL_CXL_H_PRESENT`. The conftest is the part of the build that tests what your kernel offers. But the kernel's CXL
+API is not the one the 615.71.09 sources were written for. The headers are guarded only on "header present", not on "API
+usable". The fix is in the fork as commit
+[`9504c3e`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/9504c3e0237a2a46c24cb43664b1654b5222a3b3). It
+adds `&& defined(NV_CXL_INIT_SUPPORTED)` to the four guards and is cherry-picked from [Ubsefor's commit
+`0e23c574`](https://github.com/Ubsefor/open-gpu-kernel-modules/commit/0e23c574b430c27d7b5ae394bc6ca488aff346cd).
+
+**Where it was found:** the same error with the fix in the tree comes from an outside report ([two RTX 3090s on a
+Huananzhi X99-F8](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)). It stopped at
+`common/inc/nv-linux.h:1280: field 'cxlds' has incomplete type` with the guards above in place. The tree's
+`kernel-open/conftest/` had been generated on another kernel, and its results described that kernel's CXL headers, not
+the running one's. The reporter moved the old `conftest/` aside, and also took `cxl/cxl.h` and `cxl/pci.h` out of
 `kernel-open/header-presence-tests.mk`; with a fresh conftest that second change should not be needed (not checked
 here).
 
 ## `make modules` fails at the very end (BTF)
 
-**Symptom:** everything compiles, and the final module step fails (`pahole: not found` / BTF generation).
+**You see:** everything compiles, and the final [module](glossary.md#kernel-module-nvidia-drm) step fails (`pahole: not
+found` / BTF generation).
 
-**Cause:** Ubuntu's kernel is built with `CONFIG_DEBUG_INFO_BTF_MODULES=y`. Building an external module then needs
-`pahole`, which is not installed by default.
+**What it means:** a small build tool, `pahole`, is missing.
 
-**Fix:**
+**What to do:**
 
 ```bash
 sudo apt install -y pahole
@@ -106,18 +172,20 @@ Then run `make modules` again.
 With `pahole` installed, two kinds of lines still show up and are harmless: `nvidia-modeset.o: warning: objtool: ...`
 and `Skipping BTF generation for nvidia-uvm.ko due to unavailability of vmlinux`.
 
+**Why it happens:** Ubuntu's kernel is built with `CONFIG_DEBUG_INFO_BTF_MODULES=y`. Building an external module then
+needs `pahole`, which is not installed by default.
+
 ## A CUDA program fails: `the provided PTX was compiled with an unsupported toolchain`
 
-**Symptom:** for example `p2pBandwidthLatencyTest` prints the connectivity matrix, then
-`Cuda failure ...: 'the provided PTX was compiled with an unsupported toolchain.'` Programs that only copy memory (no
-GPU kernels), like this repository's `tools/`, are not affected.
+**You see:** a [CUDA](glossary.md#cuda-and-vulkan) program, for example `p2pBandwidthLatencyTest`, prints the
+connectivity matrix, then `Cuda failure ...: 'the provided PTX was compiled with an unsupported toolchain.'` Programs
+that only copy memory (no GPU kernels), like this repository's `tools/`, are not affected.
 
-**Cause:** the CUDA toolkit (13.5) is newer than what driver 615.71.09 supports (13.4; `nvidia-smi` shows
-`CUDA UMD Version: 13.4`). A plain `nvcc` build of an RTX 3090 program carries PTX that the driver has to JIT-compile,
-and the driver refuses PTX from a newer toolkit. It has nothing to do with P2P or the patched modules: the stock
-driver does the same.
+**What it means:** the program was built with a CUDA toolkit that is newer than the driver supports. It has nothing to
+do with [P2P](glossary.md#p2p-peer-to-peer-peer-access) or the patched modules: the stock driver does the same.
 
-**Fix:** compile native code for your cards so nothing is JIT-compiled:
+**What to do:** compile native code for your cards so nothing is JIT-compiled, that is, compiled by the driver when the
+program starts:
 
 ```bash
 nvcc -O2 -arch=native ...
@@ -126,13 +194,17 @@ nvcc -O2 -arch=native ...
 `-arch=sm_86` also works for RTX 30-series cards. Check with `cuobjdump --list-elf <binary>`: it must list an `sm_86`
 cubin.
 
+**Why it happens:** the CUDA toolkit (13.5) is newer than what driver 615.71.09 supports (13.4; `nvidia-smi` shows `CUDA
+UMD Version: 13.4`). A plain `nvcc` build of an RTX 3090 program carries PTX that the driver has to JIT-compile, and the
+driver refuses PTX from a newer toolkit.
+
 ## `p2p-load.sh` refuses: GPUs still held
 
-**Symptom:** `holders:` lists processes, then `ABORT: GPUs still held; nothing unloaded`.
+**You see:** `holders:` lists processes, then `ABORT: GPUs still held; nothing unloaded`.
 
-**Cause:** the desktop (gnome-shell, Xwayland) and `nvidia-persistenced` keep `/dev/nvidia*` / `/dev/dri/*` open.
+**What it means:** programs still have the cards open, so the script left the driver as it was.
 
-**Fix:** run over SSH, then:
+**What to do:** run over SSH, then:
 
 ```bash
 sudo systemctl stop display-manager
@@ -140,15 +212,16 @@ sudo systemctl stop nvidia-persistenced && sudo systemctl mask nvidia-persistenc
 sudo fuser -v /dev/nvidia* /dev/dri/* 2>&1
 ```
 
-You have to *mask* persistenced, not just stop it. udev's `71-nvidia.rules` starts it again on every nvidia driver
-`add` event (`ENV{SYSTEMD_WANTS}="nvidia-persistenced.service"`), and so does any unit with
-`Wants=nvidia-persistenced.service`.
+You have to *mask* persistenced, not just stop it. A stopped persistenced is started again.
+
+**Why it happens:** the desktop (gnome-shell, Xwayland) and `nvidia-persistenced` keep `/dev/nvidia*` / `/dev/dri/*`
+open. udev's `71-nvidia.rules` starts persistenced again on every nvidia driver `add` event
+(`ENV{SYSTEMD_WANTS}="nvidia-persistenced.service"`), and so does any unit with `Wants=nvidia-persistenced.service`.
 
 ## The driver keeps reloading every few seconds
 
-This was the big one: "something keeps restarting the kernel service".
-
-**Symptom:** right after `p2p-load.sh` reports success, the kernel log repeats this block every ~4 seconds:
+**You see:** right after `p2p-load.sh` reports success, the [kernel log](glossary.md#kernel-log) repeats this block
+every ~4 seconds:
 
 ```
 [nvidia-drm] [GPU ID 0x00002b00] Unloading driver
@@ -159,9 +232,8 @@ nvidia-modeset: Loading NVIDIA UNIX Open Kernel Mode Setting Driver ...
 (udev-worker)[...]: nvidia: Process '/sbin/modprobe -r nvidia-modeset' failed with exit code 1.
 ```
 
-`dvs-builder@...` is NVIDIA's stock build. Your own build shows `(<you>@<host>)`. On the test rig the patched module
-was loaded once (18:16:47), and from then on only stock loads followed: about 1000 cycles until 19:26. The first
-integrity run then failed because `nvidia` and `nvidia-uvm` were the stock ones:
+`dvs-builder@...` is NVIDIA's stock build. Your own build shows `(<you>@<host>)`. An [integrity
+test](glossary.md#integrity-test) run then fails, because `nvidia` and `nvidia-uvm` are the stock ones:
 
 ```
 FAIL nvidia loaded: '040E903CBCB6AA48C223679', not the srcversion of .../kernel-open/nvidia.ko
@@ -170,39 +242,11 @@ FAIL nvidia-uvm loaded: '4D46B930398C9ECEC64A213', not the srcversion of .../ker
 RESULT NO_P2P 0000:04:00.0 0000:2b:00.0
 ```
 
-**Cause:** Ubuntu's `/usr/lib/udev/rules.d/71-nvidia.rules` (from the driver packages) contains:
+**What it means:** two of Ubuntu's own udev rules keep each other going. They run a command whenever the NVIDIA driver
+is loaded or unloaded: one unloads your patched driver, the other loads the stock driver in its place. The stock driver
+is what stays.
 
-```
-ACTION=="add",    DEVPATH=="/bus/pci/drivers/nvidia", RUN+="/sbin/modprobe nvidia-modeset"
-ACTION=="remove", DEVPATH=="/bus/pci/drivers/nvidia", RUN+="/sbin/modprobe -r nvidia-modeset"
-(the same pair for nvidia-drm and nvidia-uvm)
-```
-
-`p2p-load.sh` pauses udev (`udevadm control --stop-exec-queue`), runs `rmmod` on the stock stack, insmods the patched
-build, and resumes udev. On resume udev replays the queued `remove` event. `modprobe -r nvidia-uvm` takes the patched
-`nvidia-uvm` out, and with it `nvidia`, which is now unused. The queued or next `add` event then runs
-`modprobe nvidia-modeset`, which resolves to the **stock** `.ko.zst` in `updates/dkms/` and loads stock `nvidia` as a
-dependency. Each unload emits a new `remove` and each load a new `add`, so the two rules keep each other going. (The
-`modprobe -r` "failed with exit code 1" lines show up because the rules run in parallel and race each other. The
-unloads still happen.)
-
-**How it was found** (in case it comes back in another form):
-
-```bash
-# who unloads modules: the delete_module syscall with the calling process
-sudo bpftrace -e 'tracepoint:syscalls:sys_enter_delete_module { printf("DELETE_MODULE pid=%d ppid=%d comm=%s module=%s\n", pid, curtask->real_parent->tgid, comm, str(args->name_user)); }'
-
-# every modprobe that is started, with its arguments
-sudo bpftrace -e 'tracepoint:syscalls:sys_enter_execve /comm == "modprobe"/ { printf("MODPROBE ppid=%d %s %s %s\n", curtask->real_parent->tgid, str(args->argv[1]), str(args->argv[2]), str(args->argv[3])); }'
-
-# the parent turns out to be a (udev-worker); its environment names the event
-sudo tr '\0' '\n' < /proc/<ppid>/environ | grep -E '^(ACTION|DEVPATH|SUBSYSTEM|DRIVER|SEQNUM)='
-
-# the rules that match
-sudo grep -RniE 'modprobe.*(-r|--remove)|rmmod' /etc/udev/rules.d /usr/lib/udev/rules.d
-```
-
-**Fix:** override the rules file in `/etc` with the three `remove` lines commented out, then run the load again.
+**What to do:** override the rules file in `/etc` with the three `remove` lines commented out, then run the load again.
 
 1. If the loop is already running, freeze it first:
 
@@ -221,25 +265,67 @@ sudo grep -RniE 'modprobe.*(-r|--remove)|rmmod' /etc/udev/rules.d /usr/lib/udev/
 
 3. Load again (steps 12-13 of [procedure.md](procedure.md)). `p2p-load.sh` resumes the udev queue itself at its end.
 
-After the override the next `p2p-load.sh` (19:29:30) loaded the patched build, it stayed loaded, and the integrity test
-passed.
-
 **Remove the override** once you no longer swap drivers at runtime:
 
 ```bash
 sudo rm /etc/udev/rules.d/71-nvidia.rules && sudo udevadm control --reload-rules
 ```
 
+**Why it happens:** Ubuntu's `/usr/lib/udev/rules.d/71-nvidia.rules` (from the driver packages) contains:
+
+```
+ACTION=="add",    DEVPATH=="/bus/pci/drivers/nvidia", RUN+="/sbin/modprobe nvidia-modeset"
+ACTION=="remove", DEVPATH=="/bus/pci/drivers/nvidia", RUN+="/sbin/modprobe -r nvidia-modeset"
+(the same pair for nvidia-drm and nvidia-uvm)
+```
+
+`p2p-load.sh` pauses udev (`udevadm control --stop-exec-queue`), runs `rmmod` on the stock stack, insmods the patched
+build, and resumes udev. On resume udev replays the queued `remove` event. `modprobe -r nvidia-uvm` takes the patched
+`nvidia-uvm` out, and with it `nvidia`, which is now unused. The queued or next `add` event then runs `modprobe
+nvidia-modeset`, which resolves to the **stock** `.ko.zst` in `updates/dkms/` and loads stock `nvidia` as a dependency.
+Each unload emits a new `remove` and each load a new `add`, so the two rules keep each other going. (The `modprobe -r`
+"failed with exit code 1" lines show up because the rules run in parallel and race each other. The unloads still
+happen.)
+
+**How it was found** (in case it comes back in another form):
+
+```bash
+# who unloads modules: the delete_module syscall with the calling process
+sudo bpftrace -e 'tracepoint:syscalls:sys_enter_delete_module { printf("DELETE_MODULE pid=%d ppid=%d comm=%s module=%s\n", pid, curtask->real_parent->tgid, comm, str(args->name_user)); }'
+
+# every modprobe that is started, with its arguments
+sudo bpftrace -e 'tracepoint:syscalls:sys_enter_execve /comm == "modprobe"/ { printf("MODPROBE ppid=%d %s %s %s\n", curtask->real_parent->tgid, str(args->argv[1]), str(args->argv[2]), str(args->argv[3])); }'
+
+# the parent turns out to be a (udev-worker); its environment names the event
+sudo tr '\0' '\n' < /proc/<ppid>/environ | grep -E '^(ACTION|DEVPATH|SUBSYSTEM|DRIVER|SEQNUM)='
+
+# the rules that match
+sudo grep -RniE 'modprobe.*(-r|--remove)|rmmod' /etc/udev/rules.d /usr/lib/udev/rules.d
+```
+
+**Where it was found:** on the test rig, where this was the big one: "something keeps restarting the kernel service".
+The patched module was loaded once (18:16:47), and from then on only stock loads followed: about 1000 cycles until
+19:26. The first integrity run then failed because `nvidia` and `nvidia-uvm` were the stock ones. After the override the
+next `p2p-load.sh` (19:29:30) loaded the patched build, it stayed loaded, and the integrity test passed.
+
 ## `p2p-fallback.sh` refuses: "restore the RMForceStaticBar1=0 option first"
 
-**Cause:** the scripts expect the per-card `RMForceStaticBar1=0` line in modprobe.d. The geforce-bar1-resize tool would
-normally write it, but a stock-ReBAR RTX 3090 does not need that tool.
+**You see:** `p2p-fallback.sh` stops with `ABORT: restore the RMForceStaticBar1=0 option first`.
 
-**Fix:** write the line by hand. See [procedure step 11b](procedure.md#11b-driver-dynamic-bar1-for-each-card-rmforcestaticbar10).
+**What it means:** a settings line that the scripts expect for each card is missing.
+
+**What to do:** write the line by hand. See [procedure step
+11b](procedure.md#11b-driver-dynamic-bar1-for-each-card-rmforcestaticbar10).
+
+**Why it happens:** the scripts expect the per-card `RMForceStaticBar1=0` line in modprobe.d. It sets [dynamic
+BAR1](glossary.md#static-and-dynamic-bar1), the way the patched driver uses each card's memory window
+([BAR1](glossary.md#bar1-the-memory-window)). The [geforce-bar1-resize](glossary.md#geforce-bar1-resize) tool would
+normally write it, but a stock-ReBAR RTX 3090 does not need that tool: it already gets its full window from [Resizable
+BAR](glossary.md#resizable-bar-above-4g-decoding).
 
 ## `p2p-fallback.sh` fails its verification: modules `MISSING` / `WANT stock`
 
-**Symptom:**
+**You see:**
 
 ```
 modules.dep resolves:
@@ -249,15 +335,26 @@ modules.dep resolves:
 verification failed
 ```
 
-**Cause:** `resolution()` in `contrib/common.sh` only matched `/<module>.ko`. Ubuntu builds the stock DKMS modules as
-`updates/dkms/nvidia.ko.zst` (`CONFIG_MODULE_COMPRESS_ZSTD=y`).
+**What it means:** the stock driver files are there. An older version of the script did not recognise the compressed
+form Ubuntu keeps them in, and reported them as missing.
 
-**Fix:** already in the fork as commit [`e5ad35d`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/e5ad35de7fe517ffa85ff6d057777be7cb9ff465).
+**What to do:** nothing by hand. The fix is already in the fork as commit
+[`e5ad35d`](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/commit/e5ad35de7fe517ffa85ff6d057777be7cb9ff465), and
+the commit that [procedure step 8](procedure.md#8-get-the-patched-driver-source) pins has it.
+
+**Why it happens:** `resolution()` in `contrib/common.sh` only matched `/<module>.ko`. Ubuntu builds the stock DKMS
+modules as `updates/dkms/nvidia.ko.zst` (`CONFIG_MODULE_COMPRESS_ZSTD=y`).
 
 ## `nvidia-smi` shows `GNS` again after a reboot
 
-**Cause:** `p2p-load.sh` swaps the running driver only. After a reboot `modprobe` resolves the stock DKMS modules again.
-That is how the test rig ended up the next morning:
+**You see:** after a reboot, `nvidia-smi topo -p2p r` shows [`GNS`](glossary.md#ok-gns-cns-tns-ns) (GPU not supported)
+again.
+
+**What it means:** the stock driver is running again. The [trial load](glossary.md#trial-load-boot-install) lasts only
+until the next reboot.
+
+**What to do:** to have the patched driver at every boot, do the boot install: [procedure step
+16](procedure.md#16-boot-install-make-it-survive-a-reboot). To see which driver is loaded now:
 
 ```bash
 for m in nvidia nvidia_uvm; do echo "$m loaded=$(cat /sys/module/$m/srcversion) stock=$(modinfo -F srcversion $m)"; done
@@ -265,12 +362,19 @@ for m in nvidia nvidia_uvm; do echo "$m loaded=$(cat /sys/module/$m/srcversion) 
 
 When `loaded` equals `stock`, the stock driver is running.
 
-**Fix:** the boot install, [procedure step 16](procedure.md#16-boot-install-make-it-survive-a-reboot).
+**Why it happens:** `p2p-load.sh` swaps the running driver only. After a reboot `modprobe` resolves the stock DKMS
+modules again.
+
+**Where it was found:** that is how the test rig ended up the next morning.
 
 ## P2P works but the bandwidth is low (~3 GB/s)
 
-**Cause:** the slowest PCIe link on the path. On the test rig GPU0 sits in a B550 chipset slot (`PCIe x4`, 3.0 through
-the chipset) and GPU1 in the CPU's x16 slot:
+**You see:** P2P works, but copies between the cards reach only about 3 GB/s.
+
+**What it means:** the slowest [PCIe link](glossary.md#pcie-slot-lanes-x4-x8-x16) on the path between the cards sets the
+speed. P2P cannot be faster than the slower card's link.
+
+**What to do:** read each card's link:
 
 ```bash
 for d in $(lspci -D -d 10de::0300 | awk '{print $1}'); do echo "$d $(cat /sys/bus/pci/devices/$d/current_link_speed) x$(cat /sys/bus/pci/devices/$d/current_link_width) (max $(cat /sys/bus/pci/devices/$d/max_link_speed) x$(cat /sys/bus/pci/devices/$d/max_link_width))"; done
@@ -279,24 +383,38 @@ for d in $(lspci -D -d 10de::0300 | awk '{print $1}'); do echo "$d $(cat /sys/bu
 Read the link while the GPUs are busy. At idle they drop to 2.5 GT/s to save power, so a reading of `2.5 GT/s` at idle
 means nothing.
 
-`./tools/pcie_bandwidth` measures each card's host link. P2P cannot be faster than the slower card's link.
+`./tools/pcie_bandwidth` measures each card's own link, between the card and [system RAM](glossary.md#system-ram).
+
+**Where it was found:** on the test rig, where GPU0 sits in a B550 [chipset
+slot](glossary.md#cpu-slot-cpu-lanes-chipset-slot) (`PCIe x4`, 3.0 through the chipset) and GPU1 in the CPU's x16 slot.
 
 ## `Driver/library version mismatch` after an update
 
-**Cause:** apt replaced the 615.71.09 userspace with another version, while the patched 615.71.09 kernel module is still
-loaded.
+**You see:** `Driver/library version mismatch` after a package update.
 
-**Fix:** hold the 615 packages ([procedure step 3](procedure.md#pin-the-driver-version)). If it already happened,
-downgrade to 615.71.09 or fall back to stock (`p2p-fallback.sh --yes`, reboot).
+**What it means:** the two halves of the driver, the one in the kernel and the one that programs use, no longer have the
+same version.
+
+**What to do:** downgrade to 615.71.09, or fall back to stock (`p2p-fallback.sh --yes`, reboot). To keep it from
+happening, hold the 615 packages ([procedure step 3](procedure.md#pin-the-driver-version)).
+
+**Why it happens:** apt replaced the 615.71.09 userspace with another version, while the patched 615.71.09 kernel module
+is still loaded.
 
 ## `p2p-check.sh --pairs` says `untested ... static BAR1 ... (no RMForceStaticBar1=0 ...)`
 
-**Symptom:** right after [procedure step 11b](procedure.md#11b-driver-dynamic-bar1-for-each-card-rmforcestaticbar10),
-`contrib/p2p-check.sh --pairs` prints `untested (GA102 + GA102): ... then enable with: p2p-enable.sh ...; static BAR1
-on <both cards> (no RMForceStaticBar1=0 ...)`. It looks as if 11b did not work.
+**You see:** right after [procedure step 11b](procedure.md#11b-driver-dynamic-bar1-for-each-card-rmforcestaticbar10),
+`contrib/p2p-check.sh --pairs` prints `untested (GA102 + GA102): ... then enable with: p2p-enable.sh ...; static BAR1 on
+<both cards> (no RMForceStaticBar1=0 ...)`. It looks as if 11b did not work.
 
-**Cause:** the check judges the options of the **running** driver (the first line of its output says so). That is
-still the stock driver loaded at boot, before 11b wrote its file:
+**What it means:** step 11b worked. The check looks at the driver that is running now, not at the file 11b wrote.
+
+**What to do:** nothing to fix, and do not run `p2p-enable.sh`. Check that 11b's file is what modprobe reads (`sudo
+modprobe -c | grep NVreg_RegistryDwordsPerDevice`) and carry on. After the trial load (step 13) or any reboot, `--pairs`
+prints `on by default, untested (GA102 + GA102 ...)`.
+
+**Why it happens:** the check judges the options of the **running** driver (the first line of its output says so). That
+is still the stock driver loaded at boot, before 11b wrote its file:
 
 ```bash
 grep -E '^RegistryDwordsPerDevice:' /proc/driver/nvidia/params
@@ -304,21 +422,24 @@ grep -E '^RegistryDwordsPerDevice:' /proc/driver/nvidia/params
 
 prints `RegistryDwordsPerDevice: ""`.
 
-**Fix:** nothing to fix, and do not run `p2p-enable.sh`. Check that 11b's file is what modprobe reads
-(`sudo modprobe -c | grep NVreg_RegistryDwordsPerDevice`) and carry on. After the trial load (step 13) or any reboot,
-`--pairs` prints `on by default, untested (GA102 + GA102 ...)`.
-
 ## `p2p-install.sh` refuses: `ABORT: the initramfs carries an nvidia module`
 
-**Symptom:** the boot install ([procedure step 16](procedure.md#16-boot-install-make-it-survive-a-reboot)) stops in its
-preflight with `ABORT: the initramfs carries an nvidia module; the driver must load from the root file system, after
-the BAR1 resize`.
+**You see:** the boot install ([procedure step 16](procedure.md#16-boot-install-make-it-survive-a-reboot)) stops in its
+preflight with `ABORT: the initramfs carries an nvidia module; the driver must load from the root file system, after the
+BAR1 resize`.
 
-**Cause:** a fresh Ubuntu 26.04 install builds the initramfs with **dracut**. Its `drm` module (in hostonly mode, the
-default) adds the KMS driver of every GPU it finds, so the stock `nvidia`, `nvidia-modeset`, `nvidia-drm` and
+**What it means:** the stock NVIDIA driver is inside the initramfs, the small boot image the kernel starts from before
+the disk is mounted. From there it would load first at every boot, ahead of the patched driver.
+
+**What to do:** [procedure step 16a](procedure.md#16a-keep-the-nvidia-driver-out-of-the-initramfs): an `omit_drivers`
+line in `/etc/dracut.conf.d/90-omit-nvidia.conf`, then `sudo update-initramfs -u -k "$(uname -r)"`. The script is right
+to refuse; do not work around the check.
+
+**Why it happens:** a fresh Ubuntu 26.04 install builds the initramfs with **dracut**. Its `drm` module (in hostonly
+mode, the default) adds the KMS driver of every GPU it finds, so the stock `nvidia`, `nvidia-modeset`, `nvidia-drm` and
 `nvidia-uvm` from `updates/dkms` end up in the initramfs, with their firmware. The stock driver then loads before the
-root file system is mounted, and the patched modules installed there would never be used. A system upgraded from
-24.04 keeps initramfs-tools, which leaves them out; that is why the original test rig never hit this. To see it:
+root file system is mounted, and the patched modules installed there would never be used. A system upgraded from 24.04
+keeps initramfs-tools, which leaves them out; that is why the original test rig never hit this. To see it:
 
 ```bash
 lsinitramfs /boot/initrd.img-$(uname -r) | grep -E '(^|/)nvidia(-drm|-modeset|-uvm|-peermem)?\.ko'
@@ -330,45 +451,47 @@ journalctl -b -o short-monotonic | grep -E 'Switching root|loading NVIDIA UNIX'
 
 The second one shows `loading NVIDIA UNIX` before `Switching root.`.
 
-**Fix:** [procedure step 16a](procedure.md#16a-keep-the-nvidia-driver-out-of-the-initramfs): an `omit_drivers` line in
-`/etc/dracut.conf.d/90-omit-nvidia.conf`, then `sudo update-initramfs -u -k "$(uname -r)"`. The script is right to
-refuse; do not work around the check.
-
 ## `p2p-install.sh` refuses: other modprobe.d lines "set the options this install owns, or hook nvidia"
 
-**Symptom:** the boot install ([procedure step 16b](procedure.md#16b-install-and-reboot)) stops in its preflight with
-`other modprobe.d lines set the options this install owns, or hook nvidia:` and the lines it found, for example an
-`install nvidia /bin/false` that a machine's own BAR1 service uses to hold the driver back until it has resized the
-windows (an outside report, [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)).
+**You see:** the boot install ([procedure step 16b](procedure.md#16b-install-and-reboot)) stops in its preflight with
+`other modprobe.d lines set the options this install owns, or hook nvidia:` and the lines it found. One example, from an
+outside report, is an `install nvidia /bin/false` line. A machine's own BAR1 service uses it to hold the driver back
+until it has resized the windows.
 
-**Cause:** the boot install writes `/etc/modprobe.d/zz-nvidia-p2p.conf` with the driver's options and relies on
+**What it means:** another setup on this machine already sets the driver's options, or decides how the driver is loaded.
+It would override the boot install or skip it, so the script refuses before changing anything.
+
+**What to do:** let one tool own each job. There are two ways:
+
+- For the BAR1 windows, use [geforce-bar1-resize](procedure.md#4b-a-bar1-at-least-as-large-as-each-cards-memory) (step
+  4b). It resizes them at boot before the driver loads, with no modprobe hook. With it in place, remove the other
+  service and its `install nvidia` line, then run step 16b.
+- Or keep your own setup and stay on the live load ([step
+  13](procedure.md#13-trial-load-nothing-is-installed-a-reboot-returns-to-stock)), as the reporter did: a reboot returns
+  to the stock driver.
+
+**Why it happens:** the boot install writes `/etc/modprobe.d/zz-nvidia-p2p.conf` with the driver's options and relies on
 `modprobe nvidia` loading its modules. A line elsewhere that sets `NVreg_RegistryDwords`, `NVreg_EnableResizableBar` or
-`uvm_disable_hmm`, or an `install` / `remove` command for `nvidia`, would override that or skip it, so it refuses
-before changing anything.
+`uvm_disable_hmm`, or an `install` / `remove` command for `nvidia`, would override that or skip it.
 
-**Fix:** let one tool own each job. For the BAR1 windows, [geforce-bar1-resize](procedure.md#4b-a-bar1-at-least-as-large-as-each-cards-memory)
-(step 4b) resizes them at boot before the driver loads, with no modprobe hook; with it in place, remove the other
-service and its `install nvidia` line, then run step 16b. Or keep your own setup and stay on the live load
-([step 13](procedure.md#13-trial-load-nothing-is-installed-a-reboot-returns-to-stock)), as that report did: a reboot returns to the stock driver.
+**Where it was found:** an outside report,
+[geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1).
 
 <a id="p2p-installsh-refuses-etcdepmoddzz-drmshareconf-overrides-nvidia-drm"></a>
 ## `p2p-install.sh` refuses: `/etc/depmod.d/zz-vramshare.conf` overrides `nvidia-drm`
 
-**Symptom:** the boot install ([procedure step 16b](procedure.md#16b-install-and-reboot)) stops in its preflight with
-`ABORT: these depmod.d lines are read after /etc/depmod.d/p2p.conf and override the same modules for <kernel>` and
-names a line like `/etc/depmod.d/zz-vramshare.conf:4: override nvidia-drm ^7[.]0[.]0-44-generic$ updates/vramshare`.
-Or, the other way round, `p2p-check.sh` FAILs with `modprobe resolves nvidia-drm to
+**You see:** the boot install ([procedure step 16b](procedure.md#16b-install-and-reboot)) stops in its preflight with
+`ABORT: these depmod.d lines are read after /etc/depmod.d/p2p.conf and override the same modules for <kernel>` and names
+a line like `/etc/depmod.d/zz-vramshare.conf:4: override nvidia-drm ^7[.]0[.]0-44-generic$ updates/vramshare`. Or, the
+other way round, `p2p-check.sh` FAILs with `modprobe resolves nvidia-drm to
 /lib/modules/<kernel>/updates/vramshare/nvidia-drm.ko, not the boot install`.
 
-**Cause:** [VRAMShare](https://github.com/Cinderella-Man/vramshare)'s boot install is on this machine. Its
-`scripts/vramshare-boot install` loads VRAMShare's own `nvidia-drm` at every boot (memory sharing through a dma-buf for
-Vulkan and its NCCL fork, not CUDA P2P), through that override line, in a file named to be read after `p2p.conf`. Both
-installs would then own `nvidia-drm`. The two together were tested only by hand, loaded live (VRAMShare's
-[nccl.md](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)),
-never as boot installs, so each tool refuses the other: `vramshare-boot install` refuses when this guide's boot install owns the driver, and the `p2p-check.sh`
-FAIL comes only from installing VRAMShare's anyway (its `--with-p2p` option).
+**What it means:** [VRAMShare](https://github.com/Cinderella-Man/vramshare)'s boot install is on this machine, and it
+loads its own `nvidia-drm` at every boot. This guide's boot install owns the same module, so each tool refuses the
+other.
 
-**Fix:** keep one. For this guide's P2P, remove VRAMShare's boot install, then run step 16b and reboot:
+**What to do:** keep one boot install. For this guide's P2P, remove VRAMShare's boot install, then run step 16b and
+reboot:
 
 ```bash
 sudo vramshare-boot uninstall --yes
@@ -378,68 +501,79 @@ It moves its module, its depmod.d and modprobe.d files and its hooks to `/var/ba
 nothing is loaded or unloaded. Do not rename `zz-vramshare.conf` to get past the check: VRAMShare's hooks write it again
 after the next kernel or driver update.
 
+To have both at every boot, VRAMShare's change goes into this guide's build, under this one install: [procedure step
+16c](procedure.md#16c-vramshare-too-one-build-one-install).
+
+**Why it happens:** VRAMShare's `scripts/vramshare-boot install` loads VRAMShare's own `nvidia-drm` at every boot
+([memory sharing](glossary.md#memory-sharing-vramshare) through a [dma-buf](glossary.md#dma-buf) for Vulkan and its
+[NCCL fork](glossary.md#nccl-fork), not CUDA P2P), through that override line, in a file named to be read after
+`p2p.conf`. Both installs would then own `nvidia-drm`. The two together were tested only by hand, loaded live
+(VRAMShare's
+[nccl.md](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)),
+never as boot installs, so each tool refuses the other. `vramshare-boot install` refuses when this guide's boot install
+owns the driver. The `p2p-check.sh` FAIL comes only from installing VRAMShare's anyway (its `--with-p2p` option).
+
 ## Turing: `geforce-bar1-resize` logs `resize failed (No space left on device)`
 
-**Symptom:** with RTX 20 or GTX 16 cards, `journalctl -b -u geforce-bar1-resize` shows `<card> resize failed (No space
-left on device); left armed for the layout module (a PCIe switch above it?)`, and BAR1 stays at 256 MB. On the test
-rig this happened in the CPU slot too, not only behind the chipset.
+**You see:** with RTX 20 or GTX 16 cards ([Turing](glossary.md#card-generations)), `journalctl -b -u
+geforce-bar1-resize` shows `<card> resize failed (No space left on device); left armed for the layout module (a PCIe
+switch above it?)`, and BAR1 stays at 256 MB. On the test rig this happened in the CPU slot too, not only behind the
+chipset.
 
-**Cause:** these cards have a USB-C controller (function `.2`) and a UCSI function (`.3`) next to the GPU, and their
-64-bit prefetchable address ranges sit in the same bridge window as BAR1. The kernel cannot grow a window that holds
-another device's range. To see them:
+**What it means:** the card's memory window could not be enlarged. The card's own USB-C controller sits in the same
+address range and is in the way.
+
+**What to do:** remove the card's USB-C controller and its UCSI function before the resize: [step T2 of the
+procedure](procedure.md#t2-add-the-usb-c-pre-step). Do not try the remove-and-rescan of the whole [root
+port](glossary.md#root-port-host-bridge-socket) instead; on the test rig that froze the machine.
+
+**Why it happens:** these cards have a USB-C controller (function `.2`) and a UCSI function (`.3`) next to the GPU, and
+their 64-bit prefetchable address ranges sit in the same bridge window as BAR1. The kernel cannot grow a window that
+holds another device's range. To see them:
 
 ```bash
 lspci -D -d 10de: | grep -iE 'usb|ucsi'
 ```
 
-**Fix:** remove those two functions before the resize: [turing.md step T2](procedure.md#t2-add-the-usb-c-pre-step). Do not
-try the remove-and-rescan of the whole root port instead; on the test rig that froze the machine.
-
 ## Turing: `nvidia-smi topo -p2p r` shows `OK`, but CUDA has no peer access
 
-**Symptom:** after a trial load with P2P on, `nvidia-smi topo -p2p r` shows `OK`, but `tools/p2p_access` prints `NO`,
+**You see:** after a trial load with P2P on, `nvidia-smi topo -p2p r` shows `OK`, but `tools/p2p_access` prints `NO`,
 and the integrity test stops at once with `RESULT NO_P2P` and `FAIL integrity ...: no peer access although the pair is
 opted-in`.
 
-**Cause:** the two cards are **different chips** of the same generation (on the test rig TU104 + TU116). The kernel
-driver reports P2P as supported, but NVIDIA's closed CUDA library refuses peer access between GPUs whose chip
-implementation differs.
+**What it means:** the driver [offers](glossary.md#offered-and-verified) P2P, but CUDA itself refuses this pair.
 
-**Fix:** the preload shim in [turing.md step T5](procedure.md#t5-cuda-and-the-integrity-test), for the programs that
-should use P2P. Two identical chips do not hit this; if they show the same symptom, the cause is something else.
-Two different *architectures* (for example an RTX 2060 with an RTX 3060) the shim cannot help: CUDA refuses those
-pairs outright. What works there: [mixed-generations.md](mixed-generations.md).
+**What to do:** use the preload [shim](glossary.md#the-shim-the-patched-copy-of-libcuda), a small library loaded before
+the program, in [step T5 of the procedure](procedure.md#t5-cuda-and-the-integrity-test), for the programs that should
+use P2P. Two identical chips do not hit this; if they show the same symptom, the cause is something else. Two different
+*architectures* (for example an RTX 2060 with an RTX 3060) the shim cannot help: CUDA refuses those pairs outright. What
+works there: [mixed-generations.md](mixed-generations.md).
+
+**Why it happens:** the two cards are **different chips** of the same generation (on the test rig TU104 + TU116, an RTX
+2060 with a GTX 1650 SUPER). The kernel driver reports P2P as supported, but NVIDIA's closed CUDA library refuses peer
+access between GPUs whose chip implementation differs.
 
 ## Peer copies faster than the link allows, or `IO_PAGE_FAULT` from nvidia
 
-**Symptom:** CUDA reports peer access and `nvidia-smi topo -p2p r` shows `OK`, but `tools/p2p_bandwidth` measures one
-direction faster than the slower card's PCIe link can carry, or the integrity test fails. On two Tesla V100s with the
-stock driver: 6.6 GB/s into a card whose PCIe 2.0 x4 link carries at most 2 GB/s. The kernel log has lines like
+**You see:** CUDA reports peer access and `nvidia-smi topo -p2p r` shows `OK`, but `tools/p2p_bandwidth` measures one
+direction faster than the slower card's PCIe link can carry, or the integrity test fails. The kernel log has lines like
 
 ```
 nvidia 0000:07:00.0: AMD-Vi: Event logged [IO_PAGE_FAULT domain=0x0012 address=0x7000000000 flags=0x0020]
 ```
 
-On Intel the same block shows up as a `DMAR` fault. From an outside report, four Tesla P40s on a dual-socket X99 board
-with the stock driver ([pascal-and-volta](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)):
+On Intel the same block shows up as a `DMAR` fault:
 
 ```
 DMAR: [DMA Write NO_PASID] Request device [xx:00.0] fault addr ... [fault reason 0x05] PTE Write access is not set
 ```
 
-There every copy, in both directions, came back wrong, and on PCIe 3.0 x16 links the speed looked normal: only the
-kernel log and a byte-by-byte check showed it.
-
-Another outside report, an RTX 3060 + RTX 2070 on an AMD X570 board
-([mixed-generations](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570)), saw `AMD-Vi: IO_PAGE_FAULT`
-lines under load from both cards, and **NVMe drives dropping off during heavy writes**; both stopped with `iommu=pt`.
-
-**Cause:** the IOMMU translates device addresses (Ubuntu's default wherever the firmware turns the IOMMU on), and it
-blocks one GPU's writes into the other GPU's memory. The copy completes without the data, and neither the driver nor
+**What it means:** the copy completes without the data. The [IOMMU](glossary.md#iommu-passthrough-iommupt), a part of
+the CPU that checks which device may touch which memory, blocks one card's writes into the other. Neither the driver nor
 CUDA reports an error: **the data is silently lost.**
 
-**Fix:** IOMMU passthrough, [procedure step 4](procedure.md#4-iommu-in-passthrough-mode). Afterwards every IOMMU group
-must be `identity`:
+**What to do:** put the IOMMU in passthrough mode: [procedure step 4](procedure.md#4-iommu-in-passthrough-mode).
+Afterwards every IOMMU group must be `identity`:
 
 ```bash
 cat /sys/kernel/iommu_groups/*/type | sort | uniq -c
@@ -447,30 +581,50 @@ cat /sys/kernel/iommu_groups/*/type | sort | uniq -c
 
 Then repeat the copy test (both directions now at or below the link speed) and the integrity test.
 
+**Why it happens:** the IOMMU translates device addresses (Ubuntu's default wherever the firmware turns the IOMMU on),
+and it blocks one GPU's writes into the other GPU's memory.
+
+**Where it was found:** on three machines.
+
+- Two Tesla V100s with the stock driver: 6.6 GB/s into a card whose PCIe 2.0 x4 link carries at most 2 GB/s. The
+  `IO_PAGE_FAULT` line above is that machine's.
+- An outside report, four Tesla P40s on a dual-socket X99 board with the stock driver
+  ([report](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)): the `DMAR` line above.
+  There every copy, in both directions, came back wrong, and on PCIe 3.0 x16 links the speed looked normal: only the
+  kernel log and a byte-by-byte check showed it.
+- Another outside report, an RTX 3060 + RTX 2070 on an AMD X570 board
+  ([report](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570)), saw `AMD-Vi: IO_PAGE_FAULT` lines
+  under load from both cards, and **NVMe drives dropping off during heavy writes**; both stopped with `iommu=pt`.
+
 ## `cudaGetDeviceCount: invalid device ordinal` with one GPU that failed to start
 
-**Symptom:** every CUDA program fails at once with `cudaGetDeviceCount: invalid device ordinal` (`tools/p2p_access`
-from before 2026-11-23 printed endless `GPU 0 -> GPU n: NO` lines instead), although `nvidia-smi` lists the GPUs. The
-kernel log has, for one card:
+**You see:** every CUDA program fails at once with `cudaGetDeviceCount: invalid device ordinal` (`tools/p2p_access` from
+before 2026-11-23 printed endless `GPU 0 -> GPU n: NO` lines instead), although `nvidia-smi` lists the GPUs. The kernel
+log has, for one card:
 
 ```
 NVRM: Xid (PCI:0000:05:00): 79, GPU has fallen off the bus.
 NVRM: GPU 0000:05:00.0: RmInitAdapter failed! (0x25:0xf:1636)
 ```
 
-**Cause:** one GPU failed to start, and CUDA then gives up on all of them; `CUDA_VISIBLE_DEVICES` does not help. On the
-test rig it was a display card on a mining riser in a PCIe x1 slot, most likely without power on the riser.
+**What it means:** one card failed to start. Its [Xid](glossary.md#xid) line says it [fell off the
+bus](glossary.md#falls-off-the-bus). CUDA then gives up on all cards, not only on that one; `CUDA_VISIBLE_DEVICES` does
+not help.
 
-**Fix:** connect the riser's power and reboot. Until the next reboot, removing the failed card from the PCI bus (every
-function of it, here `05:00.0` and its audio function `05:00.1`) lets CUDA start on the other GPUs:
+**What to do:** repair the card that failed and reboot. On the test rig that meant connecting the
+[riser](glossary.md#riser-oculink-bifurcation-splitter)'s power. Until the next reboot, removing the failed card from
+the PCI bus (every function of it, here `05:00.0` and its audio function `05:00.1`) lets CUDA start on the other GPUs:
 
 ```bash
 for f in /sys/bus/pci/devices/0000:05:00.*; do echo 1 | sudo tee $f/remove; done
 ```
 
+**Where it was found:** on the test rig. It was a display card on a mining riser in a PCIe x1 slot, most likely without
+power on the riser.
+
 ## The machine resets: `data fabric sync flood`
 
-**Symptom:** the whole machine freezes and resets while a program uses P2P. The kernel log just stops, and kdump saves
+**You see:** the whole machine freezes and resets while a program uses P2P. The kernel log just stops, and kdump saves
 nothing. The next boot logs:
 
 ```
@@ -479,64 +633,18 @@ mce: [Hardware Error]: CPU 0: Machine Check: 0 Bank 5: bea0000000000108
 ```
 
 (After a normal reboot the same line reads `software wrote 0x6 to reset control register 0xCF9`, with no machine check.)
-On the test rig it first happened in vLLM with its custom all-reduce (on by default whenever CUDA offers P2P), on the
-first prompt.
+On the test rig it first happened in vLLM with its custom [all-reduce](glossary.md#all-reduce) (on by default whenever
+CUDA offers P2P), on the first prompt.
 
-**Cause:** the trigger is the kernels of **both GPUs reading each other's memory at the same time**, with many threads.
-Why the machine cannot take it is not known: it was seen only on a pair of **two different chips** with one card
-**behind the chipset**, and either may be the reason (see below). [`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu)
-reproduces it without vLLM, on the Turing pair:
+**What it means:** a program had both cards read each other's memory at the same time, with many threads, and the
+machine could not take it. Why is not known. It was seen on two pairs of the test rig, each of two different chips with
+one card behind the chipset: an RTX 2060 with a GTX 1650 SUPER (the Turing pair), and an RTX 3090 with the same
+RTX 2060. Until more is known, treat it as a risk for any pair.
 
-| Pattern | Result |
-|---|---|
-| One GPU's kernels read the other's memory, either direction | clean |
-| One GPU's kernels read while the other's kernels write | clean |
-| Copy engines, both directions at once, reading or writing (`cudaMemcpyPeerAsync`) | clean (through Vulkan, reading both ways reset another pair once: below) |
-| Both GPUs' kernels read each other's memory at once, 1 to 24 blocks x 512 threads | clean |
-| Both GPUs' kernels read each other's memory at once, **36 blocks x 512 threads** | **reset within a second, twice** |
-
-A sync flood is how an AMD CPU stops when an error on its internal interconnect (the data fabric) cannot be recovered;
-a read whose answer never comes back is a typical way to get one. vLLM's custom all-reduce has each GPU read the other's
-buffer on every call, with 36 x 512 threads. A small message while generating keeps only a few threads busy and got
-through; a 1 MiB message for a prompt did not. The integrity test does not catch this: it reads in one direction at a
-time. Every result: [p2p-patterns.txt](../benchmarks/vllm/results/2026-11-24-turing-pair/p2p-patterns.txt).
-
-**Copy engines reading both ways, outside CUDA:** on the same board on 2026-11-29,
-[VRAMShare](https://github.com/Cinderella-Man/vramshare)'s NCCL fork had two cards' copy engines read each other's memory
-at once through Vulkan (no CUDA peer access, no shim), one run per pair. An RTX 3090 behind the chipset with the same
-RTX 2060, now on CPU lanes, **reset the machine** with the same two lines. The RTX 3090 with a Tesla V100 on CPU lanes
-ran its whole test (about 20 s) with every result right, but at 0.89 GB/s, where writing the same way reached 2.71. So
-the copy-engine row above holds for CUDA's copies on the Turing pair; it does not make copy engines reading both ways
-through this chipset safe
-([VRAMShare's entry](https://github.com/Cinderella-Man/vramshare/blob/main/docs/troubleshooting.md#the-machine-resets-data-fabric-sync-flood)).
-Since then the fork chooses reading by itself only between two cards that both sit directly on CPU root ports, never
-with a chipset card in the pair; on such pairs (two ports of one split CPU slot on this board, two CPU-lane slots of an
-X570) both cards reading ran clean and faster than writing.
-
-**CUDA's reset was tested only on the Turing pair**, and two things about it are unusual, so either may be the real
-reason:
-
-- **two different chips** (TU104 + TU116). CUDA offers peer access between them only through the shim, which makes it
-  treat both cards as the same chip, and CUDA may rely on that chip identity for more than the one check the shim
-  changes ([turing.md T5](procedure.md#t5-cuda-and-the-integrity-test));
-- **GPU0 behind the B550 chipset**, so every read from the other card needs an answer back through the chipset.
-
-The copy-engine reset above needed no shim, but it was again a pair of two different chips (Ampere + Turing) with one
-card behind the chipset, and again with the RTX 2060 in it. A pair of identical cards in the same slots, which needs no
-shim, would tell these apart; it has not been tested yet. Until then, treat this as a risk for any pair, not as proven
-for any pair but these two.
-
-An outside report, not verified here, points to the chipset. On an Intel i5-10400 with a B460 board, two identical RTX
-4060 Ti 16GB cards (no shim needed), one on CPU lanes and one behind the chipset (DMI 3.0), driver 620.70.06 and a
-different P2P method: peer writes were byte-exact both ways (5.44 GB/s at once, as here), but **every peer read came
-back as `0xffffffff`**, with no error and no hang ([next entry](#peer-reads-return-0xffffffff-writes-work)). So on both
-boards, reads through the chipset are the weak spot; they just fail differently. The Intel chipset does not forward them
-at all. The B550 forwards them, and they work at light load, but heavy reads in both directions at once reset the
-machine.
-
-**Fix:** run vLLM with `--disable-custom-all-reduce`; with NCCL's P2P it ran clean for an hour. Other programs with their
-own P2P all-reduce kernels may read the same way. In your own code, have each GPU write into the other's memory, or
-use `cudaMemcpyPeerAsync` (clean on the Turing pair), rather than letting both GPUs read across at once.
+**What to do:** run vLLM with `--disable-custom-all-reduce`; with [NCCL](glossary.md#nccl)'s P2P it ran clean for an
+hour. Other programs with their own P2P all-reduce kernels may read the same way. In your own code, have each GPU write
+into the other's memory, or use `cudaMemcpyPeerAsync` (clean on the Turing pair), rather than letting both GPUs read
+across at once.
 
 To test a pair for it, **save your work first: on the test rig's mixed pair this resets the machine.**
 
@@ -552,51 +660,97 @@ sync
 tools/p2p_patterns rbi 30
 ```
 
-For two different Turing chips, put the shim's two variables in front, as in
-[turing.md T5](procedure.md#t5-cuda-and-the-integrity-test). `BLOCKS=16 tools/p2p_patterns rbi 30` runs a lighter load.
+For two different Turing chips, put the shim's two variables in front, as in [step T5 of the
+procedure](procedure.md#t5-cuda-and-the-integrity-test). `BLOCKS=16 tools/p2p_patterns rbi 30` runs a lighter load.
 Running `tools/p2p_patterns` without arguments lists the other modes. Every mode checks the data it moves and ends with
 `DATA OK`, or `DATA WRONG` and exit status 1: run `r01` and `r10` first, to see whether reads work at all on your board.
 
+**Why it happens:** the trigger is the kernels of **both GPUs reading each other's memory at the same time**, with many
+threads. A kernel here is a program that runs on the card. Why the machine cannot take it is not known: it was seen only
+on a pair of **two different chips** with one card **behind the chipset**, and either may be the reason (see below).
+[`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu) reproduces it without vLLM, on the Turing pair:
+
+| Pattern | Result |
+|---|---|
+| One GPU's kernels read the other's memory, either direction | clean |
+| One GPU's kernels read while the other's kernels write | clean |
+| [Copy engines](glossary.md#copy-engine), both directions at once, reading or writing (`cudaMemcpyPeerAsync`) | clean (through Vulkan, reading both ways reset another pair once: below) |
+| Both GPUs' kernels read each other's memory at once, 1 to 24 blocks x 512 threads | clean |
+| Both GPUs' kernels read each other's memory at once, **36 blocks x 512 threads** | **reset within a second, twice** |
+
+A sync flood is how an AMD CPU stops when an error on its internal interconnect (the data fabric) cannot be recovered; a
+read whose answer never comes back is a typical way to get one. vLLM's custom all-reduce has each GPU read the other's
+buffer on every call, with 36 x 512 threads. A small message while generating keeps only a few threads busy and got
+through; a 1 MiB message for a prompt did not. The integrity test does not catch this: it reads in one direction at a
+time. Every result: [p2p-patterns.txt](../benchmarks/vllm/results/2026-11-24-turing-pair/p2p-patterns.txt).
+
+**Where it was found:** on the test rig. What each run showed, and what is still open:
+
+**Copy engines reading both ways, outside CUDA:** on the same board on 2026-11-29,
+[VRAMShare](https://github.com/Cinderella-Man/vramshare)'s NCCL fork had two cards' copy engines read each other's
+memory at once through Vulkan (no CUDA peer access, no shim), one run per pair. An RTX 3090 behind the chipset with the
+same RTX 2060, now on CPU lanes, **reset the machine** with the same two lines. The RTX 3090 with a Tesla V100 on CPU
+lanes ran its whole test (about 20 s) with every result right, but at 0.89 GB/s, where writing the same way reached
+2.71. So the copy-engine row above holds for CUDA's copies on the Turing pair; it does not make copy engines reading
+both ways through this chipset safe ([VRAMShare's
+entry](https://github.com/Cinderella-Man/vramshare/blob/main/docs/troubleshooting.md#the-machine-resets-data-fabric-sync-flood)).
+Since then the fork chooses reading by itself only between two cards that both sit directly on CPU root ports, never
+with a chipset card in the pair; on such pairs (two ports of one split CPU slot on this board, two CPU-lane slots of an
+X570) both cards reading ran clean and faster than writing.
+
+**CUDA's reset was tested only on the Turing pair**, and two things about it are unusual, so either may be the real
+reason:
+
+- **two different chips** (TU104 + TU116). CUDA offers peer access between them only through the shim, which makes it
+  treat both cards as the same chip, and CUDA may rely on that chip identity for more than the one check the shim
+  changes ([step T5 of the procedure](procedure.md#t5-cuda-and-the-integrity-test));
+- **GPU0 behind the B550 chipset**, so every read from the other card needs an answer back through the chipset.
+
+The copy-engine reset above needed no shim, but it was again a pair of two different chips (Ampere + Turing) with one
+card behind the chipset, and again with the RTX 2060 in it. A pair of identical cards in the same slots, which needs no
+shim, would tell these apart; it has not been tested yet. Until then, treat this as a risk for any pair, not as proven
+for any pair but these two.
+
+An outside report, not verified here, points to the chipset. On an Intel i5-10400 with a B460 board, two identical RTX
+4060 Ti 16GB cards (no shim needed), one on CPU lanes and one behind the chipset (DMI 3.0), driver 620.70.06 and a
+different P2P method: peer writes were byte-exact both ways (5.44 GB/s at once, as here), but **every peer read came
+back as `0xffffffff`**, with no error and no hang ([next entry](#peer-reads-return-0xffffffff-writes-work)). So on both
+boards, reads through the chipset are the weak spot; they just fail differently. The Intel chipset does not forward them
+at all. The B550 forwards them, and they work at light load, but heavy reads in both directions at once reset the
+machine.
+
 ## Peer reads return `0xffffffff`, writes work
 
-From an outside report, not reproduced here: an Intel i5-10400 with a B460 board, one card on CPU lanes and one behind
-the chipset (previous entry).
-
-**Symptom:** writes into the other card's memory arrive byte-exact in both directions, but everything read from the
+**You see:** writes into the other card's memory arrive byte-exact in both directions, but everything read from the
 other card comes back as `0xffffffff`, in both directions. No error, no hang, nothing in the kernel log. Expect the
 integrity test's read transfers (`load` and `pull`) and `tools/p2p_patterns r01` / `r10` to fail.
 
-**Cause:** the chipset passes peer writes on but not peer reads. A write needs no answer; a read needs one, and the
-chipset does not route it between its own port and the CPU's. `0xffffffff` is what a PCIe read gets back when it fails.
+**What it means:** one card sits behind the board's chipset, and this chipset lets writes between the cards through but
+not reads.
 
-**Fix:** none in software. Either put both cards on CPU lanes (a board that splits them x8/x8), or use only software
-that writes into the other card. NCCL shows its mode at the end of each `via P2P/...` line with `NCCL_DEBUG=INFO`:
-`/read` means it reads (on the test rig it wrote, `via P2P/CUMEM`). Never trust P2P on such a board without the
-integrity test: the wrong data arrives silently.
+**What to do:** there is no fix in software. Either put both cards on CPU lanes (a board that splits them x8/x8), or use
+only software that writes into the other card. NCCL shows its mode at the end of each `via P2P/...` line with
+`NCCL_DEBUG=INFO`: `/read` means it reads (on the test rig it wrote, `via P2P/CUMEM`). Never trust P2P on such a board
+without the integrity test: the wrong data arrives silently.
+
+**Why it happens:** the chipset passes peer writes on but not peer reads. A write needs no answer; a read needs one, and
+the chipset does not route it between its own port and the CPU's. `0xffffffff` is what a PCIe read gets back when it
+fails.
+
+**Where it was found:** an outside report, not reproduced here: an Intel i5-10400 with a B460 board, one card on CPU
+lanes and one behind the chipset. The [machine-reset entry](#the-machine-resets-data-fabric-sync-flood) has the rest of
+that report.
 
 ## NCCL goes `via SHM` although CUDA offers peer access
 
-From an outside report on an Intel board, whose NCCL runs set `NCCL_P2P_LEVEL=PHB`
-([pascal-and-volta](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)), and NCCL's source.
-NCCL's choice was checked on the test rig, and seen on Intel hardware in a second outside report (below).
+**You see:** `nvidia-smi topo -p2p r` shows `OK`, CUDA reports peer access and the integrity test passes, but NCCL logs
+`via SHM/direct` with `NCCL_DEBUG=INFO` and runs at system RAM speed. So do PyTorch and vLLM, which use NCCL. No error.
 
-**Symptom:** `nvidia-smi topo -p2p r` shows `OK`, CUDA reports peer access and the integrity test passes, but NCCL logs
-`via SHM/direct` with `NCCL_DEBUG=INFO` and runs at host RAM speed. So do PyTorch and vLLM, which use NCCL. No error.
+**What it means:** NCCL, the library that moves data between the cards for these programs, is not using P2P. It has its
+own rule on top of CUDA's, and on your machine that rule picks [the detour through system
+RAM](glossary.md#the-detour-through-system-ram).
 
-**Cause:** NCCL has its own rule on top of CUDA's. By default it uses P2P only between cards behind the same PCIe
-switch, not through the CPU, except on an AMD CPU with at most two GPUs. Two cards in separate CPU slots, or one behind
-the chipset, are a path through the CPU (`PHB` in `nvidia-smi topo -m`):
-
-| CPU | Two cards through the CPU: NCCL's default |
-|---|---|
-| AMD, two GPUs (the test rig) | P2P |
-| Intel | host RAM |
-| AMD, three or more GPUs | host RAM (NCCL 2.26 and later; checked with three RTX 3090s and NCCL 2.32.6, below) |
-
-The rule is in `ncclTopoCheckP2p` (`src/graph/paths.cc`). The Intel row holds in every version checked, 2.21.5 to
-2.32.6.
-
-**Fix:** once the integrity test has passed, allow P2P through the CPU:
+**What to do:** once the integrity test has passed, allow P2P through the CPU:
 
 ```bash
 export NCCL_P2P_LEVEL=PHB
@@ -604,44 +758,60 @@ export NCCL_P2P_LEVEL=PHB
 
 Then check the `via` line again ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)). The NCCL inside PyTorch and vLLM
 reads the same variable. Upstream's README gives the same advice. (`SYS` would also allow pairs on two different CPU
-sockets. On Intel's Xeon E5/E7 up to v4 the driver offers no P2P between those, and elsewhere it can be slower than host
-memory: [two CPU sockets](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory).)
+sockets. On Intel's Xeon E5/E7 up to v4 the driver offers no P2P between those, and elsewhere it can be slower than
+system RAM: [two CPU sockets](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-system-ram).)
 
-**Seen on Intel hardware:** with four RTX 2080 Ti on an X79 board
-([turing.md](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)), NCCL went `via SHM` by default and `via
-P2P/CUMEM` with `NCCL_P2P_LEVEL=SYS`. On one socket `PHB` is enough.
+**P2P is not always faster:** on an X99 board with an RTX 3090 at PCIe 3.0 x16 and an RTX 3080 Ti at x4 ([outside
+report](results/outside-reports.md#outside-report-rtx-3080-ti--rtx-3090-on-a-huananzhi-x99-qd3)), NCCL 2.32.3 went `via
+SHM/direct` by default and `via P2P/direct pointer` with `NCCL_P2P_LEVEL=PHB`, but large messages were slower with P2P
+than through system RAM. Compare both with your own sizes ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)) before you
+keep the variable.
 
-**P2P is not always faster:** on an X99 board with an RTX 3090 at PCIe 3.0 x16 and an RTX 3080 Ti at x4
-([boards.md](results/outside-reports.md#outside-report-rtx-3080-ti--rtx-3090-on-a-huananzhi-x99-qd3), outside report), NCCL 2.32.3 went `via SHM/direct` by
-default and `via P2P/direct pointer` with `NCCL_P2P_LEVEL=PHB`, but large messages were slower with P2P than through
-host RAM. Compare both with your own sizes ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)) before you keep the
-variable.
+**Why it happens:** NCCL has its own rule on top of CUDA's. By default it uses P2P only between cards behind the same
+PCIe switch, not through the CPU, except on an AMD CPU with at most two GPUs. Two cards in separate CPU slots, or one
+behind the chipset, are a path through the CPU ([`PHB`](glossary.md#phb-sys-node-pix-nv2) in `nvidia-smi topo -m`):
+
+| CPU | Two cards through the CPU: NCCL's default |
+|---|---|
+| AMD, two GPUs (the test rig) | P2P |
+| Intel | system RAM |
+| AMD, three or more GPUs | system RAM (NCCL 2.26 and later; checked with three RTX 3090s and NCCL 2.32.6, below) |
+
+The rule is in `ncclTopoCheckP2p` (`src/graph/paths.cc`). The Intel row holds in every version checked, 2.21.5 to
+2.32.6.
+
+**Where it was found:** an outside report on an Intel board, whose NCCL runs set `NCCL_P2P_LEVEL=PHB` ([four Tesla P40s
+on a dual-socket X99](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)), and NCCL's
+source. NCCL's choice was checked on the test rig, and seen on Intel hardware in a second outside report (below).
+
+**Seen on Intel hardware:** with four RTX 2080 Ti on an X79 board ([outside
+report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)), NCCL went `via SHM` by default and
+`via P2P/CUMEM` with `NCCL_P2P_LEVEL=SYS`. On one socket `PHB` is enough.
 
 **Checked with three RTX 3090s** on an AMD X570 board (one card behind the chipset, two on CPU lanes), the patched
-driver, NCCL 2.32.6 and llama.cpp's CUDA backend built with it ([three-cards.md](three-cards.md#llamacpp-build-it-with-nccl)):
-all three cards ran `via SHM/direct` although `nvidia-smi topo -p2p r` showed `OK` everywhere, and `via P2P/direct` with
-`NCCL_P2P_LEVEL=SYS`. The cost of the default there: 1,362 against 1,695 tokens per second on 2048-token prompts (+24 %
-with P2P), 51.0 against 54.7 generating (+7 %), the same perplexity chunk for chunk. Two of the same cards on their
-own went `via P2P/direct` without the variable, as the table says. `PHB` is enough on one socket: on a single-socket
-AMD EPYC 7302 with three RTX 3090s (outside report, [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)) `PHB` and `SYS` gave the same
-speed, 3.2x on llama.cpp's prompts, and without the variable NCCL stayed on host memory. There `nvidia-smi topo -m`
-said `NODE` between cards on two of the CPU's root complexes and `PHB` within one; `PHB` covers both.
+driver, NCCL 2.32.6 and llama.cpp's CUDA backend built with it
+([three-cards.md](three-cards.md#llamacpp-build-it-with-nccl)): all three cards ran `via SHM/direct` although
+`nvidia-smi topo -p2p r` showed `OK` everywhere, and `via P2P/direct` with `NCCL_P2P_LEVEL=SYS`. The cost of the default
+there: 1,362 against 1,695 tokens per second on 2048-token prompts (+24 % with P2P), 51.0 against 54.7 generating (+7
+%), the same perplexity chunk for chunk. Two of the same cards on their own went `via P2P/direct` without the variable,
+as the table says. `PHB` is enough on one socket: on a single-socket AMD EPYC 7302 with three RTX 3090s (outside report,
+[geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)) `PHB` and `SYS` gave the same
+speed, 3.2x on llama.cpp's prompts, and without the variable NCCL stayed on system RAM. There `nvidia-smi topo -m` said
+`NODE` between cards on two of the CPU's root complexes and `PHB` within one; `PHB` covers both.
 
-**Checked on the test rig** (a Ryzen with an RTX 2060 + RTX 3060 on the stock driver 615, which offers this pair no
-P2P, so NCCL always ends at host RAM there): NCCL logs `P2P is disabled between connected GPUs` only when its own rule
+**Checked on the test rig** (a Ryzen with an RTX 2060 + RTX 3060 on the stock driver 615, which offers this pair no P2P,
+so NCCL always ends at system RAM there): NCCL logs `P2P is disabled between connected GPUs` only when its own rule
 allowed the pair and the driver then said no. With NCCL's description of the machine changed to an Intel CPU
-(`NCCL_TOPO_FILE`), that line disappeared, in NCCL 2.32.6 and in PyTorch's NCCL 2.30.7 and 2.29.3, and it came back
-with `NCCL_P2P_LEVEL=PHB`. That shows NCCL's choice, not what it costs: on the test rig's RTX 30 pairs (one card in a PCIe 3.0 x4 chipset slot) a 1 GiB
-all-reduce ran at 2.72-2.75 GB/s with P2P and 1.85-1.88 GB/s through host RAM
+(`NCCL_TOPO_FILE`), that line disappeared, in NCCL 2.32.6 and in PyTorch's NCCL 2.30.7 and 2.29.3, and it came back with
+`NCCL_P2P_LEVEL=PHB`. That shows NCCL's choice, not what it costs: on the test rig's RTX 30 pairs (one card in a PCIe
+3.0 x4 chipset slot) a 1 GiB all-reduce ran at 2.72-2.75 GB/s with P2P and 1.85-1.88 GB/s through system RAM
 ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)).
 
 ## After the BAR1 resize every card fails: `kbusVerifyBar2_GM107: ... returned garbage`
 
-From an outside report, not reproduced here: four RTX 2080 Ti on an Intel X79 board with a Xeon E5-2680 v2
-([turing.md](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)).
-
-**Symptom:** with Turing cards, after geforce-bar1-resize grew the windows at boot
-([procedure.md step 4b](procedure.md#4b-a-bar1-at-least-as-large-as-each-cards-memory), turing.md T1-T3), the driver fails on every card:
+**You see:** with Turing cards (RTX 20, GTX 16), after geforce-bar1-resize grew the windows at boot ([procedure.md step
+4b](procedure.md#4b-a-bar1-at-least-as-large-as-each-cards-memory), with the Turing steps T1-T3), the driver fails on
+every card:
 
 ```
 kbusVerifyBar2_GM107: MMUTest BAR0 window offset 0x70e000 returned garbage 0x0
@@ -650,14 +820,14 @@ RmInitAdapter failed
 
 With the stock 256 MB windows the same machine booted fine.
 
-**Cause:** the resize moved the windows to addresses the CPU does not pass on to PCIe. Linux places them anywhere in
-the 64-bit range the firmware declares for the PCI root (ACPI `_CRS`; in `dmesg` as `root bus resource [mem ...
-window]`). On this board that range starts at `0xa40000000`, but the Xeon E5 v2 forwards 64-bit addresses only from
-its MMIOH range, `0x380000000000-0x381fffffffff` (128 GiB, read from the CPU's registers). The firmware had put the 256
-MB windows there; after the resize Linux took the lowest free addresses, from `0xc00000000` on, and the driver's first
-read through them got nothing back.
+**What it means:** the enlarged memory windows landed at addresses the driver cannot reach on this board, so no card
+starts.
 
-To see where your windows are: the firmware's placement at boot comes first in the log, the resize's after it.
+**What to do:** first, **do not unload the driver to retry.** With every card failed, `modprobe -r nvidia_drm
+nvidia_modeset nvidia_uvm nvidia` crashed the kernel there (stock 615.71.09: `BUG: unable to handle page fault ... RIP:
+gpuGetRpc+0x2e [nvidia]`, after `Internal device object leak`). After `RmInitAdapter failed`, reboot.
+
+Then see where your windows are: the firmware's placement at boot comes first in the log, the resize's after it.
 
 ```bash
 sudo dmesg | grep -E 'root bus resource \[mem'
@@ -669,9 +839,10 @@ for d in $(lspci -D -d 10de::0300 | awk '{print $1}'); do sudo dmesg | grep -E "
 
 Windows that the resize moved far below where the firmware had them (here from `0x381f...` to `0xc...`) point to this.
 
-**Fix (the reporter's):** reserve the part of the range below MMIOH, so Linux leaves it alone. The kernel option is
-`memmap=<size>$<start>`, with `<start>` the start of the 64-bit root range and `<size>` the MMIOH base minus that
-start. On this board, `0x380000000000 - 0xa40000000`:
+**The fix (the reporter's):** reserve the part of the range below MMIOH, so Linux leaves it alone. MMIOH is the only
+range from which this CPU forwards 64-bit addresses to the cards. The kernel option is `memmap=<size>$<start>`, with
+`<start>` the start of the 64-bit root range and `<size>` the MMIOH base minus that start. On this board,
+`0x380000000000 - 0xa40000000`:
 
 ```
 memmap=0x37F5C0000000$0xa40000000
@@ -684,104 +855,118 @@ put the 64-bit windows at boot (or from the CPU's registers). In `/etc/default/g
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash intel_iommu=on iommu=pt memmap=0x37F5C0000000\\\$0xa40000000"
 ```
 
-After `sudo update-grub` and a reboot, `cat /proc/cmdline` must show `memmap=0x37F5C0000000$0xa40000000`, and
-`sudo dmesg | grep 'E820 reservations'` must say `Using E820 reservations for host bridge windows`. Linux does that by
-default when the BIOS is older than 2023; with a newer BIOS add `pci=use_e820`. On the reporter's board the four
-windows then landed at `0x3800`, `0x3808`, `0x3810` and `0x3818_0000_0000`, and every card came up. That filled MMIOH:
-each card's 16 GiB BAR1 took 32 GiB of addresses there, so larger windows do not fit on that board.
+After `sudo update-grub` and a reboot, `cat /proc/cmdline` must show `memmap=0x37F5C0000000$0xa40000000`, and `sudo
+dmesg | grep 'E820 reservations'` must say `Using E820 reservations for host bridge windows`. Linux does that by default
+when the BIOS is older than 2023; with a newer BIOS add `pci=use_e820`. On the reporter's board the four windows then
+landed at `0x3800`, `0x3808`, `0x3810` and `0x3818_0000_0000`, and every card came up. That filled MMIOH: each card's 16
+GiB BAR1 took 32 GiB of addresses there, so larger windows do not fit on that board.
 
-**Do not unload the driver to retry.** With every card failed, `modprobe -r nvidia_drm nvidia_modeset nvidia_uvm
-nvidia` crashed the kernel there (stock 615.71.09: `BUG: unable to handle page fault ... RIP: gpuGetRpc+0x2e
-[nvidia]`, after `Internal device object leak`). After `RmInitAdapter failed`, reboot.
+**Why it happens:** the resize moved the windows to addresses the CPU does not pass on to PCIe. Linux places them
+anywhere in the 64-bit range the firmware declares for the PCI root (ACPI `_CRS`; in `dmesg` as `root bus resource [mem
+... window]`). On this board that range starts at `0xa40000000`, but the Xeon E5 v2 forwards 64-bit addresses only from
+its MMIOH range, `0x380000000000-0x381fffffffff` (128 GiB, read from the CPU's registers). The firmware had put the 256
+MB windows there; after the resize Linux took the lowest free addresses, from `0xc00000000` on, and the driver's first
+read through them got nothing back.
+
+**Where it was found:** an outside report, not reproduced here: four RTX 2080 Ti on an Intel X79 board with a Xeon
+E5-2680 v2 ([report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)).
 
 ## `p2p-load.sh`: `nvidia.ko.sig not found`, then `neither the stock driver nor the build`
 
-From an outside report (the X79 board above).
-
-**Symptom:** `p2p-load.sh` stops in its preflight with
+**You see:** `p2p-load.sh` stops in its preflight with
 
 ```
 modinfo: ERROR: Module /lib/modules/<kernel>/kernel/nvidia-595/bits/nvidia.ko.sig not found.
 ABORT: loaded nvidia (srcversion ...) is neither the stock driver nor the build in .../kernel-open
 ```
 
-**Cause:** files left by Ubuntu's prebuilt 595 modules. `linux-objects-nvidia-595-<kernel>` and
+**What it means:** leftover files of an older Ubuntu driver package confuse the script: it takes a signature file for
+the stock driver module.
+
+**What to do:** remove those packages ([procedure step 3](procedure.md#leftovers-of-ubuntus-prebuilt-modules)), then run
+`p2p-load.sh` again. Fixed in the fork at `4c5a97a`, pinned since 2026-11-25: the scripts take only module files, so a
+build from it is not stopped by these files. Removing the packages is still the clean state.
+
+**Why it happens:** files left by Ubuntu's prebuilt 595 modules. `linux-objects-nvidia-595-<kernel>` and
 `linux-signatures-nvidia-<kernel>` put object files and `nvidia.ko.sig` into `kernel/nvidia-595/bits/`, and they stay
 installed after the switch to 615. The scripts look for the stock module by its file name, `nvidia.ko*`, and can take
 the `.sig` for it. `p2p-rollback.sh` can trip over the same files.
 
-**Fix:** remove those packages
-([procedure step 3](procedure.md#leftovers-of-ubuntus-prebuilt-modules)), then run `p2p-load.sh` again. Fixed in
-the fork at `4c5a97a`, pinned since 2026-11-25: the scripts take only module files, so a build from it is not stopped by
-these files. Removing the packages is still the clean state.
+**Where it was found:** an outside report, four RTX 2080 Ti on an X79 board
+([report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)).
 
 ## `nvidia-smi topo -p2p r` says `OK`, but nothing arrives between two cards
 
-From an outside report ([issue #5](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/5)):
-three RTX A2000s on an Intel Z390, NVIDIA's stock driver 580; and on the test rig's AMD B550 with VRAMShare.
+**You see:** P2P is offered for every pair (`OK`), but between two particular cards every write is lost and every read
+fails, with nothing in the kernel log: no Xid, no [AER](glossary.md#aer), no IOMMU message. `p2pBandwidthLatencyTest`
+shows it only as a latency of about 49 ms for that pair (its flag never lands); llama.cpp with `GGML_CUDA_P2P=1` across
+those cards prints `0000...`. Every pair that includes a card on the CPU's lanes is byte-exact.
 
-**Symptom:** P2P is reported as supported for every pair, but between two particular cards every write is lost and
-every read fails, with nothing in the kernel log: no Xid, no AER, no IOMMU message. `p2pBandwidthLatencyTest` shows it
-only as a latency of about 49 ms for that pair (its flag never lands); llama.cpp with `GGML_CUDA_P2P=1` across those
-cards prints `0000...`. Every pair that includes a card on the CPU's lanes is byte-exact.
+**What it means:** both of those cards sit in slots wired through the board's chipset, and the two cannot reach each
+other there. `OK` only says that P2P is offered.
 
-**Cause:** both cards sit behind the board's chipset. The chipset does not pass traffic from one of its slots to
-another; the IOMMU is not involved. On the B550 its ports answer it with "Unsupported Request", which the copying card
-logs in its error registers (`lspci -vvv`, `UESta`). On the Z390 nothing is recorded anywhere, not even in the raw
+**What to do:** find where each card hangs (`lspci -tv`; [boards.md](boards.md#the-route)) and keep at most one card
+that uses P2P behind the chipset, the others on CPU lanes; or leave P2P off for that pair. Run the integrity test
+([procedure step 14](procedure.md#14-integrity-test)) on every pair: `OK` from `topo` is not proof.
+
+**Why it happens:** both cards sit behind the board's chipset. The chipset does not pass traffic from one of its slots
+to another; the IOMMU is not involved. On the B550 its ports answer it with "Unsupported Request", which the copying
+card logs in its error registers (`lspci -vvv`, `UESta`). On the Z390 nothing is recorded anywhere, not even in the raw
 registers (its firmware also keeps AER from Linux): the writes just vanish.
 
-**Fix:** find where each card hangs (`lspci -tv`; [boards.md](boards.md#the-route)) and keep at most one card that uses
-P2P behind the chipset, the others on CPU lanes; or leave P2P off for that pair. Run the integrity test
-([procedure step 14](procedure.md#14-integrity-test)) on every pair: `OK` from `topo` is not proof.
+**Where it was found:** an outside report
+([issue #5](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/5)): three RTX A2000s on an Intel
+Z390, NVIDIA's stock driver 580; and on the test rig's AMD B550 with VRAMShare.
 
 ## RTX 50 with 16 GB: `OK` and peer access, but copies lose their data
 
-From an outside report by tronx2100 in
-[geforce-bar1-resize#4](https://github.com/noon-at-cgn/geforce-bar1-resize/issues/4) (an RTX 5060 Ti 16 GB, GB206),
-not reproduced here: this guide has no Blackwell card.
+**You see:** with P2P forced on (NVIDIA's keys [`ForceP2P`](glossary.md#forcep2p), `RMForceP2PType`, or a driver patch
+that does the same in its code), `nvidia-smi topo -p2p r` shows `OK` and `cudaDeviceCanAccessPeer` is 1, but every copy
+between the cards silently loses its data: the destination stays as it was, and the copies report a speed no link can
+carry (69-72 GB/s in that report). No error anywhere.
 
-**Symptom:** with P2P forced on (NVIDIA's keys `ForceP2P`, `RMForceP2PType`, or a driver patch that does the same in
-its code), `nvidia-smi topo -p2p r` shows `OK` and `cudaDeviceCanAccessPeer` is 1, but every copy between the cards
-silently loses its data: the destination stays as it was, and the copies report a speed no link can carry (69-72 GB/s
-in that report). No error anywhere.
+**What it means:** on a 16 GB RTX 50 card, the mapping that NVIDIA's P2P needs does not fit into the card's memory
+window, and the driver does not switch it on by itself. P2P is offered all the same, and the copies go nowhere.
 
-**Cause:** NVIDIA's BAR1 P2P on Blackwell needs static BAR1, a mapping of all of the card's memory into its BAR1. The
-driver places that mapping 512 MiB into BAR1, so on a card whose BAR1 is only as large as its memory (the 16 GB RTX 50
-cards: BAR1 16384 MiB) it does not fit, and the driver does not turn it on by itself.
-
-**Fix:** force static BAR1 with `RMForceStaticBar1=1`, together with `RMIncreaseRsvdMemorySizeMB` so the mapping fits
-(drivers 610 and later; without it the card fails to initialize). The value comes from a formula in
-geforce-bar1-resize's [driver-option.md](https://github.com/Cinderella-Man/geforce-bar1-resize/blob/main/docs/driver-option.md#static-bar1-on-a-card-whose-bar1-equals-vram);
+**What to do:** force static BAR1 with `RMForceStaticBar1=1`, together with `RMIncreaseRsvdMemorySizeMB` so the mapping
+fits (drivers 610 and later; without it the card fails to initialize). The value comes from a formula in
+geforce-bar1-resize's
+[driver-option.md](https://github.com/Cinderella-Man/geforce-bar1-resize/blob/main/docs/driver-option.md#static-bar1-on-a-card-whose-bar1-equals-vram);
 in the report, `24` on 620.70.06 made the copies correct both ways, at about 48 MiB of memory per card. Then check the
-data: the integrity test, or [`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu) (`cewbi` and `cerbi`, each ending
-with `DATA OK` or `DATA WRONG`), which needs only `nvcc`. Seen on one card model; other 16 GB RTX 50 cards (an RTX 5080,
-an RTX 5070 Ti) are in the same position by the same reasoning, untested
+data: the integrity test, or [`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu) (`cewbi` and `cerbi`, each ending with
+`DATA OK` or `DATA WRONG`), which needs only `nvcc`.
+
+**Why it happens:** NVIDIA's BAR1 P2P on Blackwell (the RTX 50 generation) needs static BAR1, a mapping of all of the
+card's memory into its BAR1. The driver places that mapping 512 MiB into BAR1, so on a card whose BAR1 is only as large
+as its memory (the 16 GB RTX 50 cards: BAR1 16384 MiB) it does not fit, and the driver does not turn it on by itself.
+
+**Where it was found:** an outside report by tronx2100 in
+[geforce-bar1-resize#4](https://github.com/noon-at-cgn/geforce-bar1-resize/issues/4) (an RTX 5060 Ti 16 GB, GB206), not
+reproduced here: this guide has no Blackwell card. Seen on one card model; other 16 GB RTX 50 cards (an RTX 5080, an RTX
+5070 Ti) are in the same position by the same reasoning, untested
 ([issue #4](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4) has an RTX 5080 + RTX 5060 Ti
 16 GB at `OK`, data not checked yet).
 
 ## Cards fall off the bus after `p2p-load.sh` (`Xid 79`)
 
-From an outside report: four RTX 2080 Ti that need a clock lock to run stable.
+**You see:** one of two things.
 
-**Symptom:** the cards ran stable on the stock driver, but after the live swap, under load, they drop off the bus:
-`NVRM: Xid (PCI:...): 79, GPU has fallen off the bus`.
+- The cards ran stable on the stock driver, but after the live swap, under load, they drop off the bus: `NVRM: Xid
+  (PCI:...): 79, GPU has fallen off the bus`.
+- A card on a PCIe x1 riser falls off the bus a few seconds after the driver loads, at every boot, with the stock driver
+  too.
 
-**Cause:** the swap unloads the driver, and with it every setting `nvidia-smi` made at run time: power limits,
-locked clocks, persistence mode. With `nvidia-persistenced` masked
-([procedure step 12b](procedure.md#12b-stop-and-mask-nvidia-persistenced)), a setting made afterwards also lasts only
-while a program holds the card.
+**What it means:** in the first case the swap dropped the settings that kept your cards stable, such as power limits and
+locked clocks. In the second the riser does not carry the link speed that the driver switches to.
 
-**Fix:** reboot if a card already fell off the bus. After each live swap, set persistence mode first and then your
-settings, or put them in `RESTORE_CMD`
-([procedure step 13](procedure.md#13-trial-load-nothing-is-installed-a-reboot-returns-to-stock)).
+**What to do:** reboot if a card already fell off the bus. Then:
 
-**Another cause: a card on a PCIe x1 riser.** A GTX 1650 SUPER on a USB-cable x1 riser (the mining kind) fell off the
-bus about 4 seconds after the driver loaded, at every boot, with the stock driver too: the card comes up at 2.5 GT/s
-and the driver raises the link speed, which the riser did not carry. Held at 2.5 GT/s before the driver loads, it ran,
-at about 0.2 GB/s each way. A one-shot service does that: before the driver loads, it sets the Target Link Speed of the
-port above every NVIDIA card on an x1 link to 2.5 GT/s and retrains the link
-([`tools/riser/x1-riser-gen1.sh`](../tools/riser/x1-riser-gen1.sh) with
-[`tools/riser/x1-riser-gen1.service`](../tools/riser/x1-riser-gen1.service)):
+- **After each live swap:** set persistence mode first and then your settings, or put them in `RESTORE_CMD` ([procedure
+  step 13](procedure.md#13-trial-load-nothing-is-installed-a-reboot-returns-to-stock)).
+- **A card on an x1 riser:** hold its link at 2.5 GT/s. A one-shot service does that: before the driver loads, it sets
+  the Target Link Speed of the port above every NVIDIA card on an x1 link to 2.5 GT/s and retrains the link
+  ([`tools/riser/x1-riser-gen1.sh`](../tools/riser/x1-riser-gen1.sh) with
+  [`tools/riser/x1-riser-gen1.service`](../tools/riser/x1-riser-gen1.service)):
 
 ```bash
 sudo install -m 0755 tools/riser/x1-riser-gen1.sh /usr/local/sbin/x1-riser-gen1
@@ -791,34 +976,49 @@ sudo systemctl enable x1-riser-gen1.service
 
 It only touches cards on an x1 link; undo with `sudo systemctl disable x1-riser-gen1.service`. The NVIDIA driver must
 not be in the initramfs ([procedure step 16a](procedure.md#16a-keep-the-nvidia-driver-out-of-the-initramfs)), or it
-loads before the service runs. `Environment=X1_RISER_SPEED=2` in the service caps at 5 GT/s instead.
+loads before the service runs. `Environment=X1_RISER_SPEED=2` in the service caps at 5 GT/s instead. A riser link that
+logs correctable errors under load is worth capping a step lower.
 
-Risers differ: the RTX A2000 in the outside report above ran at 8 GT/s on its x1 riser, also a USB-cable one, but that
-link logged correctable errors (`RxErr`, `BadTLP` in `lspci -vvv`'s `CESta`, on the card and its port) while the other
-links were clean: no margin left. A riser link that logs correctable errors under load is worth capping a step lower. The test rig's riser showed both
-sides: at 5 GT/s it ran (0 wrong words) but logged those errors from the driver start on, at 2.5 GT/s none.
+**Why it happens:** the swap unloads the driver, and with it every setting `nvidia-smi` made at run time: power limits,
+locked clocks, persistence mode. With `nvidia-persistenced` masked ([procedure step
+12b](procedure.md#12b-stop-and-mask-nvidia-persistenced)), a setting made afterwards also lasts only while a program
+holds the card.
+
+**Another cause: a card on a PCIe x1 riser.** A GTX 1650 SUPER on a USB-cable x1 riser (the mining kind) fell off the
+bus about 4 seconds after the driver loaded, at every boot, with the stock driver too: the card comes up at 2.5 GT/s and
+the driver raises the link speed, which the riser did not carry. Held at 2.5 GT/s before the driver loads, it ran, at
+about 0.2 GB/s each way.
+
+Risers differ: the RTX A2000 in [another outside
+report](#nvidia-smi-topo--p2p-r-says-ok-but-nothing-arrives-between-two-cards) ran at 8 GT/s on its x1 riser, also a
+USB-cable one, but that link logged correctable errors (`RxErr`, `BadTLP` in `lspci -vvv`'s `CESta`, on the card and its
+port) while the other links were clean: no margin left. The test rig's riser showed both sides: at 5 GT/s it ran (0
+wrong words) but logged those errors from the driver start on, at 2.5 GT/s none.
+
+**Where it was found:** the first cause in an outside report: four RTX 2080 Ti that need a clock lock to run stable
+([report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)). The riser is the test rig's.
 
 ## Three or more cards: `cudaMalloc` runs out of memory with peer access between all of them
 
-From an outside report (four RTX 2080 Ti, the X79 board above), explained from the patched driver's source; not
-reproduced here, the test rig has two slots.
+**You see:** with peer access between every pair of three or more cards (for example llama.cpp with `GGML_CUDA_P2P=1`),
+`cudaMalloc` fails with out of memory long before the cards are full. `nvidia-smi` shows free memory and free BAR1, and
+the kernel log has nothing (from `b70b69c` on, a refusal logs `METHOD3: peer window refused`). On four RTX 2080 Ti (16
+GiB BAR1 each) about 5.3 of 11 GB per card were usable. The integrity test passes, because it tests one pair at a time.
 
-**Changed in the fork at `b70b69c`**, pinned since 2026-11-25: the count described below is now kept per other card,
-so each card can map all of every other card's memory (BAR1 is at least as large as VRAM). Checked on three RTX 3090s:
-the old build refused any allocation above 16352 MiB per card, `b70b69c` allowed 23552
-([three-cards.md](results/setups.md#peer-memory-old-and-new-build)). This entry describes builds up to `25c929e`.
+**What it means:** the cards are not full. An older build of the patched driver counted the memory that the cards open
+to each other against a limit that is right for two cards and too low for more. The build this guide pins has the fix.
 
-**Symptom:** with peer access between every pair of three or more cards (for example llama.cpp with
-`GGML_CUDA_P2P=1`), `cudaMalloc` fails with out of memory long before the cards are full. `nvidia-smi` shows free
-memory and free BAR1, and the kernel log has nothing (from `b70b69c` on, a refusal logs `METHOD3: peer window
-refused`). On four RTX 2080 Ti (16 GiB BAR1 each) about 5.3 of 11 GB per
-card were usable. The integrity test passes, because it tests one pair at a time.
+**What to do:** build from the fork at `b70b69c` or later (the guide pins a later one). With an older build, give peers
+access to the buffers they exchange, not to whole cards. llama.cpp built with NCCL, without `GGML_CUDA_P2P`, does that
+(NCCL maps only its own buffers), and the outside report then used all of the cards' memory. Peer access only within
+pairs also works. A larger BAR1 raises the limit, where the board has room for it. Static BAR1 is no way around it: the
+patched driver refuses P2P for a card with static BAR1.
 
-**Cause:** a check in the patched driver. Every allocation another card can reach gets a window in its owner's BAR1,
-once, however many cards use it. Before it makes one, the driver adds up the peer memory the *mapping* card already
-has open on *all* other cards, and compares that sum with the BAR1 size of *one* card, minus 64 MiB
-(`_nvGpuOpsDynBar1Create` in `nv_gpu_ops.c`; upstream calls it a rough early guard). With two cards that is the right
-bound. With four, each card can map at most 16 GiB - 64 MiB of the other three cards' memory together:
+**Why it happens** (builds up to `25c929e`): a check in the patched driver. Every allocation another card can reach gets
+a window in its owner's BAR1, once, however many cards use it. Before it makes one, the driver adds up the peer memory
+the *mapping* card already has open on *all* other cards, and compares that sum with the BAR1 size of *one* card, minus
+64 MiB (`_nvGpuOpsDynBar1Create` in `nv_gpu_ops.c`; upstream calls it a rough early guard). With two cards that is the
+right bound. With four, each card can map at most 16 GiB - 64 MiB of the other three cards' memory together:
 
 | Allocated on each of four cards, every card mapping every other | Each card maps | Result (outside report) |
 |---|---|---|
@@ -826,21 +1026,20 @@ bound. With four, each card can map at most 16 GiB - 64 MiB of the other three c
 | 5500-6400 MiB | 16500 MiB and more | the third card's allocation fails |
 | 8192 MiB | 16384 MiB | the second card's allocation fails |
 
-**Fix:** build from the fork at `b70b69c` or later (the guide pins a later one). With an older build, give peers access to the
-buffers they exchange, not to whole cards. llama.cpp built with NCCL, without
-`GGML_CUDA_P2P`, does that (NCCL maps only its own buffers), and the outside report then used all of the cards'
-memory. Peer access only within pairs also works. A larger BAR1 raises the limit, where the board has room for it.
-Static BAR1 is no way around it: the patched driver refuses P2P for a card with static BAR1.
+**Changed in the fork at `b70b69c`**, pinned since 2026-11-25: the count described above is now kept per other card, so
+each card can map all of every other card's memory (BAR1 is at least as large as [VRAM](glossary.md#vram-video-memory)).
+Checked on three RTX 3090s: the old build refused any allocation above 16352 MiB per card, `b70b69c` allowed 23552
+([results](results/setups.md#peer-memory-old-and-new-build)). This entry describes builds up to `25c929e`.
 
-## Two CPU sockets: P2P works, but slower than copying through host memory
+**Where it was found:** an outside report, four RTX 2080 Ti on an X79 board
+([report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)), explained from the patched
+driver's source; not reproduced here, the test rig has two slots.
 
-From an outside report by [gordan-bobic](https://github.com/gordan-bobic)
-([issue 3](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/3)): five RTX 2080 Ti 22 GB in an
-HP ProLiant DL580 Gen9 with four Xeon E7-8890 v4, each card on its own CPU root port. Explained from the driver's
-source; not reproduced here (no machine with two sockets).
+<a id="two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory"></a>
+## Two CPU sockets: P2P works, but slower than copying through system RAM
 
-**Symptom:** with builds up to `b70b69c`, `nvidia-smi topo -p2p r` shows `OK` for cards on different CPU sockets, and the
-integrity test passes byte-exact, but peer copies crawl. On links running at PCIe 3.0 x16:
+**You see:** with builds up to `b70b69c`, `nvidia-smi topo -p2p r` shows `OK` for cards on different CPU sockets, and
+the integrity test passes byte-exact, but peer copies crawl. On links running at PCIe 3.0 x16:
 
 | 4 GiB between two sockets | Time | Speed |
 |---|---|---|
@@ -848,47 +1047,28 @@ integrity test passes byte-exact, but peer copies crawl. On links running at PCI
 | a kernel writing into the other card | 14.4-18.1 s | 0.24-0.30 GB/s |
 | a kernel reading from the other card | 3.34 s | 1.3 GB/s |
 
-Copies from host memory to a card peak at a little over 12 GB/s on the same machine. A copy staged through host memory
+Copies from system RAM to a card peak at a little over 12 GB/s on the same machine. A copy staged through system RAM
 makes two such trips, and still comes out about 25 times faster than the peer writes (the reporter's estimate; the
-staged copy was not timed as one number). During peer copies nvtop and `nvidia-smi` show about
-0.24 GB/s of PCIe traffic, and the cards 100 % busy at about twice their idle power: kernels waiting on the path.
-Turning off ACS and the IOMMU together raised it to at most 0.4 GB/s. A slow pair can also make
-`p2p-check.sh --integrity` reach its time limit
-([next entry](#p2p-checksh---integrity-times-out-on-a-slow-pair-every-case-clean)).
+staged copy was not timed as one number). During peer copies nvtop and `nvidia-smi` show about 0.24 GB/s of PCIe
+traffic, and the cards 100 % busy at about twice their idle power: kernels waiting on the path. Turning off ACS and the
+IOMMU together raised it to at most 0.4 GB/s. A slow pair can also make `p2p-check.sh --integrity` reach its time limit
+([its entry](#p2p-checksh---integrity-times-out-on-a-slow-pair-every-case-clean)).
 
-**Cause:** the path between the sockets. The data crosses the link between the CPUs (QPI on these Xeons), and Intel's
-older server CPUs pass peer traffic over it very slowly. NVIDIA's own driver refuses it: for the root ports of the
-X58/5520 IOH and of the Xeon E5/E7 generations from Sandy Bridge-EP to Broadwell-EP/EX (PCI device IDs `3408`-`3411`,
-`3420`, `3421`, `3c02`-`3c0b`, `0e02`-`0e0b`, `2f01`-`2f0b`, `6f01`-`6f0b`; the report's cards sit on `6f08` and
-`6f04`), it offers no P2P between cards under two different I/O hubs, which is one per socket, and shows `TNS`
-(`_kp2pCapsGetStatusOverPcie` in `p2p_caps.c`). The Tesla P40s on a dual-socket X99
-([pascal-and-volta](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)) got exactly that from
-the stock driver. The patched driver forces P2P on for its cards, and up to `b70b69c` that skipped this check along with
-the chipset checks it has to skip for GeForce cards, so CUDA was offered the slow path.
+**What it means:** your machine has more than one CPU, and the two cards hang off different ones. Data between them has
+to cross the link between the CPUs, and on Intel's older server CPUs that is far slower than the detour through system
+RAM. The build this guide pins no longer offers P2P to such a pair: it shows `TNS` (topology not supported), and copies
+go through system RAM by themselves.
 
-How the numbers fit, as our reading and not measured here: 0.23 GB/s is one 64-byte write every 280 ns, about one round
-trip between two sockets, as if each write waited for the one before. Reads can have several requests in flight and
-got five times as far.
-
-**Fixed in the fork at `acd74cf`** (pinned since 2026-11-25): the patched driver keeps NVIDIA's check. Such a pair
-shows `TNS`, CUDA reports no peer access, copies go through host memory by themselves (the fast path on these
-machines), the kernel log gets one rate-limited `DynBar1P2P: ... peer on another Intel CPU socket (I/O hub)` line, and
-`p2p-check.sh --pairs` says `not supported` and names both root ports. NVLink pairs and cards on one socket are not
-affected. Not yet confirmed on a machine with two sockets: after the fix the reporter's `nvidia-smi topo -p2p r` shows
-the expected table, `TNS` for the nine pairs between sockets and `OK` for the NVLink pair, but NVIDIA's own driver
-shows the same table, and which of the two was loaded is not reported yet. With the pinned build the
-`peer on another Intel CPU socket` line above is the sign that it was the patched driver.
-
-**Check your machine:**
+**What to do:** first check your machine:
 
 ```bash
 nvidia-smi topo -m
 ```
 
 `SYS` between two GPUs means different sockets; `NODE`, one socket but different host bridges; `PHB`, one host bridge;
-`NV#`, an NVLink bridge. The `NUMA Affinity` column is the card's socket (one NUMA node per socket, unless the
-firmware splits sockets into several nodes). The reporter's server, three cards on three sockets and the bridged two on
-the fourth (the last column cut):
+`NV#`, an NVLink bridge. The `NUMA Affinity` column is the card's socket (one NUMA node per socket, unless the firmware
+splits sockets into several nodes). The reporter's server, three cards on three sockets and the bridged two on the
+fourth (the last column cut):
 
 ```
         GPU0    GPU1    GPU2    GPU3    GPU4    CPU Affinity    NUMA Affinity
@@ -906,81 +1086,116 @@ for d in $(lspci -D -d 10de::0300 | awk '{print $1}'); do echo "$d socket $(cat 
 ```
 
 `lspci -tv` shows the root port above each card: from Sandy Bridge-EP on, all root ports of one socket sit on one bus
-(`00`, `40`, `80`, `c0` on a four-socket machine). On the reporter's server the cards `04`, `41` and `81` sit below
-root port `03.0` of the first three buses, and `c1` and `c4` below `c0:03.0` and `c0:02.0`.
+(`00`, `40`, `80`, `c0` on a four-socket machine). On the reporter's server the cards `04`, `41` and `81` sit below root
+port `03.0` of the first three buses, and `c1` and `c4` below `c0:03.0` and `c0:02.0`.
 
-**What to do:**
+Then choose:
 
-- **Put the cards that exchange data on one socket.** The board manual's slot table says which slot hangs off which
-  CPU. Between two root ports of one socket the CPU's own I/O hub carries the traffic, and NVIDIA allows it: an outside
+- **Put the cards that exchange data on one socket.** The board manual's slot table says which slot hangs off which CPU.
+  Between two root ports of one socket the CPU's own I/O hub carries the traffic, and NVIDIA allows it: an outside
   report on a one-socket X79 measured 3.1-5.2 GB/s
-  ([turing.md](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)). One socket of a four-socket Xeon E7 has
-  not been measured: in the report the only two cards on one socket are joined by an NVLink bridge, and CUDA copies
-  between them over NVLink.
-- **Otherwise let copies go through host memory.** With the pinned build that happens by itself for these pairs. For
-  NCCL, `NCCL_P2P_LEVEL=PHB` (or `NODE`) keeps P2P inside a socket
-  ([NCCL entry](#nccl-goes-via-shm-although-cuda-offers-peer-access)).
+  ([report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)). One socket of a four-socket
+  Xeon E7 has not been measured: in the report the only two cards on one socket are joined by an NVLink bridge, and CUDA
+  copies between them over NVLink.
+- **Otherwise let copies go through system RAM.** With the pinned build that happens by itself for these pairs. For
+  NCCL, `NCCL_P2P_LEVEL=PHB` (or `NODE`) keeps P2P inside a socket ([NCCL
+  entry](#nccl-goes-via-shm-although-cuda-offers-peer-access)).
 - **To measure the slow path anyway**, set `ForceP2P=0x11` for the driver (`NVreg_RegistryDwords=ForceP2P=0x11`, in
   `EXTRA_NVIDIA_OPTS` of `contrib/config.sh` for a trial load). NVIDIA's own key then overrides the check, as in the
   stock driver. `p2p-check.sh` still skips the pair; run `contrib/integrity/p2p-integrity --pair <A> <B>` yourself.
 
-**Other servers:** Intel from Skylake-SP on (UPI) and AMD EPYC are not in NVIDIA's list, and the patched driver offers
-P2P across their sockets. Nobody has measured that with it: compare the integrity test's bandwidth line with a copy
-through host memory (`tools/staged_baseline.cu`) before you rely on it.
+**Other servers:** Intel from Skylake-SP on (UPI) and AMD EPYC are not in NVIDIA's list (below), and the patched driver
+offers P2P across their sockets. Nobody has measured that with it: compare the integrity test's bandwidth line with a
+copy through system RAM (`tools/staged_baseline.cu`) before you rely on it.
+
+**Why it happens:** the path between the sockets. The data crosses the link between the CPUs (QPI on these Xeons), and
+Intel's older server CPUs pass peer traffic over it very slowly. NVIDIA's own driver refuses it: for the root ports of
+the X58/5520 IOH and of the Xeon E5/E7 generations from Sandy Bridge-EP to Broadwell-EP/EX (PCI device IDs
+`3408`-`3411`, `3420`, `3421`, `3c02`-`3c0b`, `0e02`-`0e0b`, `2f01`-`2f0b`, `6f01`-`6f0b`; the report's cards sit on
+`6f08` and `6f04`), it offers no P2P between cards under two different I/O hubs, which is one per socket, and shows
+`TNS` (`_kp2pCapsGetStatusOverPcie` in `p2p_caps.c`). The Tesla P40s on a dual-socket X99 ([outside
+report](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)) got exactly that from the stock
+driver. The patched driver forces P2P on for its cards, and up to `b70b69c` that skipped this check along with the
+chipset checks it has to skip for GeForce cards, so CUDA was offered the slow path.
+
+How the numbers fit, as our reading and not measured here: 0.23 GB/s is one 64-byte write every 280 ns, about one round
+trip between two sockets, as if each write waited for the one before. Reads can have several requests in flight and got
+five times as far.
+
+**Fixed in the fork at `acd74cf`** (pinned since 2026-11-25): the patched driver keeps NVIDIA's check. Such a pair shows
+`TNS`, CUDA reports no peer access, copies go through system RAM by themselves (the fast path on these machines), the
+kernel log gets one rate-limited `DynBar1P2P: ... peer on another Intel CPU socket (I/O hub)` line, and `p2p-check.sh
+--pairs` says `not supported` and names both root ports. NVLink pairs and cards on one socket are not affected. Not yet
+confirmed on a machine with two sockets: after the fix the reporter's `nvidia-smi topo -p2p r` shows the expected table,
+`TNS` for the nine pairs between sockets and `OK` for the NVLink pair, but NVIDIA's own driver shows the same table, and
+which of the two was loaded is not reported yet. With the pinned build the `peer on another Intel CPU socket` line above
+is the sign that it was the patched driver.
+
+**Where it was found:** an outside report by [gordan-bobic](https://github.com/gordan-bobic) ([issue
+3](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/3)): five RTX 2080 Ti 22 GB in an HP
+ProLiant DL580 Gen9 with four Xeon E7-8890 v4, each card on its own CPU root port. Explained from the driver's source;
+not reproduced here (no machine with two sockets).
 
 ## After the integrity test a card stays in P2 at full clocks
 
-From an outside report ([boards.md](results/outside-reports.md#outside-report-rtx-3080-ti--rtx-3090-on-a-huananzhi-x99-qd3)), not seen here: on three RTX
-3090s on an AMD X570 (2026-11-28) all three were back in `P8` after the full integrity test.
+**You see:** the integrity test passes, but afterwards one card does not go back to idle. `nvidia-smi` shows it in `P2`
+at about 165 W, 1695 MHz graphics and 9501 MHz memory, 0 % use, no CUDA process left, `BAR1 Used` back at 1 MiB, while
+the other card returns to `P8` (about 18 W). `nvidia-smi -q -d PERFORMANCE,CLOCK,POWER` gives `Idle: Active` as the
+clocks event reason and `Unknown Error` for the maximum clocks; the fan field showed `ERR!` at first. In the report it
+was the RTX 3090 on PCIe 3.0 x16; the RTX 3080 Ti on x4 went back to idle.
 
-**Symptom:** the integrity test passes, but afterwards one card does not go back to idle. `nvidia-smi` shows it in
-`P2` at about 165 W, 1695 MHz graphics and 9501 MHz memory, 0 % use, no CUDA process left, `BAR1 Used` back at 1 MiB,
-while the other card returns to `P8` (about 18 W). `nvidia-smi -q -d PERFORMANCE,CLOCK,POWER` gives `Idle: Active` as
-the clocks event reason and `Unknown Error` for the maximum clocks; the fan field showed `ERR!` at first. In the report
-it was the RTX 3090 on PCIe 3.0 x16; the RTX 3080 Ti on x4 went back to idle.
+**What it means:** the card is stuck at full clocks with nothing running on it. A card left in `P2` with 0 % use draws
+over 150 W more than at idle; in the report only a reboot ended it.
 
-**Did not help:** unloading `nvidia_uvm` (`sudo modprobe -r nvidia_uvm`), and `sudo nvidia-smi -i 1 -rmc` (resets the
-memory clocks; it succeeded and changed nothing).
-
-**Fix:** a reboot; both cards then idled in `P8` at 6.6 and 8.4 W. The cause is not known. Not tried: reloading the
-whole driver, or a GPU reset (`nvidia-smi -r`). Check your cards after the integrity test:
+**What to do:** a reboot; both cards then idled in `P8` at 6.6 and 8.4 W. Check your cards after the integrity test:
 
 ```bash
 nvidia-smi --query-gpu=index,pstate,power.draw,utilization.gpu --format=csv
 ```
 
-A card left in `P2` with 0 % use draws over 150 W more than at idle; in the report only a reboot ended it.
+**Did not help:** unloading `nvidia_uvm` (`sudo modprobe -r nvidia_uvm`), and `sudo nvidia-smi -i 1 -rmc` (resets the
+memory clocks; it succeeded and changed nothing). Not tried: reloading the whole driver, or a GPU reset (`nvidia-smi
+-r`).
+
+**Why it happens:** the cause is not known.
+
+**Where it was found:** an outside report ([RTX 3080 Ti + RTX 3090 on a Huananzhi
+X99-QD3](results/outside-reports.md#outside-report-rtx-3080-ti--rtx-3090-on-a-huananzhi-x99-qd3)), not seen here: on
+three RTX 3090s on an AMD X570 (2026-11-28) all three were back in `P8` after the full integrity test.
 
 ## `p2p-check.sh --integrity` times out on a slow pair, every case clean
 
-From the same outside report.
+**You see:** on a slow pair, such as [two cards on two CPU
+sockets](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-system-ram), `p2p-check.sh --integrity` ends in
+`FAIL integrity <A> <B>: timed out (hung peer transfer?...)` and `STOPPED after the timeout: the GPUs may be wedged`,
+although every case that ran was byte-exact and the kernel log is clean. In the report it stopped at case 246 of 252.
 
-**Symptom:** on a slow pair (above), `p2p-check.sh --integrity` ends in `FAIL integrity <A> <B>: timed out (hung peer
-transfer?...)` and `STOPPED after the timeout: the GPUs may be wedged`, although every case that ran was byte-exact and
-the kernel log is clean. In the report it stopped at case 246 of 252.
+**What it means:** the test ran out of time on a pair that is slow. Nothing hung, and no data was wrong.
 
-**Cause:** the time limit for the whole pair, 1200 s plus `--max-mib`/2 seconds (3248 s at the default 4096 MiB), is
-for pairs that move several GB/s. At 0.23 GB/s the 4 GiB cases alone take longer.
+**What to do:** run it again with a larger limit, for example
+
+```bash
+sudo INTEGRITY_TIMEOUT=7200 contrib/p2p-check.sh --integrity
+```
+
+(7200 s was enough in the report). Then compare the pair's bandwidth with copies through system RAM: a pair this slow is
+better off without P2P.
+
+**Why it happens:** the time limit for the whole pair, 1200 s plus `--max-mib`/2 seconds (3248 s at the default 4096
+MiB), is for pairs that move several GB/s. At 0.23 GB/s the 4 GiB cases alone take longer.
 
 **Fixed in the fork at `d8f11e2`** (pinned since 2026-11-25): when the limit for the whole pair is reached but every
 complete case was byte-exact, no single transfer went over its own limit and the kernel log has no new events, the
 script says `FAIL integrity <A> <B>: incomplete ... a slow peer path, not a hung one`, prints a larger limit estimated
 from the cases done, and tests the next pair. A real hang still stops the run.
 
-**Fix:** run it again with a larger limit, for example
-
-```bash
-sudo INTEGRITY_TIMEOUT=7200 contrib/p2p-check.sh --integrity
-```
-
-(7200 s was enough in the report). Then compare the pair's bandwidth with copies through host memory: a pair this slow
-is better off without P2P.
+**Where it was found:** the outside report with five RTX 2080 Ti 22 GB on a four-socket server
+([report](results/outside-reports.md#outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server)), the same one as
+the two-socket entry.
 
 ## Kernel log: `DynBar1P2P: ... BAR1 is smaller than VRAM; BAR1 P2P not advertised`
 
-From the same outside report; explained from the driver's source.
-
-**Symptom:** the kernel log has lines like
+**You see:** the kernel log has lines like
 
 ```
 NVRM: dynBar1P2PLogRefusal: DynBar1P2P: GPU 0000:81:00: BAR1 is smaller than VRAM; BAR1 P2P not advertised for pair GPU2 <-> GPU3
@@ -988,19 +1203,10 @@ NVRM: dynBar1P2PLogRefusal: DynBar1P2P: GPU 0000:81:00: BAR1 is smaller than VRA
 
 and the pairs with that card get no peer access.
 
-**Cause:** at that boot the card's memory window (BAR1) was smaller than its memory. The patched driver needs a window
-at least as large as the memory, so it refuses P2P for every pair with that card, on purpose: CUDA then reports no
-peer access and copies through host memory, instead of offering a peer access that would fail at the first copy. On
-Turing the window is grown at every boot by geforce-bar1-resize; a boot where it did not run before the driver loaded,
-or failed for that card, leaves the 256 MB window the card starts with. The address is the card with the small window;
-`GPU2 <-> GPU3` are the driver's internal numbers for the pair.
+**What it means:** when the driver loaded, that card's memory window (BAR1) was smaller than its memory, so the patched
+driver offers no P2P with it. Copies still work, through system RAM.
 
-The patched driver logs refusals only, at most 10 lines in 5 seconds; a pair that gets P2P adds nothing to the log.
-With the pinned build, a pair on two Intel CPU sockets of the older generations is refused before this check, with the
-`peer on another Intel CPU socket` line ([above](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory)),
-so for such pairs this line comes only from older builds.
-
-**Check** each card's window:
+**What to do:** check each card's window:
 
 ```bash
 for d in $(lspci -D -d 10de::0300 | awk '{print $1}'); do echo "$d $(sudo lspci -vv -s $d | grep -oE 'Region 1:.*')"; done
@@ -1012,43 +1218,67 @@ and whether the resize ran at this boot:
 journalctl -b -u geforce-bar1-resize --no-pager -o cat | grep 'armed and resized'
 ```
 
-**Fix:** get the window grown before the driver loads: on Turing, the boot install
-([procedure step 16](procedure.md#16-boot-install-make-it-survive-a-reboot)) and a reboot, then the check in
-[turing.md T3](turing.md#t3-reboot-and-check-the-windows). Each `Region 1` must be at least the card's memory.
+Then get the window grown before the driver loads: on RTX 20 and GTX 16 cards (Turing), the boot install ([procedure
+step 16](procedure.md#16-boot-install-make-it-survive-a-reboot)) and a reboot, then the check in [turing.md
+T3](turing.md#t3-reboot-and-check-the-windows). Each `Region 1` must be at least the card's memory.
+
+**Why it happens:** at that boot the card's memory window (BAR1) was smaller than its memory. The patched driver needs a
+window at least as large as the memory, so it refuses P2P for every pair with that card, on purpose: CUDA then reports
+no peer access and copies through system RAM, instead of offering a peer access that would fail at the first copy. On
+Turing the window is grown at every boot by geforce-bar1-resize; a boot where it did not run before the driver loaded,
+or failed for that card, leaves the 256 MB window the card starts with. The address is the card with the small window;
+`GPU2 <-> GPU3` are the driver's internal numbers for the pair.
+
+The patched driver logs refusals only, at most 10 lines in 5 seconds; a pair that gets P2P adds nothing to the log. With
+the pinned build, a pair on two Intel CPU sockets of the older generations is refused before this check, with the `peer
+on another Intel CPU socket` line ([two CPU
+sockets](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-system-ram)), so for such pairs this line comes only
+from older builds.
+
+**Where it was found:** the outside report with five RTX 2080 Ti 22 GB on a four-socket server
+([report](results/outside-reports.md#outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server)); explained from the
+driver's source.
 
 ## NCCL over P2P: on AMD CPU lanes, faster when the cards read (`NCCL_P2P_READ_ENABLE=1`)
 
-From the three RTX 3090s on an AMD X570 board ([three-cards.md](three-cards.md)), 2026-11-29, NCCL 2.32.6 with the
-patched driver, one process per card; not a fault, a setting that was worth having there.
+**You see:** P2P works and NCCL goes `via P2P/CUMEM` (or `via P2P/direct pointer` in one process), but large all-reduces
+between two cards on CPU lanes run no faster than the cards can write into each other: 8.9 GB/s (busbw) on two RTX 3090s
+at PCIe 4.0 x8, where reading across measured about 25 % faster than writing.
 
-**Symptom:** P2P works and NCCL goes `via P2P/CUMEM` (or `via P2P/direct pointer` in one process), but large
-all-reduces between two cards on CPU lanes run no faster than the cards can write into each other: 8.9 GB/s (busbw) on
-two RTX 3090s at PCIe 4.0 x8, where reading across measured about 25 % faster than writing.
+**What it means:** this is not a fault. It is a setting that was worth having on one board: with it NCCL has each card
+read from the other, which was faster there than writing.
 
-**Cause:** over PCIe NCCL's P2P transport has the sending GPU write into the receiver's buffer; it lets the receiver
-read from the sender's buffer instead only over NVLink (`ncclTopoCheckP2p`, `src/graph/paths.cc`). On this board reads
-between two CPU root ports were faster than writes; through the X570's chipset they were much slower.
-
-**Fix**, for cards on CPU lanes only (no chipset or PCIe switch between a card and the CPU):
+**What to do**, for cards on CPU lanes only (no chipset or PCIe switch between a card and the CPU):
 
 ```bash
 export NCCL_P2P_READ_ENABLE=1
 ```
 
 The `via` lines then end in `/read` (`via P2P/CUMEM/read`). The NCCL inside PyTorch and vLLM reads the same variable.
-Two RTX 3090s on CPU lanes, the same driver load, two runs each:
+
+**Not through a chipset**: with one card behind the X570's chipset the same variable made large all-reduces 43 % slower
+(3.52-3.63 against 6.26-6.32 GB/s), and it applies to every pair of a job, so with a mixed set of cards leave it off (or
+compare with your own sizes first: [benchmarks](benchmarks.md#4-nccl-and-nccl-tests)).
+
+**What it gained:** two RTX 3090s on CPU lanes, the same driver load, two runs each:
 
 | | NCCL's default (writes) | `NCCL_P2P_READ_ENABLE=1` |
 |---|---|---|
-| all-reduce 1 MiB, µs | 140.7-142.1 | 122.5-123.0 |
-| all-reduce 64 / 256 MiB, GB/s (busbw) | 8.86-8.88 / 8.86-8.89 | 10.49-10.52 / 10.54-10.55 |
-| vLLM 0.34, Qwen2.5-1.5B, tensor parallel 2: prompt tokens/s | 23,555-23,604 | 25,124-25,162 (+6.6 %) |
+| vLLM 0.34, Qwen2.5-1.5B, [tensor parallel](glossary.md#tensor-parallel-tensor-split-layer-split) 2: prompt tokens/s | 23,555-23,604 | 25,124-25,162 (+6.6 %) |
 | the same: generating, 32 streams / one stream | 5,114-5,137 / 262.8-264.1 | 5,156-5,168 / 263.3-266.5 |
 | GPT training (PyTorch DDP, 350M / 760M parameters), tokens/s | 20,781-20,868 / 10,318-10,325 | 21,980-22,035 / 10,955-10,956 (+5.7 / +6.1 %) |
+| all-reduce 64 / 256 MiB, GB/s (busbw) | 8.86-8.88 / 8.86-8.89 | 10.49-10.52 / 10.54-10.55 |
+| all-reduce 1 MiB, µs | 140.7-142.1 | 122.5-123.0 |
 
-Every result checked, answers and weights the same. **Not through a chipset**: with one card behind the X570's chipset
-the same variable made large all-reduces 43 % slower (3.52-3.63 against 6.26-6.32 GB/s), and it applies to every pair
-of a job, so with a mixed set of cards leave it off (or compare with your own sizes first:
-[benchmarks](benchmarks.md#4-nccl-and-nccl-tests)). Tested on this one board only (Ryzen 9 5900X); an Intel board or
-another AMD chipset may behave differently. VRAMShare's NCCL fork reaches the same on such a pair by choosing to read
-by itself, only where its check measured reading faster ([its nccl.md](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)).
+Every result checked, answers and weights the same.
+
+**Why it happens:** over PCIe NCCL's P2P transport has the sending GPU write into the receiver's buffer; it lets the
+receiver read from the sender's buffer instead only over NVLink (`ncclTopoCheckP2p`, `src/graph/paths.cc`). On this
+board reads between two CPU root ports were faster than writes; through the X570's chipset they were much slower.
+
+**Where it was found:** on the three RTX 3090s on an AMD X570 board ([three-cards.md](three-cards.md)), 2026-11-29, NCCL
+2.32.6 with the patched driver, [one process per card](glossary.md#one-process-for-all-cards-or-one-process-per-card).
+Tested on this one board only (Ryzen 9 5900X); an Intel board or another AMD chipset may behave differently. VRAMShare's
+NCCL fork reaches the same on such a pair by choosing to read by itself, only where its check measured reading faster
+([its
+nccl.md](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)).

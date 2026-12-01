@@ -1,11 +1,26 @@
 # Results
 
-Every measurement behind the guides, with the machine and the date.
+- **What you find here:** every measurement behind the guides, with the machine and the date. Successes and failures
+  both.
+- **In short:** with one model split across the cards, llama.cpp read prompts from 5 % to 3.2 times faster with P2P
+  than through system RAM, depending on how many cards there are and which slots they sit in. Generation gained
+  less: up to 7 % on RTX 3090s. vLLM ranged from slower to 32 % faster, and layer split gained nothing. The integrity
+  test compares every byte, and it passed on every setup marked verified.
+- **Who it is for:** you own cards or a board like the ones measured and want to know what to expect, or you want to
+  check the number behind a claim.
 
-- [setups.md](setups.md): the Turing pair, two generations, three RTX 3090s
-- [outside-reports.md](outside-reports.md): what readers measured on their own machines
-- [test-rig-session.md](test-rig-session.md): what was done on the test rig, in order
-- [benchmarks.md](../benchmarks.md) and [benchmarks/vllm](../../benchmarks/vllm/README.md): NVIDIA's tools and vLLM, P2P off against on
+## Where to look
+
+| You want | Page |
+|---|---|
+| A machine like yours, measured by a reader | [outside-reports.md](outside-reports.md): what readers measured on their own machines |
+| Our own machines, by kind of cards | [setups.md](setups.md): the Turing pair, two generations, three RTX 3090s |
+| llama.cpp across several cards | [llama-cpp.md](../llama-cpp.md) and [three-cards.md](../three-cards.md#results) |
+| The data exchange itself, P2P off against on | [benchmarks.md](../benchmarks.md) and [benchmarks/vllm](../../benchmarks/vllm/README.md): NVIDIA's tools and vLLM, P2P off against on |
+| What was done on the test rig, in order | [test-rig-session.md](test-rig-session.md): what was done on the test rig, in order |
+| A yes or no for your cards, or for your board | [compatibility.md](../compatibility.md), [boards.md](../boards.md) |
+
+To add your own machine, working or not: [outside-reports.md](outside-reports.md).
 
 ### What P2P changed on that rig
 
@@ -39,71 +54,97 @@ both cards on CPU lanes they are several times higher. Full numbers and how to m
 
 ## Status of each step
 
+How each step of [the procedure](../procedure.md) was verified.
+
 | Steps | Status |
 |---|---|
 | 1-16 (driver, CUDA, build from the fork, trial load, integrity test, boot install, reboot) | **Verified 2026-11-23, twice.** First on the original test rig (installed as 24.04, upgraded to 26.04). Then on the same machine **freshly installed with Ubuntu 26.04.1**, as a blind run: a reader with only this repository followed the steps in order. That run found two gaps, both fixed in this version: `git` was missing in step 6, and the initramfs needed step 16a. In both runs the integrity test passed (264 cases, 1.4 TiB byte-exact), and P2P came up by itself after every reboot, including with Ubuntu's default udev rules and `nvidia-persistenced`. |
-| 4b (BAR1 with geforce-bar1-resize, every card) | The same commands as [turing.md](../turing.md) T1-T3, verified at boot with two Turing cards on the test rig; on RTX 3090s whose vBIOS stops at 256 MB run once by hand on another machine ([three-cards.md](../three-cards.md#bar1-on-cards-without-resizable-bar)), and at boot in outside reports ([boards.md](outside-reports.md#outside-reports-rtx-30-pairs-on-two-huananzhi-x99-boards)). Step 4b as written ran on the test rig on 2026-11-28 with a Zotac RTX 3080 12 GB behind the chipset (Re-Size BAR Support off in the BIOS): 256 MB at boot, 16 GB after the reboot, also through the forced `0x610` route; the driver started on it, 0 Xid. The same day on an RTX 4080 SUPER (Ada) on another machine, on a CPU slot, Re-Size BAR Support off: 256 MB at boot, 16 GB after the reboot by the plain resize, the driver started on it; `0x610` run by hand on it also gave 16, 32 and 64 GiB ([the fork's hardware.md](https://github.com/Cinderella-Man/geforce-bar1-resize/blob/main/docs/hardware.md#ada-0x610-on-an-rtx-4080-super-ad103)). |
-| 17-18 (updates, rollback) | Taken from the upstream scripts and README. Not run yet. |
+| 4b (BAR1 with geforce-bar1-resize, every card) | The same commands as [turing.md](../turing.md) T1-T3, verified at boot with two Turing cards on the test rig; on RTX 3090s whose vBIOS stops at 256 MB run once by hand on another machine ([three-cards.md](../three-cards.md#bar1-on-cards-without-resizable-bar)), and at boot in outside reports ([the reports](outside-reports.md#outside-reports-rtx-30-pairs-on-two-huananzhi-x99-boards)). Step 4b as written ran on the test rig on 2026-11-28 with a Zotac RTX 3080 12 GB behind the chipset (Re-Size BAR Support off in the BIOS): 256 MB at boot, 16 GB after the reboot, also through the forced `0x610` route; the driver started on it, 0 Xid. The same day on an RTX 4080 SUPER (Ada) on another machine, on a CPU slot, Re-Size BAR Support off: 256 MB at boot, 16 GB after the reboot by the plain resize, the driver started on it; `0x610` run by hand on it also gave 16, 32 and 64 GiB ([the fork's hardware.md](https://github.com/Cinderella-Man/geforce-bar1-resize/blob/main/docs/hardware.md#ada-0x610-on-an-rtx-4080-super-ad103)). |
+| 17-18 (updates, rollback) | Taken from the upstream scripts and README. Step 17 verified for a new kernel on 2026-11-30 (three RTX 3090s, a second installed kernel standing in; a real kernel update through apt was not run). Step 18 run with `--live` back to stock on 2026-11-28. |
 
-The fork's pin has moved since those runs: to `25c929e` (an opt-in driver key, off unless set) and, on 2026-11-25, to
-`b70b69c` (two fixes from an outside report, [step 9](../procedure.md#9-what-the-fork-changes-compared-to-upstream-nothing-to-do)),
-tested on three RTX 3090s on another machine as a trial load ([three-cards.md](../three-cards.md)), and then to `d8f11e2`
-(two more from a second outside report: cards on two Intel CPU sockets are refused as in NVIDIA's own driver, and the
-integrity test tells a slow pair from a hung one), and on 2026-11-28 to `9f80306` (`p2p-check.sh` without `--integrity`
-ends in `SETUP OK, DATA NOT CHECKED` instead of `ALL PASS`; text only, checked with the fork's stand-in tests), and then
-to `4361112` (cards on two root ports of an Intel desktop or laptop CPU are refused: such a CPU does not route peer
-reads; the GA102 cards with passing integrity tests are verified; the original repository's compatibility reports).
-`e067c4a`'s driver change has run on an AMD board only, where it changes nothing (no pair refused, below); its Intel
-desktop and laptop path has not run on a GPU.
-Then to `85929ec` (scripts and the integrity test only: a boot install that works on Debian's kernel versions, checks
-that the next boot loads it, and the values a failed transfer read). **Run at this pin on 2026-11-28** on three RTX
-3090s on another machine (AMD X570, one card behind the chipset, kernel 7.0.0-44, kmod 34.2), everything but the
-reboot: steps 8-14 (the trial load, `topo -p2p r` `OK` on all three pairs, 0 pairs refused, the integrity test `ALL
-PASS` on all three pairs, 264 cases each), then step 16b (`/etc/depmod.d/p2p.conf` with the anchored kernel field,
-every module resolving to `updates/p2p`, `p2p-check.sh`'s new check passing), every module unloaded and loaded again by
-`modprobe` from the install (our build, with its options; `ALL PASS` again), and step 18 with `--live` back to stock.
-`acd74cf`'s driver change compiles and has not run on a GPU; with the cards on one socket it changes nothing. The whole
-procedure has not been re-run with this pin. **On 2026-11-30 the same machine took this build for good**, with
-VRAMShare's `nvidia-drm` change in it ([16c](../procedure.md#16c-vramshare-too-one-build-one-install)): the integrity test `ALL PASS` on
-all three pairs, the boot install and a reboot (geforce-bar1-resize at boot, the build loaded once, `p2p-check.sh`
-`SETUP OK`). Then to `13533a2` (scripts only: the verified cards are named by their device id, where every one was
-called "RTX 3080 20GB"; `p2p-install.sh` warns when installed 615 packages are not held; shellcheck 0.11 clean). Checked
-with the fork's stand-in tests (34 cases pass, run as a normal user) and its preflight on the three-card machine
-(`RTX 3090` for each card, `the 22 installed 615 packages are held`); the driver code is `85929ec`'s.
+### What ran at each pin of the fork
+
+The guide pins one commit of the patched driver's fork. The pin has moved since the runs above. Each move, with what
+ran at it:
+
+- **`25c929e`**: an opt-in driver key, off unless set.
+- **`b70b69c`**, on 2026-11-25: two fixes from an outside report
+  ([step 9](../procedure.md#9-what-the-fork-changes-compared-to-upstream-nothing-to-do)), tested on three RTX 3090s on
+  another machine as a trial load ([three-cards.md](../three-cards.md)).
+- **`d8f11e2`**: two more from a second outside report. Cards on two Intel CPU sockets are refused as in NVIDIA's own
+  driver, and the integrity test tells a slow pair from a hung one. `acd74cf`'s driver change compiles and has not run
+  on a GPU; with the cards on one socket it changes nothing.
+- **`9f80306`**, on 2026-11-28: `p2p-check.sh` without `--integrity` ends in `SETUP OK, DATA NOT CHECKED` instead of
+  `ALL PASS`; text only, checked with the fork's stand-in tests.
+- **`4361112`**: cards on two root ports of an Intel desktop or laptop CPU are refused, because such a CPU does not
+  route peer reads; the GA102 cards with passing integrity tests are verified; the original repository's compatibility
+  reports. `e067c4a`'s driver change has run on an AMD board only, where it changes nothing (no pair refused, below);
+  its Intel desktop and laptop path has not run on a GPU.
+- **`85929ec`**: scripts and the integrity test only. A boot install that works on Debian's kernel versions, checks
+  that the next boot loads it, and the values a failed transfer read. **Run at this pin on 2026-11-28** on three RTX
+  3090s on another machine (AMD X570, one card behind the chipset, kernel 7.0.0-44, kmod 34.2), everything but the
+  reboot: steps 8-14 (the trial load, `topo -p2p r` `OK` on all three pairs, 0 pairs refused, the integrity test `ALL
+  PASS` on all three pairs, 264 cases each), then step 16b (`/etc/depmod.d/p2p.conf` with the anchored kernel field,
+  every module resolving to `updates/p2p`, `p2p-check.sh`'s new check passing), every module unloaded and loaded again by
+  `modprobe` from the install (our build, with its options; `ALL PASS` again), and step 18 with `--live` back to stock.
+  The whole procedure has not been re-run with this pin. **On 2026-11-30 the same machine took this build for good**,
+  with VRAMShare's `nvidia-drm` change in it ([16c](../procedure.md#16c-vramshare-too-one-build-one-install)): the
+  integrity test `ALL PASS` on all three pairs, the boot install and a reboot (geforce-bar1-resize at boot, the build
+  loaded once, `p2p-check.sh` `SETUP OK`).
+- **`13533a2`**: scripts only. The verified cards are named by their device id, where every one was called "RTX 3080
+  20GB"; `p2p-install.sh` warns when installed 615 packages are not held; shellcheck 0.11 clean. Checked with the
+  fork's stand-in tests (34 cases pass, run as a normal user) and its preflight on the three-card machine (`RTX 3090`
+  for each card, `the 22 installed 615 packages are held`); the driver code is `85929ec`'s.
 
 <a id="drmshares-nccl-fork-against-p2p"></a>
 ## VRAMShare's NCCL fork against P2P
 
 From the [README](../../README.md#when-p2p-is-not-possible-vramshare)'s comparison; the measurements are in VRAMShare's repository.
 
-Use P2P whenever your pair has a route in the table above: it works for every CUDA program (NCCL, PyTorch, vLLM) and
-needs no change to them (on an Intel CPU, NCCL needs one variable,
-[`NCCL_P2P_LEVEL=PHB`](../troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access); with every card on
-CPU lanes, [`NCCL_P2P_READ_ENABLE=1`](../troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1) makes it faster). For the cases below, where no P2P route exists or none fits, the companion repository
-**[VRAMShare](https://github.com/Cinderella-Man/vramshare)** (formerly Hidden GEM; experimental, like everything in it) shares video memory between the two cards instead: one opt-in option in `nvidia-drm` on
-NVIDIA's own driver (580, 595 or 615), no patched driver and no patched `libcuda`. It is **not P2P**: only Vulkan
-programs can use it, and llama.cpp can, for one model split across both cards. CUDA programs keep going through host
-RAM, unless they talk through VRAMShare's NCCL fork ([nccl.md](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md)),
-which since 2026-11-29 also serves programs with one process per GPU (PyTorch DDP, vLLM). Where a P2P route exists,
-take it: it needs no fork and is the fastest on small transfers (an LLM writing its answer). On large transfers the
-fork came close to real P2P when writing into the other card (94-99 % on three RTX 3090s), and between two RTX 3090s
-on CPU lanes, where it chooses to read from the other card instead, it passed P2P: 107 % on vLLM's prompts, 103-104 %
-in GPT training, 95-98 % writing the answer
-([read or write mode](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#read-or-write-mode-chosen-by-the-fork)).
-Stock NCCL over P2P gets the same there by reading too: `NCCL_P2P_READ_ENABLE=1`, for cards on CPU lanes only
-([troubleshooting](../troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
+**Use P2P whenever your pair has a route**: it works for every CUDA program (NCCL, PyTorch, vLLM) and needs no change
+to them. On an Intel CPU, NCCL needs one variable,
+[`NCCL_P2P_LEVEL=PHB`](../troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access). With every card on
+CPU lanes, [`NCCL_P2P_READ_ENABLE=1`](../troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)
+makes it faster.
+
+Where no P2P route exists or none fits, the companion repository
+**[VRAMShare](https://github.com/Cinderella-Man/vramshare)** (experimental, like everything in it) shares video memory
+between the two cards instead: one opt-in option in `nvidia-drm` on NVIDIA's own driver (580, 595 or 615), no patched
+driver and no patched `libcuda`. It is **not P2P**. Vulkan programs use it directly, and llama.cpp can, for one model
+split across both cards. CUDA programs reach it through VRAMShare's NCCL fork
+([nccl.md](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md)), which since 2026-11-29 also serves
+programs with one process per GPU (PyTorch DDP, vLLM); without the fork they keep going through system RAM.
+
+How the two compare where both run:
+
+- P2P needs no fork and is the fastest on small transfers (an LLM writing its answer).
+- On large transfers the fork came close to real P2P when writing into the other card (94-99 % on three RTX 3090s).
+- Between two RTX 3090s on CPU lanes, where it chooses to read from the other card instead, it passed P2P: 107 % on
+  vLLM's prompts, 103-104 % in GPT training, 95-98 % writing the answer
+  ([read or write mode](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#read-or-write-mode-chosen-by-the-fork)).
+- Stock NCCL over P2P gets the same there by reading too: `NCCL_P2P_READ_ENABLE=1`, for cards on CPU lanes only
+  ([troubleshooting](../troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
 
 ## Where each troubleshooting entry came from
 
-Every problem in [troubleshooting](../troubleshooting.md) came up in this order, on the test rig unless noted. The `static BAR1` and initramfs entries showed
-up only on a fresh Ubuntu 26.04 install, the two `Turing:` entries only with Turing cards ([turing.md](../turing.md)), the
-`IO_PAGE_FAULT` entry on a machine with two Tesla V100s ([pascal-and-volta.md](../pascal-and-volta.md); its Intel form,
-`DMAR`, in an outside report with Tesla P40s), and the machine reset with vLLM on the Turing pair, two different chips
-([benchmarks/vllm](../../benchmarks/vllm/README.md)). The next two entries come from outside reports on Intel boards:
-reads returning `0xffffffff`, and NCCL not using P2P (checked on the test rig). The four after them come from an
-outside report with four RTX 2080 Ti on an Intel X79 board: the board's 64-bit window, leftovers of Ubuntu's prebuilt
-modules, settings the driver swap drops, and memory with three or more cards. The last three, P2P between two CPU
-sockets, the integrity test's time limit and the driver's log line for a card whose window was not grown, come from an
-outside report with five RTX 2080 Ti on a four-socket server. The entry on `zz-vramshare.conf` is VRAMShare's own boot
-install meeting this guide's: the two installs refuse each other. The last entry, NCCL reading instead of writing
-over P2P, comes from the three RTX 3090s on an X570 ([three-cards.md](../three-cards.md)).
+Every entry in [troubleshooting](../troubleshooting.md) says where it was found. The entries stand in the order they
+came up, on the test rig unless noted. By source:
+
+- **The test rig.** The `static BAR1` and initramfs entries showed up only on a fresh Ubuntu 26.04 install. The two
+  `Turing:` entries showed up only with Turing cards ([turing.md](../turing.md)). The machine reset came with vLLM on
+  the Turing pair, two different chips ([benchmarks/vllm](../../benchmarks/vllm/README.md)). `invalid device ordinal`
+  came from a display card on a mining riser that failed to start.
+- **A machine with two Tesla V100s**: the `IO_PAGE_FAULT` entry ([pascal-and-volta.md](../pascal-and-volta.md)); its
+  Intel form, `DMAR`, from an outside report with Tesla P40s.
+- **Outside reports on Intel boards**: reads returning `0xffffffff`, and NCCL not using P2P (checked on the test rig).
+- **An outside report with four RTX 2080 Ti on an Intel X79 board**: the board's 64-bit window, leftovers of Ubuntu's
+  prebuilt modules, settings the driver swap drops, and memory with three or more cards.
+- **An outside report with five RTX 2080 Ti on a four-socket server**: P2P between two CPU sockets, the integrity
+  test's time limit and the driver's log line for a card whose window was not grown.
+- **Other outside reports**: `OK` with nothing arriving between two cards behind one chipset, an RTX 50 card with
+  16 GB whose copies lose their data, a card that stays in P2 after the integrity test, and other modprobe.d lines
+  that stop `p2p-install.sh`.
+- **VRAMShare's boot install meeting this guide's**: the entry on `zz-vramshare.conf`. The two installs refuse each
+  other.
+- **The three RTX 3090s on an X570** ([three-cards.md](../three-cards.md)): the last entry, NCCL reading instead of
+  writing over P2P.
