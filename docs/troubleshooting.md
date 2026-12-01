@@ -26,7 +26,7 @@ Each entry has its symptom, its cause and the fix. Where each one came from: [re
 - [`p2p-check.sh --pairs` says `untested ... static BAR1 ... (no RMForceStaticBar1=0 ...)`](#p2p-checksh---pairs-says-untested--static-bar1--no-rmforcestaticbar10-)
 - [`p2p-install.sh` refuses: `ABORT: the initramfs carries an nvidia module`](#p2p-installsh-refuses-abort-the-initramfs-carries-an-nvidia-module)
 - [`p2p-install.sh` refuses: other modprobe.d lines "set the options this install owns, or hook nvidia"](#p2p-installsh-refuses-other-modprobed-lines-set-the-options-this-install-owns-or-hook-nvidia)
-- [`p2p-install.sh` refuses: `/etc/depmod.d/zz-drmshare.conf` overrides `nvidia-drm`](#p2p-installsh-refuses-etcdepmoddzz-drmshareconf-overrides-nvidia-drm)
+- [`p2p-install.sh` refuses: `/etc/depmod.d/zz-vramshare.conf` overrides `nvidia-drm`](#p2p-installsh-refuses-etcdepmoddzz-vramshareconf-overrides-nvidia-drm)
 
 **Turing cards**
 
@@ -351,30 +351,31 @@ before changing anything.
 service and its `install nvidia` line, then run step 16b. Or keep your own setup and stay on the live load
 ([step 13](procedure.md#13-trial-load-nothing-is-installed-a-reboot-returns-to-stock)), as that report did: a reboot returns to the stock driver.
 
-## `p2p-install.sh` refuses: `/etc/depmod.d/zz-drmshare.conf` overrides `nvidia-drm`
+<a id="p2p-installsh-refuses-etcdepmoddzz-drmshareconf-overrides-nvidia-drm"></a>
+## `p2p-install.sh` refuses: `/etc/depmod.d/zz-vramshare.conf` overrides `nvidia-drm`
 
 **Symptom:** the boot install ([procedure step 16b](procedure.md#16b-install-and-reboot)) stops in its preflight with
 `ABORT: these depmod.d lines are read after /etc/depmod.d/p2p.conf and override the same modules for <kernel>` and
-names a line like `/etc/depmod.d/zz-drmshare.conf:4: override nvidia-drm ^7[.]0[.]0-44-generic$ updates/drmshare`.
+names a line like `/etc/depmod.d/zz-vramshare.conf:4: override nvidia-drm ^7[.]0[.]0-44-generic$ updates/vramshare`.
 Or, the other way round, `p2p-check.sh` FAILs with `modprobe resolves nvidia-drm to
-/lib/modules/<kernel>/updates/drmshare/nvidia-drm.ko, not the boot install`.
+/lib/modules/<kernel>/updates/vramshare/nvidia-drm.ko, not the boot install`.
 
-**Cause:** [DRMShare](https://github.com/Cinderella-Man/drmshare)'s boot install is on this machine. Its
-`scripts/drmshare-boot install` loads DRMShare's own `nvidia-drm` at every boot (memory sharing through a dma-buf for
+**Cause:** [VRAMShare](https://github.com/Cinderella-Man/vramshare)'s boot install is on this machine. Its
+`scripts/vramshare-boot install` loads VRAMShare's own `nvidia-drm` at every boot (memory sharing through a dma-buf for
 Vulkan and its NCCL fork, not CUDA P2P), through that override line, in a file named to be read after `p2p.conf`. Both
-installs would then own `nvidia-drm`. The two together were tested only by hand, loaded live (DRMShare's
-[nccl.md](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)),
-never as boot installs, so each tool refuses the other: `drmshare-boot install` refuses when this guide's boot install owns the driver, and the `p2p-check.sh`
-FAIL comes only from installing DRMShare's anyway (its `--with-p2p` option).
+installs would then own `nvidia-drm`. The two together were tested only by hand, loaded live (VRAMShare's
+[nccl.md](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)),
+never as boot installs, so each tool refuses the other: `vramshare-boot install` refuses when this guide's boot install owns the driver, and the `p2p-check.sh`
+FAIL comes only from installing VRAMShare's anyway (its `--with-p2p` option).
 
-**Fix:** keep one. For this guide's P2P, remove DRMShare's boot install, then run step 16b and reboot:
+**Fix:** keep one. For this guide's P2P, remove VRAMShare's boot install, then run step 16b and reboot:
 
 ```bash
-sudo drmshare-boot uninstall --yes
+sudo vramshare-boot uninstall --yes
 ```
 
-It moves its module, its depmod.d and modprobe.d files and its hooks to `/var/backups/drmshare/`, and runs `depmod`;
-nothing is loaded or unloaded. Do not rename `zz-drmshare.conf` to get past the check: DRMShare's hooks write it again
+It moves its module, its depmod.d and modprobe.d files and its hooks to `/var/backups/vramshare/`, and runs `depmod`;
+nothing is loaded or unloaded. Do not rename `zz-vramshare.conf` to get past the check: VRAMShare's hooks write it again
 after the next kernel or driver update.
 
 ## Turing: `geforce-bar1-resize` logs `resize failed (No space left on device)`
@@ -501,13 +502,13 @@ through; a 1 MiB message for a prompt did not. The integrity test does not catch
 time. Every result: [p2p-patterns.txt](../benchmarks/vllm/results/2026-11-24-turing-pair/p2p-patterns.txt).
 
 **Copy engines reading both ways, outside CUDA:** on the same board on 2026-11-29,
-[DRMShare](https://github.com/Cinderella-Man/drmshare)'s NCCL fork had two cards' copy engines read each other's memory
+[VRAMShare](https://github.com/Cinderella-Man/vramshare)'s NCCL fork had two cards' copy engines read each other's memory
 at once through Vulkan (no CUDA peer access, no shim), one run per pair. An RTX 3090 behind the chipset with the same
 RTX 2060, now on CPU lanes, **reset the machine** with the same two lines. The RTX 3090 with a Tesla V100 on CPU lanes
 ran its whole test (about 20 s) with every result right, but at 0.89 GB/s, where writing the same way reached 2.71. So
 the copy-engine row above holds for CUDA's copies on the Turing pair; it does not make copy engines reading both ways
 through this chipset safe
-([DRMShare's entry](https://github.com/Cinderella-Man/drmshare/blob/main/docs/troubleshooting.md#the-machine-resets-data-fabric-sync-flood)).
+([VRAMShare's entry](https://github.com/Cinderella-Man/vramshare/blob/main/docs/troubleshooting.md#the-machine-resets-data-fabric-sync-flood)).
 Since then the fork chooses reading by itself only between two cards that both sit directly on CPU root ports, never
 with a chipset card in the pair; on such pairs (two ports of one split CPU slot on this board, two CPU-lane slots of an
 X570) both cards reading ran clean and faster than writing.
@@ -717,7 +718,7 @@ these files. Removing the packages is still the clean state.
 ## `nvidia-smi topo -p2p r` says `OK`, but nothing arrives between two cards
 
 From an outside report ([issue #5](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/5)):
-three RTX A2000s on an Intel Z390, NVIDIA's stock driver 580; and on the test rig's AMD B550 with DRMShare.
+three RTX A2000s on an Intel Z390, NVIDIA's stock driver 580; and on the test rig's AMD B550 with VRAMShare.
 
 **Symptom:** P2P is reported as supported for every pair, but between two particular cards every write is lost and
 every read fails, with nothing in the kernel log: no Xid, no AER, no IOMMU message. `p2pBandwidthLatencyTest` shows it
@@ -1049,5 +1050,5 @@ Every result checked, answers and weights the same. **Not through a chipset**: w
 the same variable made large all-reduces 43 % slower (3.52-3.63 against 6.26-6.32 GB/s), and it applies to every pair
 of a job, so with a mixed set of cards leave it off (or compare with your own sizes first:
 [benchmarks](benchmarks.md#4-nccl-and-nccl-tests)). Tested on this one board only (Ryzen 9 5900X); an Intel board or
-another AMD chipset may behave differently. DRMShare's NCCL fork reaches the same on such a pair by choosing to read
-by itself, only where its check measured reading faster ([its nccl.md](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)).
+another AMD chipset may behave differently. VRAMShare's NCCL fork reaches the same on such a pair by choosing to read
+by itself, only where its check measured reading faster ([its nccl.md](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)).

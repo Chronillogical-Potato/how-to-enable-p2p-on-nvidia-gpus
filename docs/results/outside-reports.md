@@ -187,7 +187,7 @@ second pair of cards and a second board.
 | Machine | ASUS TUF GAMING X570-PRO, Ryzen 7 5800X, Ubuntu 26.04, kernel 7.0.0-44 |
 | GPU 0 | RTX 3060 12 GB (GA106, Ampere), X570 chipset slot, PCIe 4.0 x4, Resizable BAR 16 GiB |
 | GPU 1 | RTX 2070 8 GB (TU106, Turing), CPU slot, PCIe 3.0 x16; memory window grown to 8 GiB by geforce-bar1-resize after the card's USB-C controller was removed ([turing.md T2](../procedure.md#t2-add-the-usb-c-pre-step)) |
-| Software | driver 615.71.09 with the fork, a patched copy of `libcuda` ([M2](../procedure.md#m2-patch-a-copy-of-libcuda)), NCCL 2.32.6 (the build from [nccl-drmshare](https://github.com/Cinderella-Man/nccl-drmshare), which acts as stock NCCL when CUDA offers peer access), kernel options `amd_iommu=on iommu=pt pcie_aspm=off` |
+| Software | driver 615.71.09 with the fork, a patched copy of `libcuda` ([M2](../procedure.md#m2-patch-a-copy-of-libcuda)), NCCL 2.32.6 (the build from [nccl-vramshare](https://github.com/Cinderella-Man/nccl-vramshare), which acts as stock NCCL when CUDA offers peer access), kernel options `amd_iommu=on iommu=pt pcie_aspm=off` |
 
 Medians of 7 runs; the reporter checked every copy with SHA-256 (this guide's integrity test was not reported); no
 Xid, AER or DMAR lines:

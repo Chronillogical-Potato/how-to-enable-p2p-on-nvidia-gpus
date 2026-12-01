@@ -11,7 +11,7 @@ kernel modules 615.71.09 with a dynamic-BAR1 P2P patch series, plus the two fixe
 
 **Is this page the one for your cards?** Let the machine answer, before you start and whenever you want to see what is
 left. [`which-setup.py`](../tools/which-setup.py) names the setup that fits: this procedure, the Turing or
-two-generation pages, NVIDIA's own driver for Pascal and Volta, or DRMShare where P2P is not possible. Python 3 is all
+two-generation pages, NVIDIA's own driver for Pascal and Volta, or VRAMShare where P2P is not possible. Python 3 is all
 it needs, and it changes nothing:
 
 ```bash
@@ -19,7 +19,7 @@ curl -sO https://raw.githubusercontent.com/Cinderella-Man/how-to-enable-p2p-on-n
 ```
 
 - **What it reads:** each card's generation and where it sits (CPU lanes, the chipset, a switch), BAR1, the IOMMU, the
-  driver, whether CUDA offers P2P between each pair now, and whether DRMShare's option is loaded, by hand or at every
+  driver, whether CUDA offers P2P between each pair now, and whether VRAMShare's option is loaded, by hand or at every
   boot.
 - **What it checks against your cards:** cards the driver does not run (a Tesla V100 under the open modules), the
   driver branch (the closed 580 for Volta, Pascal and Maxwell), every CUDA toolkit installed (CUDA 13 cannot build for
@@ -52,9 +52,9 @@ boxes marked for them. Pascal and Volta cards use NVIDIA's stock driver instead:
 8. Keep the NVIDIA driver out of the initramfs (needed on a fresh 26.04 install), put the udev rules and
    `nvidia-persistenced` back to default (they are only needed for the swap), then run `p2p-install.sh` and reboot, so
    the patched modules load at every boot.
-9. DRMShare too (memory sharing, the NCCL fork's DRMShare transport)? Put its `nvidia-drm` change into this build
+9. VRAMShare too (memory sharing, the NCCL fork's VRAMShare transport)? Put its `nvidia-drm` change into this build
    before step 8, and give the programs that use it the `render` group
-   ([procedure step 16c](#16c-drmshare-too-one-build-one-install)).
+   ([procedure step 16c](#16c-vramshare-too-one-build-one-install)).
 
 ## What you need
 
@@ -967,7 +967,7 @@ NCCL matters most from three cards on. With two cards llama.cpp's own two-card a
 on CPU lanes, prompt 2048 / generation: 1,668 / 42.8 without NCCL, 1,818 / 42.1 with NCCL and P2P). And only
 `-sm tensor` uses it: llama.cpp's default layer split passes each card's output to the next and adds nothing up.
 
-How much it gains, and llama.cpp-drmshare's tensor-parallel changes: [llama-cpp.md](llama-cpp.md).
+How much it gains, and llama.cpp-vramshare's tensor-parallel changes: [llama-cpp.md](llama-cpp.md).
 
 <details>
 <summary><b>Turing cards: using it</b></summary>
@@ -1055,7 +1055,7 @@ has no bf16) and `--attention-backend TRITON_ATTN`. Otherwise vLLM picks FlashAt
 card's worker fails ("FlashAttention only supports Ampere GPUs"), and the engine waits forever without an error. A 6 GB
 Turing card may also need `--gpu-memory-utilization 0.9` to keep room for its KV cache. Seen with vLLM 0.34.0 on an RTX
 2060 + RTX 3090 (2026-11-29, through host memory and through
-[DRMShare's NCCL fork](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#one-process-per-gpu-pytorch-vllm-torchrun-mpirun));
+[VRAMShare's NCCL fork](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#one-process-per-gpu-pytorch-vllm-torchrun-mpirun));
 vLLM with this guide's patched `libcuda` was not run.
 
 </details>
@@ -1152,8 +1152,8 @@ It:
 4. runs `depmod`.
 
 The stock DKMS modules stay where they are. Other kernels still boot stock. It refuses if the initramfs carries an
-nvidia module (see 16a), and if a depmod.d file read after its own overrides one of the five modules, as DRMShare's boot
-install does for `nvidia-drm` ([troubleshooting](troubleshooting.md#p2p-installsh-refuses-etcdepmoddzz-drmshareconf-overrides-nvidia-drm)).
+nvidia module (see 16a), and if a depmod.d file read after its own overrides one of the five modules, as VRAMShare's boot
+install does for `nvidia-drm` ([troubleshooting](troubleshooting.md#p2p-installsh-refuses-etcdepmoddzz-vramshareconf-overrides-nvidia-drm)).
 
 Its dry run lists `modules.dep resolves: nvidia updates/dkms/nvidia.ko.zst` and so on: the stock modules. Plain upstream
 prints `MISSING` there; the fork's `.ko.zst` commit fixes that. After `--yes` the `== verify` section must show every
@@ -1204,20 +1204,21 @@ patched build loads at boot next to Ubuntu's own rules. Done that way on three R
 (after the reboot `p2p-check.sh` exit 0, `SETUP OK`, the driver loaded once, `nvidia-persistenced` and the desktop
 running).
 
-### 16c. DRMShare too: one build, one install
+<a id="16c-drmshare-too-one-build-one-install"></a>
+### 16c. VRAMShare too: one build, one install
 
-[DRMShare](https://github.com/Cinderella-Man/drmshare) (memory sharing between GPUs through a dma-buf; the NCCL fork's
-DRMShare transport uses it) changes `nvidia-drm` only, the one module this patch leaves as NVIDIA wrote it. To have
-both at every boot, put DRMShare's change into this build before 16b, so that one boot install owns all five modules.
-Do not install DRMShare's own boot tool (`drmshare-boot`) beside it: both override `nvidia-drm` for the kernel, and each
+[VRAMShare](https://github.com/Cinderella-Man/vramshare) (memory sharing between GPUs through a dma-buf; the NCCL fork's
+VRAMShare transport uses it) changes `nvidia-drm` only, the one module this patch leaves as NVIDIA wrote it. To have
+both at every boot, put VRAMShare's change into this build before 16b, so that one boot install owns all five modules.
+Do not install VRAMShare's own boot tool (`vramshare-boot`) beside it: both override `nvidia-drm` for the kernel, and each
 refuses the other.
 
-1. DRMShare's change for driver 615: three files of `nvidia-drm`, its `scripts/boot/peer-vidmem-dmabuf-615.diff`. The
+1. VRAMShare's change for driver 615: three files of `nvidia-drm`, its `scripts/boot/peer-vidmem-dmabuf-615.diff`. The
    file's header says `patch -p2`, which is for the driver source in `/usr/src`; at the root of this tree it is `-p1`:
 
    ```bash
    cd ~/geforce-dynbar1-p2p
-   curl -fLO https://raw.githubusercontent.com/Cinderella-Man/drmshare/0c04fb4bc142c5073b75abb69d51b59b30b3289b/scripts/boot/peer-vidmem-dmabuf-615.diff
+   curl -fLO https://raw.githubusercontent.com/Cinderella-Man/vramshare/0c04fb4bc142c5073b75abb69d51b59b30b3289b/scripts/boot/peer-vidmem-dmabuf-615.diff
    ```
 
    ```bash
@@ -1239,10 +1240,13 @@ refuses the other.
 3. Its option at every boot (the stock `nvidia-drm` ignores it):
 
    ```bash
-   echo 'options nvidia-drm peer_vidmem_dmabuf=1' | sudo tee /etc/modprobe.d/drmshare.conf
+   echo 'options nvidia-drm peer_vidmem_dmabuf=1' | sudo tee /etc/modprobe.d/vramshare.conf
    ```
 
-4. Steps 13-14 with this build, then 16a and 16b. `p2p-load.sh` loads `nvidia-drm` without the option, so DRMShare is
+   Set up before VRAMShare's rename (it was DRMShare), with `/etc/modprobe.d/drmshare.conf`? That file keeps working
+   (modprobe reads every `.conf` there): leave it, or rename it to `vramshare.conf`.
+
+4. Steps 13-14 with this build, then 16a and 16b. `p2p-load.sh` loads `nvidia-drm` without the option, so VRAMShare is
    off during the trial; the boot's `modprobe` reads it. After the reboot, besides 16b's checks:
 
    ```bash
@@ -1250,19 +1254,19 @@ refuses the other.
    ```
 
    It must print `Y`.
-5. **A program that uses DRMShare needs the GPUs' render nodes** (`/dev/dri/renderD*`, group `render`, mode 0660):
+5. **A program that uses VRAMShare needs the GPUs' render nodes** (`/dev/dri/renderD*`, group `render`, mode 0660):
    add its user to the group (`sudo usermod -aG render $USER`, then log in again), and give a systemd service
    `SupplementaryGroups=render`. Without it the NCCL fork sends every pair through host memory; it says so in a WARN line
    (shown only with `NCCL_DEBUG` set) and, from release `v2.32.7-drmshare.2`, once on standard error. While such a
-   program runs, `sudo cat /sys/kernel/debug/dma_buf/bufinfo` lists DRMShare's buffers, exported by `nvidia_drm` (the
+   program runs, `sudo cat /sys/kernel/debug/dma_buf/bufinfo` lists VRAMShare's buffers, exported by `nvidia_drm` (the
    NCCL fork's are 16 MiB, one per pair and direction; a desktop's own screen buffers are listed there too).
 6. A new kernel (step 17): the change stays in the tree, so the rebuild there includes it.
 
 Verified on 2026-11-30 on three RTX 3090s on an AMD X570 (two on CPU lanes, one behind the chipset), Ubuntu 26.04.1,
-kernel 7.0.0-44: the build at `85929ec` with DRMShare's change, loaded by hand with the boot's options, the integrity
+kernel 7.0.0-44: the build at `85929ec` with VRAMShare's change, loaded by hand with the boot's options, the integrity
 test `ALL PASS` on all three pairs; then the install and one reboot: geforce-bar1-resize enlarged all three cards, the
 build loaded once from `updates/p2p` with `peer_vidmem_dmabuf` `Y`, `p2p-check.sh` `SETUP OK`, `topo -p2p r` `OK` on
-every pair. A program then used both at once: CUDA P2P stores between the cards and the NCCL fork's DRMShare buffers.
+every pair. A program then used both at once: CUDA P2P stores between the cards and the NCCL fork's VRAMShare buffers.
 
 ## 17. Kernel and driver updates
 
@@ -1279,8 +1283,8 @@ every pair. A program then used both at once: CUDA P2P stores between the cards 
 
   The first line removes the old kernel's install. `p2p-install.sh` refuses while one exists for another kernel. The
   dracut setting from 16a already keeps NVIDIA out of the new kernel's initramfs; check it with 16a's `lsinitramfs`
-  line before installing. With DRMShare's change in the tree ([16c](#16c-drmshare-too-one-build-one-install)), the
-  rebuild keeps it, and `/etc/modprobe.d/drmshare.conf` stays as it is.
+  line before installing. With VRAMShare's change in the tree ([16c](#16c-vramshare-too-one-build-one-install)), the
+  rebuild keeps it, and `/etc/modprobe.d/vramshare.conf` stays as it is.
 
   **Verified on 2026-11-30** on three RTX 3090s on an X570, with the machine's second installed kernel standing in for
   the new one (7.0.0-43 beside 7.0.0-44, its stock DKMS modules already built, as a kernel update through apt builds

@@ -3,7 +3,7 @@
 P2P between three RTX 3090s, one of them behind the chipset, on a second machine. Everything below was done on
 2026-11-25 as a **trial load** (procedure step 13): the machine had to stay up, so nothing was installed for boot and it
 was not rebooted. **On 2026-11-30 it took the boot install** ([procedure step 16](procedure.md#16-boot-install-make-it-survive-a-reboot),
-with DRMShare's `nvidia-drm` change in the same build, [16c](procedure.md#16c-drmshare-too-one-build-one-install)) and one
+with VRAMShare's `nvidia-drm` change in the same build, [16c](procedure.md#16c-vramshare-too-one-build-one-install)) and one
 reboot: [below](#the-boot-install-2026-11-30).
 
 | | |
@@ -106,7 +106,7 @@ The integrity test then passed. For a lasting setup use step 4.
 The same machine (Ubuntu 26.04.1, kernel 7.0.0-44), in procedure order: the 615 packages held (none had been, after days
 of trial loads), `iommu=pt` (step 4), geforce-bar1-resize at `5033f43` installed with `--layout off --enable` and
 `DRIVER_OPTION=on` (step 4b; its `check` said `PLAN none: BAR1 already 32768 MiB` for all three, since the trial windows
-were still there), the fork at `85929ec` with DRMShare's `nvidia-drm` change built in (16c), loaded by hand with the
+were still there), the fork at `85929ec` with VRAMShare's `nvidia-drm` change built in (16c), loaded by hand with the
 boot's options and checked with the integrity test (`ALL PASS` on all three pairs, about 12 minutes), udev and
 `nvidia-persistenced` back to Ubuntu's defaults right after that load, then `p2p-install.sh` and one reboot. After it:
 
@@ -162,7 +162,7 @@ cap. Tokens per second, 2048-token prompts / generation (each route's rounds wit
 The same three cards a day later (2026-11-27): patched driver, NCCL 2.32.6 with `NCCL_P2P_LEVEL=SYS` (`via P2P/direct`
 on every channel), 250 W cap, `llama-bench -sm tensor`, three rounds per setting in rotating order (two for the
 8,192-token and 16k-context columns), tokens per second. llama.cpp:
-[llama.cpp-drmshare](https://github.com/Cinderella-Man/llama.cpp-drmshare) `74ee0f3`, upstream `0ce7f213` with the
+[llama.cpp-vramshare](https://github.com/Cinderella-Man/llama.cpp-vramshare) `74ee0f3`, upstream `0ce7f213` with the
 tensor-parallel changes of the [README's llama.cpp section](../README.md#more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental), built like upstream (CUDA 13.5, sm_86, NCCL). With
 none of their settings on it measured the same as upstream (1,706 / 55.0 against 1,704 / 55.0).
 

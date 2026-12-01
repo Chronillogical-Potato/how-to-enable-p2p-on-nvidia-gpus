@@ -20,7 +20,7 @@ How to build and run it, with the NCCL settings for your machine:
 
 ### More speed: tensor-parallel changes in a llama.cpp copy (experimental)
 
-[Cinderella-Man/llama.cpp-drmshare](https://github.com/Cinderella-Man/llama.cpp-drmshare), branch
+[Cinderella-Man/llama.cpp-vramshare](https://github.com/Cinderella-Man/llama.cpp-vramshare), branch
 `vk-allreduce-shared-vram`, carries four changes for links through host memory, measured on the Tesla V100 + RTX 3090
 (V100 in a PCIe 3.0 x4 chipset slot, RTX 3090 at PCIe 4.0 x16) with stock NCCL, every perplexity chunk identical:
 

@@ -22,9 +22,9 @@ found the same on Intel: four Tesla P40s on a dual-socket X99 board, where every
 
 **A Pascal or Volta card with a card of another generation gets no P2P:** CUDA refuses peer access between two
 architectures, and this guide's patched driver cannot run Pascal or Volta. For that pair use memory sharing with
-[DRMShare](https://github.com/Cinderella-Man/drmshare/blob/main/docs/volta-dmabuf.md) instead: not P2P, but Vulkan programs and NCCL programs (llama.cpp, PyTorch DDP, through its [NCCL fork](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md); vLLM on the Volta card only, through volta-forever) can use it, on the same stock driver 580.
+[VRAMShare](https://github.com/Cinderella-Man/vramshare/blob/main/docs/volta-dmabuf.md) instead: not P2P, but Vulkan programs and NCCL programs (llama.cpp, PyTorch DDP, through its [NCCL fork](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md); vLLM on the Volta card only, through volta-forever) can use it, on the same stock driver 580.
 Tested with a Tesla V100 next to an RTX 3090, an RTX 2060 and a GTX 1070 Ti
-([when to use it](../README.md#when-p2p-is-not-possible-drmshare)).
+([when to use it](../README.md#when-p2p-is-not-possible-vramshare)).
 
 **vLLM on a Tesla V100.** vLLM's own builds carry no code for Volta (0.33 and newer are built for CUDA 13 only, and its
 CUDA 12.9 builds left Volta out too). [volta-forever](https://github.com/nbald/volta-forever), a layer in front of
@@ -96,7 +96,7 @@ v0.1.6: the V100 + RTX 3090 prefilled 7,048 tokens/s and generated 2,210 tokens/
 started by the launcher as by hand (the same answers); its `serve` was ready in under a minute and a half and generated
 2,179 tokens/s for 32 requests at once.
 
-[DRMShare](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#vllm-on-a-tesla-v100-through-volta-forever)
+[VRAMShare](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#vllm-on-a-tesla-v100-through-volta-forever)
 (memory sharing instead of host memory, not P2P) took the same pair to 8,138 and 2,372.
 Pascal and older cards run no vLLM at all.
 

@@ -17,7 +17,7 @@ curl -sO https://raw.githubusercontent.com/Cinderella-Man/how-to-enable-p2p-on-n
 ### Which setup, as a picture
 
 The same questions as a picture, for running and for training LLMs, with each setup's results at the bottom. The
-first YES names the fastest setup: CUDA P2P where it is possible, DRMShare and its NCCL fork where it is not, plain NCCL
+first YES names the fastest setup: CUDA P2P where it is possible, VRAMShare and its NCCL fork where it is not, plain NCCL
 through system RAM where neither works.
 
 [![Running or training LLMs on two or more NVIDIA GPUs: which setup?](docs/assets/which-setup/which-setup.png)](docs/assets/which-setup/which-setup.png)
@@ -33,8 +33,8 @@ biggest single step for one model across several cards: on three RTX 3090s that 
 tokens/s through host RAM, and to 1,700 with P2P.
 
 Pascal (GTX 10, P106) and Volta (Tesla V100) cards run on NVIDIA's own driver 580, with no patch: follow
-[pascal-and-volta.md](docs/pascal-and-volta.md) instead. If the script or the picture names DRMShare, see
-[below](#when-p2p-is-not-possible-drmshare).
+[pascal-and-volta.md](docs/pascal-and-volta.md) instead. If the script or the picture names VRAMShare, see
+[below](#when-p2p-is-not-possible-vramshare).
 
 Whatever the cards, the **motherboard** decides whether the traffic gets through and how fast: [boards.md](docs/boards.md).
 
@@ -52,15 +52,16 @@ through host RAM ([troubleshooting](docs/troubleshooting.md#nccl-goes-via-shm-al
 
 <a id="when-p2p-is-not-possible-hidden-gem"></a>
 
-## When P2P is not possible: DRMShare
+<a id="when-p2p-is-not-possible-drmshare"></a>
+## When P2P is not possible: VRAMShare
 
 Use P2P whenever your pair has a route above: it works for every CUDA program. Where no route exists or none fits, the
-companion repository **[DRMShare](https://github.com/Cinderella-Man/drmshare)** shares video memory between the cards
+companion repository **[VRAMShare](https://github.com/Cinderella-Man/vramshare)** shares video memory between the cards
 instead. It is one opt-in option in `nvidia-drm` on NVIDIA's own driver 580, 595 or 615, with no patched driver and no
-patched `libcuda`. DRMShare is experimental. It is not P2P: Vulkan programs use it directly, and CUDA programs through
+patched `libcuda`. VRAMShare is experimental. It is not P2P: Vulkan programs use it directly, and CUDA programs through
 its NCCL fork, PyTorch and vLLM included.
 
-DRMShare is for:
+VRAMShare is for:
 
 - **a Tesla V100 or a Pascal card with a card of another generation.** These run only on NVIDIA's closed driver 580,
   and CUDA refuses peer access between two architectures.
@@ -68,9 +69,9 @@ DRMShare is for:
   driver, plus a patched copy of `libcuda` or root.
 - **programs that use Vulkan rather than CUDA**, such as llama.cpp's Vulkan backend.
 
-DRMShare does not get around the board: where the board drops peer traffic, nothing arrives either way. What DRMShare
-tested: [compatibility.md](docs/compatibility.md#when-p2p-is-not-possible-what-drmshare-tested). How its NCCL fork
-compares with P2P: [results](docs/results/README.md#drmshares-nccl-fork-against-p2p).
+VRAMShare does not get around the board: where the board drops peer traffic, nothing arrives either way. What VRAMShare
+tested: [compatibility.md](docs/compatibility.md#when-p2p-is-not-possible-what-vramshare-tested). How its NCCL fork
+compares with P2P: [results](docs/results/README.md#vramshares-nccl-fork-against-p2p).
 
 <a id="what-p2p-changed-on-that-rig"></a>
 ## What P2P changed on the test rig
@@ -114,8 +115,8 @@ NVIDIA's own driver 580.
 ## Problems and reports
 
 CUDA P2P, the patched driver and the patched copy of `libcuda`:
-[this repository's issues](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues). DRMShare, its
-NCCL fork and the llama.cpp copy: [DRMShare's issues](https://github.com/Cinderella-Man/drmshare/issues).
+[this repository's issues](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues). VRAMShare, its
+NCCL fork and the llama.cpp copy: [VRAMShare's issues](https://github.com/Cinderella-Man/vramshare/issues).
 
 ## Disclaimer
 
@@ -135,7 +136,7 @@ cards are opt-in. Use at your own risk, run the integrity test on your own pair,
 - [aikitoria/open-gpu-kernel-modules](https://github.com/aikitoria/open-gpu-kernel-modules): the `libcuda` patch
   script that lets CUDA pair two GPU generations ([docs/mixed-generations.md](docs/mixed-generations.md)).
 - Christian König and the [amdgpu](https://sources.debian.org/src/linux/6.19.6-2/drivers/gpu/drm/amd/amdgpu/amdgpu_dma_buf.c)
-  developers: the dma-buf technique behind [drmshare](https://github.com/Cinderella-Man/drmshare), whose own credits name the llama.cpp work it builds on.
+  developers: the dma-buf technique behind [vramshare](https://github.com/Cinderella-Man/vramshare), whose own credits name the llama.cpp work it builds on.
 - [cmp50hx-unlock](https://github.com/xrip/cmp50hx-unlock): the earlier same-chip Turing P2P report (TU102), with a
   different route to large windows.
 - [Ubsefor](https://github.com/Ubsefor/open-gpu-kernel-modules/commit/0e23c574b430c27d7b5ae394bc6ca488aff346cd): the

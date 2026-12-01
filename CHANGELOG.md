@@ -7,6 +7,11 @@ guides describe the current state only; the dates live here. Each pin's full sto
 
 ## 2026-12-01
 
+- **DRMShare is now VRAMShare** (the same project under a clearer name:
+  [Cinderella-Man/vramshare](https://github.com/Cinderella-Man/vramshare); GitHub forwards the old addresses). This
+  guide's links, step 16c (its option file is now `/etc/modprobe.d/vramshare.conf`; an existing `drmshare.conf` keeps
+  working), `tools/which-setup.py` (it recognizes a boot install made under either name) and `tools/vllm-volta` say
+  VRAMShare. The NCCL fork's settings are `NCCL_VRAMSHARE_*`; the old `NCCL_DRMSHARE_*` names are still read.
 - **vLLM on a Tesla V100 beside a newer card, in one process, with volta-forever's `main`**
   ([pascal-and-volta.md](docs/pascal-and-volta.md)): volta-forever fixed on its `main` (since `c37caa2`) the bug we
   reported, [nbald/volta-forever#27](https://github.com/nbald/volta-forever/issues/27) (v0.1.6 broke cuBLAS on the
