@@ -5,6 +5,16 @@ What changed when, newest first: the procedure, the fork it pins
 guides describe the current state only; the dates live here. Each pin's full story, with what ran at it:
 [results](docs/results/README.md#status-of-each-step) and the [security review](docs/security-review.md).
 
+## 2026-12-01
+
+- **vLLM on a Tesla V100 beside a newer card, in one process, with volta-forever's `main`**
+  ([pascal-and-volta.md](docs/pascal-and-volta.md)): volta-forever fixed on its `main` (since `c37caa2`) the bug we
+  reported, [nbald/volta-forever#27](https://github.com/nbald/volta-forever/issues/27) (v0.1.6 broke cuBLAS on the
+  newer card), so vLLM's own start runs every card through `vf`, with the NCCL given by `VF_AUDIT_MAP`. Tested at
+  `2cd5e9b` on a V100 + RTX 3090 with stock NCCL through host memory: the same answers as one process per card, prefill
+  about 1 % faster, decode level; `vf vllm serve --tensor-parallel-size 2` too. `tools/vllm-volta` stays for the
+  release v0.1.6; it says so, and so do `which-setup.py` and the which-setup picture.
+
 ## 2026-11-30
 
 - **These pages reorganised by reader**: a short README, the procedure with its nine-line overview first, the setup

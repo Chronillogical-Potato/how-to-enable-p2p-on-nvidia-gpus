@@ -2,8 +2,9 @@
 
 - [`which-setup.py`](which-setup.py): which setup fits the cards in this machine. It asks the questions of the
   README's picture as one command, and with `--test` checks P2P byte for byte.
-- [`vllm-volta`](vllm-volta): vLLM tensor parallelism with a Tesla V100 beside newer cards. It starts a process per
-  card, the V100's through volta-forever ([pascal-and-volta.md](../docs/pascal-and-volta.md)).
+- [`vllm-volta`](vllm-volta): vLLM tensor parallelism with a Tesla V100 beside newer cards, for volta-forever's
+  release v0.1.6. It starts a process per card, the V100's through volta-forever. volta-forever's `main` needs no
+  script: vLLM's own start, every card through `vf` ([pascal-and-volta.md](../docs/pascal-and-volta.md)).
 
 Seven small CUDA programs:
 

@@ -30,14 +30,9 @@ Tested with a Tesla V100 next to an RTX 3090, an RTX 2060 and a GTX 1070 Ti
 CUDA 12.9 builds left Volta out too). [volta-forever](https://github.com/nbald/volta-forever), a layer in front of
 NVIDIA's `libcuda` that adapts CUDA 13 programs' GPU code for Volta as they load it, runs them on a V100 with NVIDIA's
 580: start the program through its launcher, `vf python ...` or `vf vllm serve ...`. Its author ran vLLM on one V100
-and SGLang on two. On a V100 next to a newer card (tested: a V100 + RTX 3090, vLLM 0.34 tensor parallel 2),
-volta-forever v0.1.6 must run only in the V100's process: in a process on the newer card it breaks cuBLAS (the machine
-code cuBLAS loads for that card is replaced by code for the V100; reported with a fix,
-[nbald/volta-forever#27](https://github.com/nbald/volta-forever/issues/27)), so vLLM's own start, one environment for all its
-workers, fails. [tools/vllm-volta](../tools/vllm-volta) starts one process per card instead, each seeing only its own
-card, the V100's through volta-forever, the others natively, all with one NCCL. The two cards get no P2P (two
-generations), so NCCL goes through host memory; it must have code for both cards, which takes CUDA 12 (CUDA 13
-compiles no sm_70):
+and SGLang on two. On a V100 next to a newer card (tested: a V100 + RTX 3090, vLLM 0.34 tensor parallel 2) the two
+cards get no P2P (two generations), so NCCL goes through host memory; it must have code for both cards, which takes
+CUDA 12 (CUDA 13 compiles no sm_70):
 
 ```bash
 git submodule update --init --depth 1 tools/nccl
@@ -45,6 +40,45 @@ git submodule update --init --depth 1 tools/nccl
 # and CUDARTLIB=cudart if /usr/lib/x86_64-linux-gnu/libcudart_static.a is missing);
 # your cards' compute capabilities: 7.0 for the V100, 8.6 for an RTX 30, 7.5 Turing, 8.9 RTX 40
 make -C tools/nccl -j8 src.build NVCC_GENCODE="-gencode=arch=compute_70,code=sm_70 -gencode=arch=compute_86,code=sm_86"
+```
+
+How vLLM starts then depends on the volta-forever you have.
+
+*volta-forever built from its `main` (since `c37caa2`, 2026-11-30): one process tree, vLLM's own start*, every card
+through volta-forever. Its release v0.1.6 breaks cuBLAS in such a process (below); `main` fixes that
+([nbald/volta-forever#27](https://github.com/nbald/volta-forever/issues/27)): a library keeps each card's own code, and
+the driver picks per card. Build it as its author gives it ([its README](https://github.com/nbald/volta-forever#build-and-test):
+Rust 1.88 or later and GCC; `fetch-all.sh redist` downloads NVIDIA's CUDA 12.9.2 and 13.5.0 libraries, about 12 GB),
+link its `scripts/vf` into `PATH` as `vf`, then, in this repository:
+
+```bash
+# in volta-forever's checkout: git clone https://github.com/nbald/volta-forever && cd volta-forever
+#   scripts/build.sh && scripts/fetch-all.sh redist && scripts/build-forwarders.sh && scripts/vf doctor
+export VF_AUDIT_MAP=libnccl.so.2=$PWD/tools/nccl/build/lib/libnccl.so.2 CUDA_DEVICE_MAX_CONNECTIONS=1
+export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1,2    # the RTX 3090 (GPU 1) and the V100 (GPU 2)
+# an OpenAI-compatible server on port 8000
+vf vllm serve Qwen/Qwen2.5-1.5B-Instruct --tensor-parallel-size 2 \
+  --dtype float16 --attention-backend TRITON_ATTN --disable-custom-all-reduce
+# or your own program, with LLM(..., tensor_parallel_size=2)
+vf python offline.py
+```
+
+`VF_AUDIT_MAP` gives every process of the tree that NCCL, in place of the CUDA 13 one that PyTorch and vLLM bring
+(`LD_PRELOAD` and `VLLM_NCCL_SO_PATH` change nothing under `vf`). A CUDA 12 NCCL is needed: vLLM's own CUDA 13 one has
+no V100 code, so volta-forever hands it to the driver as PTX, which the driver compiled for 14 minutes before the
+server answered. Tested 2026-12-01 at volta-forever `2cd5e9b`, Qwen2.5-1.5B-Instruct in float16, the V100 + RTX 3090
+(both PCIe 3.0 x4): prefilled 7,115-7,119 tokens/s and generated 2,197-2,206 tokens/s at batch 32, 199 on one
+stream, with either card first, against 7,049-7,058, 2,202-2,207 and 199 for one process per card in the same
+session; `vf vllm serve` was ready in 75 seconds, gave the same answers as one process per card, and generated 2,171
+tokens/s for 32 requests at once.
+
+*volta-forever's release v0.1.6: one process per card*, volta-forever only in the V100's process: in a process on the
+newer card v0.1.6 breaks cuBLAS (the machine code cuBLAS loads for that card is replaced by code for the V100; fixed
+on its `main`, above), so vLLM's own start, one environment for all its workers, fails.
+[tools/vllm-volta](../tools/vllm-volta) starts one process per card instead, each seeing only its own card, the
+V100's through volta-forever, the others natively, all with the NCCL built above:
+
+```bash
 # an OpenAI-compatible server on port 8000: rank 0 on the RTX 3090 (GPU 1), rank 1 on the V100 (GPU 2), nvidia-smi's numbers
 tools/vllm-volta --gpus 1,2 --nccl tools/nccl/build serve Qwen/Qwen2.5-1.5B-Instruct --dtype float16 \
   --attention-backend TRITON_ATTN
@@ -57,10 +91,12 @@ volta-forever's `vf` must be on the `PATH` (its `install.sh` puts it in `~/.loca
 `VLLM_NCCL_SO_PATH` (and volta-forever's `VF_AUDIT_MAP=libnccl.so.2=...`, in place of its own CUDA 12 NCCL),
 `CUDA_DEVICE_MAX_CONNECTIONS=1`, and for `serve` vLLM's multi-node mode with a "node" per card on this machine
 (`--nnodes`, `--node-rank`, `--headless` after the first); for `run`, `RANK`, `WORLD_SIZE`, `LOCAL_RANK`,
-`MASTER_ADDR` and `MASTER_PORT` as `torchrun` sets them, for vLLM's `external_launcher`. With Qwen2.5-1.5B-Instruct in
-float16 the V100 + RTX 3090 (both PCIe 3.0 x4) prefilled 7,048 tokens/s and generated 2,210 tokens/s at batch 32, 199
-on one stream, started by the launcher as by hand (the same answers); its `serve` was ready in under a minute and a half
-and generated 2,179 tokens/s for 32 requests at once. [DRMShare](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#vllm-on-a-tesla-v100-through-volta-forever)
+`MASTER_ADDR` and `MASTER_PORT` as `torchrun` sets them, for vLLM's `external_launcher`. Tested 2026-11-29 with
+v0.1.6: the V100 + RTX 3090 prefilled 7,048 tokens/s and generated 2,210 tokens/s at batch 32, 199 on one stream,
+started by the launcher as by hand (the same answers); its `serve` was ready in under a minute and a half and generated
+2,179 tokens/s for 32 requests at once.
+
+[DRMShare](https://github.com/Cinderella-Man/drmshare/blob/main/docs/nccl.md#vllm-on-a-tesla-v100-through-volta-forever)
 (memory sharing instead of host memory, not P2P) took the same pair to 8,138 and 2,372.
 Pascal and older cards run no vLLM at all.
 
