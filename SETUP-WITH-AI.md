@@ -205,10 +205,11 @@ what to do and "tell me 'done' when it is", wait, then run the step's check your
      shows (`tools/p2p_patterns rbi 30`). If it ends with `DATA OK`, leave vLLM's default: it was 26-37 % faster on
      two RTX 3090s. If the owner says no, add `--disable-custom-all-reduce`.
    - **Our NCCL build, for vLLM or PyTorch:** if the owner asked for it,
-     follow [docs/troubleshooting.md](docs/troubleshooting.md#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started),
-     "What to do" (download, checksum, `LD_PRELOAD`, and for vLLM `VLLM_NCCL_SO_PATH`), and check its lines: `NCCL
-     version 2.32.7` and the connections `via P2P`. It keeps vLLM and PyTorch from starting slow when the cards were
-     idle. If they did not ask, change nothing in NCCL.
+     follow [docs/procedure.md](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p) (download, checksum,
+     `LD_PRELOAD`, and for vLLM `VLLM_NCCL_SO_PATH`), and check its lines: `NCCL version 2.32.7`, the connections
+     `via P2P`, and with RTX 30 cards lines that start with `VRAMShare fork:`. With RTX 30 cards only it is faster than
+     NVIDIA's NCCL over P2P; with any cards it keeps vLLM and PyTorch from starting slow when the cards were idle.
+     If they did not ask, change nothing in NCCL.
 3. **Remove the temporary sudo rule** if they chose (b): `sudo rm /etc/sudoers.d/90-p2p-setup`, then check that it is
    gone: `sudo -k; sudo -n true` must fail with "a password is required".
 4. **Tell the owner**, in a few lines: what now works, the numbers if measured, and two things to remember:

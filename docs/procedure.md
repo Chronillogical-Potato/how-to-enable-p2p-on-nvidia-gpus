@@ -1061,13 +1061,47 @@ on mid-sized calls for the whole run. If one start is fast and the next is slowe
 [troubleshooting](troubleshooting.md#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started):
 NVIDIA's NCCL does this, and an NCCL that avoids it is one download. llama.cpp is not affected.
 
+### RTX 30 cards: an NCCL that is faster over P2P
+
+With RTX 30 cards only (RTX 3060 to 3090), [VRAMShare's NCCL fork](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#faster-over-cuda-p2p-rtx-30-cards-on-one-machine)
+is faster than NVIDIA's NCCL over P2P, with nothing to set. It needs nothing else from VRAMShare:
+
+- **Two cards: mid-sized all-reduces up to 30 % faster.** The fork adds two cards' sums of 12 KiB to 1 MiB with a
+  kernel of its own: each card writes its part into the other card's memory once, then adds. On two RTX 3090s,
+  llama.cpp read prompts about 4 % faster than with NVIDIA's NCCL and the read setting, and generated about 1 % faster.
+- **Three cards: mid-sized all-reduces 5-23 % faster**; llama.cpp level.
+- **It sets the read setting for you**, only where every card is on an AMD CPU's lanes. A value you set for
+  `NCCL_P2P_READ_ENABLE` still wins, so the settings above stay right with it.
+- **vLLM: keep vLLM's own all-reduce on**, with the fork under it: up to 5 % faster generation at batch 8 to 256.
+
+With a Tesla V100, a Turing or an Ada card in the set, the fork makes NVIDIA's choices over P2P. It needs x86_64 Linux
+with glibc 2.35 or newer (Ubuntu 22.04+, Debian 12+) and the Vulkan loader (`sudo apt install libvulkan1`). Like this
+guide, it is experimental.
+
+```bash
+R=https://github.com/Cinderella-Man/nccl-vramshare/releases/download/v2.32.7-vramshare.3
+A=nccl-vramshare-2.32.7-00dfcb4-cuda13.5-x86_64    # the CUDA 13 build: driver 580 or newer
+wget $R/$A.tar.xz $R/SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+tar xf $A.tar.xz
+export LD_PRELOAD=$PWD/$A/lib/libnccl.so.2          # PyTorch
+export VLLM_NCCL_SO_PATH=$LD_PRELOAD                # vLLM: this as well
+```
+
+For llama.cpp, build it against the fork: `-DNCCL_ROOT=$PWD/$A` in the next step.
+
+Expected, with `NCCL_DEBUG=INFO`: `NCCL version 2.32.7`, the connections `via P2P` as before, and lines that start
+with `VRAMShare fork:`. On two RTX 3090s one of them says `one-shot all-reduce over CUDA P2P from 12288 to 1048576
+bytes`. If `sha256sum` does not print `OK`, download again. To go back, unset `LD_PRELOAD` and `VLLM_NCCL_SO_PATH`.
+
 ### llama.cpp: build it with NCCL
 
 For one model split across several cards (llama.cpp's
 [tensor parallelism](glossary.md#tensor-parallel-tensor-split-layer-split), `-sm tensor`), build llama.cpp with NCCL.
 That is the biggest single step for llama.cpp, with P2P or without:
 
-1. **NCCL**: install NVIDIA's packages, or build it ([NVIDIA/nccl](https://github.com/NVIDIA/nccl):
+1. **NCCL**: with RTX 30 cards, [the fork above](#rtx-30-cards-an-nccl-that-is-faster-over-p2p). Otherwise install
+   NVIDIA's packages, or build it ([NVIDIA/nccl](https://github.com/NVIDIA/nccl):
    `make src.build NVCC_GENCODE="-gencode=arch=compute_86,code=sm_86"` with your cards' compute capabilities). A
    Tesla V100 needs a CUDA 12 toolkit and an NCCL built with it: CUDA 13 dropped Volta.
 2. **llama.cpp**: `cmake -B build -DGGML_CUDA=ON -DNCCL_ROOT=<nccl>/build` (NCCL is on by default,

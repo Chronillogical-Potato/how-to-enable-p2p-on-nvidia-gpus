@@ -283,10 +283,10 @@ function choiceFor(path) {
       intro: `${NCCL_IS} vLLM and PyTorch bring NVIDIA's.`,
       options: [
         { k: 'stock', name: 'NVIDIA\'s NCCL', chips: ['~some starts up to 17 % slower'], sub: 'It plans for slow slots when the cards were idle as it starts.' },
-        { k: 'ours', name: 'Our NCCL', chips: ['no slow starts', 'small exchanges 20-25 % quicker'], sub: 'Otherwise as fast. Three RTX 3090s.' }],
+        { k: 'ours', name: 'Our NCCL', chips: ['no slow starts', 'RTX 30: mid-sized exchanges up to 29 % quicker'], sub: 'Measured on RTX 3090s. Other cards: as fast as NVIDIA\'s.' }],
       prompt: { stock: 'Keep NVIDIA\'s NCCL.',
-        ours: 'For vLLM and PyTorch, use your NCCL build (nccl-vramshare), as the guide\'s troubleshooting entry on slow starts describes.' },
-      more: `<a href="${doc('troubleshooting.md')}#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started">Why some starts are slower</a>`,
+        ours: 'For vLLM and PyTorch, use your NCCL build (nccl-vramshare), as the guide\'s procedure describes in "RTX 30 cards: an NCCL that is faster over P2P".' },
+      more: `<a href="${doc('procedure.md')}#rtx-30-cards-an-nccl-that-is-faster-over-p2p">What our NCCL does</a> · <a href="${doc('troubleshooting.md')}#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started">Why some starts are slower</a>`,
     };
   }
   return null;

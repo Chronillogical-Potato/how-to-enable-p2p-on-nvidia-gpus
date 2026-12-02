@@ -9,6 +9,11 @@
 
 ## 2026-12-02
 
+- **RTX 30 cards: an NCCL that is faster over P2P.** VRAMShare's NCCL fork, release `v2.32.7-vramshare.3`, adds two
+  cards' mid-sized all-reduces with a kernel of its own (up to 29 % faster than NVIDIA's NCCL), and sets the read
+  setting by itself where every card is on an AMD CPU's lanes. On two RTX 3090s llama.cpp read prompts about 4 %
+  faster and generated about 1 % faster; vLLM with its own all-reduce on generated up to 5 % faster
+  ([procedure](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p)). Other cards: NVIDIA's choices.
 - **vLLM: leave its own all-reduce on with two identical cards on CPU lanes.** On two RTX 3090s on an X570's CPU lanes
   it ran clean and made vLLM generate 26-37 % faster than with P2P off, where NCCL's P2P alone gave 5-13 %, and read
   prompts 12 % faster ([the report](benchmarks/vllm/README.md#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works),
