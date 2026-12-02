@@ -176,6 +176,7 @@ A **write** into the other card needs no answer, and every board above that carr
 | CPU lanes (upstream X99) | yes | yes | not tested |
 | CPU lanes, Intel X99 (two outside reports, RTX 30) | yes | yes (integrity test) | not tested |
 | CPU lanes, Intel X79 (outside report) | yes | yes (integrity test, all six pairs) | not tested |
+| CPU lanes, AMD X570 (two RTX 3090s at x8, Ryzen 9 5900X) | yes | yes | **yes**: vLLM's own all-reduce ran clean in every run (prompts of 1,024 tokens included; [vLLM page](../benchmarks/vllm/README.md#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)) |
 | X570 chipset slot (three RTX 3090s) | yes | yes, byte-exact (integrity test) | not tested |
 | B550 chipset slot (test rig) | yes | yes, byte-exact | **resets the machine** (CUDA kernels on two different Turing chips; once with Vulkan copy engines on an RTX 3090 + RTX 2060; identical cards not tested) |
 | B460 chipset slot (outside report) | yes | **no**: `0xffffffff` | no |
@@ -192,7 +193,9 @@ What that means for your programs:
   `NCCL_P2P_LEVEL=PHB` is set
   ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
 - vLLM's custom all-reduce, on by default whenever CUDA offers P2P, reads in both directions at once
-  ([benchmarks/vllm](../benchmarks/vllm/README.md)). That is the pattern that reset the test rig.
+  ([benchmarks/vllm](../benchmarks/vllm/README.md)). That is the pattern that reset the test rig. Between two identical
+  RTX 3090s on an X570's CPU lanes it ran clean and was vLLM's fastest setting, so there leave it on; with a card in a
+  chipset slot or two different chips, turn it off ([procedure](procedure.md#vllm-and-its-own-all-reduce)).
 
 ## Moved from this page
 

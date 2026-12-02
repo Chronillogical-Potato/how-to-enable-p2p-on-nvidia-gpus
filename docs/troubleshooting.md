@@ -642,10 +642,13 @@ CUDA offers P2P), on the first prompt.
 **What it means:** a program had both cards read each other's memory at the same time, with many threads, and the
 machine could not take it. Why is not known. It was seen on two pairs of the test rig, each of two different chips with
 one card behind the chipset: an RTX 2060 with a GTX 1650 SUPER (the Turing pair), and an RTX 3090 with the same
-RTX 2060. Until more is known, treat it as a risk for any pair.
+RTX 2060. Two identical RTX 3090s on the CPU lanes of an X570 board ran vLLM's own all-reduce clean in every run,
+long prompts included ([the report](../benchmarks/vllm/README.md#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)).
+Any other pair is untested: run the pattern test below before you rely on it.
 
-**What to do:** run vLLM with `--disable-custom-all-reduce`; with [NCCL](glossary.md#nccl)'s P2P it ran clean for an
-hour. Other programs with their own P2P all-reduce kernels may read the same way. In your own code, have each GPU write
+**What to do:** with a card in a chipset slot, or two different chips, run vLLM with `--disable-custom-all-reduce`;
+with [NCCL](glossary.md#nccl)'s P2P it ran clean for an hour. With identical cards on CPU lanes, run the pattern test
+below once; if it ends with `DATA OK`, leave vLLM's own all-reduce on: it is vLLM's fastest setting there. Other programs with their own P2P all-reduce kernels may read the same way. In your own code, have each GPU write
 into the other's memory, or use `cudaMemcpyPeerAsync` (clean on the Turing pair), rather than letting both GPUs read
 across at once.
 

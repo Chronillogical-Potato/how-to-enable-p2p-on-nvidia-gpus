@@ -37,9 +37,12 @@ llama.cpp with Qwen3.8-27B across three RTX 3090s, tokens per second for a 2048-
   every card has a fast slot it was 3.2 times on prompts.
 - **Two cards gain less than three.** Two RTX 3090s on CPU lanes read prompts at 1,729 tokens/s through system RAM
   and at 1,818 with P2P.
-- **Some things do not get faster.** llama.cpp's layer split gains nothing: its cards hardly exchange anything. With
-  vLLM the result ranged from slower to 32 % faster, depending on the machine and the prompt length. A card in a slow
-  slot caps every route.
+- **vLLM on two RTX 3090s on CPU lanes: 26-37 % faster generation** and 12 % faster prompts, through vLLM's own
+  all-reduce, which it switches on by itself with P2P ([vLLM](benchmarks/vllm/README.md#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)).
+  On other machines it ranged from slower to 32 % faster, and on a pair of two different chips with one in a chipset
+  slot vLLM's own all-reduce reset the machine.
+- **Some things do not get faster.** llama.cpp's layer split gains nothing: its cards hardly exchange anything. A card
+  in a slow slot caps every route.
 
 The numbers for your kind of cards, and what others measured on their machines:
 [llama.cpp](docs/llama-cpp.md), [results](docs/results/README.md), [outside reports](docs/results/outside-reports.md).

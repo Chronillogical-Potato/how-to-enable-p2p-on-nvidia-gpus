@@ -197,7 +197,14 @@ what to do and "tell me 'done' when it is", wait, then run the step's check your
      not after. NCCL in Strata comes only with our build of its engine. If the owner asked for it, follow
      [docs/strata.md](docs/strata.md) after step 16 (Qwen3.8-Flash-Next on Strata's split engine only). If they did not,
      tell them it exists and change nothing in Strata.
-   - **vLLM, PyTorch:** step 15's NCCL settings; check NCCL's `via P2P` line. If the owner asked for our NCCL build,
+   - **vLLM, PyTorch:** step 15's NCCL settings; check NCCL's `via P2P` line.
+   - **vLLM's own all-reduce** ([procedure](docs/procedure.md#vllm-and-its-own-all-reduce)): with a card in a chipset
+     slot or two different chips, add `--disable-custom-all-reduce` to their vLLM command. With two identical cards on
+     CPU lanes, ask the owner first: the pattern test resets a board that cannot take it. With their yes and their work
+     saved, build and run it as [troubleshooting](docs/troubleshooting.md#the-machine-resets-data-fabric-sync-flood)
+     shows (`tools/p2p_patterns rbi 30`). If it ends with `DATA OK`, leave vLLM's default: it was 26-37 % faster on
+     two RTX 3090s. If the owner says no, add `--disable-custom-all-reduce`.
+   - **Our NCCL build, for vLLM or PyTorch:** if the owner asked for it,
      follow [docs/troubleshooting.md](docs/troubleshooting.md#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started),
      "What to do" (download, checksum, `LD_PRELOAD`, and for vLLM `VLLM_NCCL_SO_PATH`), and check its lines: `NCCL
      version 2.32.7` and the connections `via P2P`. It keeps vLLM and PyTorch from starting slow when the cards were

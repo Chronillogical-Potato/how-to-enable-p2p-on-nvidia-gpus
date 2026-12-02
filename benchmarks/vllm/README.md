@@ -1,15 +1,17 @@
 <a id="vllm-on-two-gpus-p2p-off-vs-on"></a>
 # vLLM on two cards: does P2P make a real model faster?
 
-- **What you find here:** vLLM running one model split across two cards, with P2P off and on: what it gave on the
-  test rig's RTX 2060 + GTX 1650 SUPER, the scripts to measure your own pair, and a failure that reset the machine.
-- **In short:** on that pair, no meaningful speedup: generation 1 % faster, prompts between 4 % slower and 3 %
-  faster. The data exchange itself got 30-47 % faster, but the slower card's compute sets the pace. vLLM's own P2P
-  [all-reduce](../../docs/glossary.md#all-reduce), its exchange between the cards after every layer, reset the
-  machine there.
-- **Who it is for:** you run vLLM with one model split across two cards and want to know what P2P gives you. Two
-  equal, faster cards, like two RTX 3090s, are the setup that can show a real difference: the scripts here measure it
-  on yours.
+- **What you find here:** vLLM running one model split across two cards, with P2P off and on: what it gave on two
+  RTX 3090s and on the test rig's RTX 2060 + GTX 1650 SUPER, the scripts to measure your own pair, and a failure that
+  reset the machine.
+- **In short:** on **two RTX 3090s on the CPU's lanes**, P2P made vLLM generate **26-37 % faster** and read prompts
+  12 % faster, through vLLM's own [all-reduce](../../docs/glossary.md#all-reduce) (its exchange between the cards
+  after every layer), which vLLM switches on by itself; leave it on there
+  ([the report](#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)). On the test rig's Turing pair, two
+  different chips with one in a chipset slot, no meaningful speedup (generation 1 % faster), and vLLM's own
+  all-reduce reset the machine: turn it off on a setup like that.
+- **Who it is for:** you run vLLM with one model split across two cards and want to know what P2P gives you. The
+  scripts here measure it on yours.
 
 This folder runs **vLLM** with [tensor parallel](../../docs/glossary.md#tensor-parallel-tensor-split-layer-split) 2:
 every layer is split across both cards, which then exchange their partial results twice per layer. The models are
@@ -18,6 +20,18 @@ Qwen3. It compares [P2P](../../docs/glossary.md#p2p-peer-to-peer-peer-access) of
 model. The scripts work on any two-GPU setup from this guide.
 
 ## Short answer
+
+On **two RTX 3090s** on an X570's CPU lanes (PCIe 4.0 x8 each), Qwen2.5-1.5B-Instruct, the median of three starts:
+
+| | P2P off | P2P through NCCL | P2P through vLLM's own all-reduce (vLLM's default) |
+|---|---|---|---|
+| Generating, one chat | 219 tokens/s | 230 (+5 %) | **299 (+37 %)** |
+| Generating, 32 chats at once | 4,405 | 4,894 (+11 %) | **6,046 (+37 %)** |
+| Generating, 256 chats at once | 10,808 | 12,162 (+13 %) | **13,611 (+26 %)** |
+| Reading prompts | 21,166 | 23,677 (+12 %) | 23,738 (+12 %) |
+
+Every size and the details: [the report](#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works). The rest of
+this page up to that report is the first pair measured.
 
 On the test rig's [Turing](../../docs/glossary.md#card-generations) pair, an RTX 2060 and a GTX 1650 SUPER: **no
 meaningful speedup.** P2P off -> P2P on (through [NCCL](../../docs/glossary.md#nccl), the library vLLM moves data
@@ -56,7 +70,10 @@ The scripts measure what P2P gives vLLM on your own two cards. The defaults fit 
 
 The scripts leave vLLM's custom all-reduce off: it reset the test rig
 ([the report](#vllms-custom-all-reduce-reset-the-machine)). `NO_CAR=1` does that for `smoke.py`, and `bench.sh`
-refuses the setting `car` unless `ALLOW_CAR=1`.
+refuses the setting `car` unless `ALLOW_CAR=1`. With two identical cards on CPU lanes it ran clean
+([the RTX 3090 report](#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)): there, run the
+[pattern test](../../docs/troubleshooting.md#the-machine-resets-data-fabric-sync-flood) once with your work saved, and
+if it ends with `DATA OK`, measure it with `ALLOW_CAR=1` or `batched.py --custom-ar`.
 
 ### Install vLLM
 
@@ -147,6 +164,7 @@ model. With tensor cores on both cards (RTX 20 except GTX 16, RTX 30), float16 i
 | [gemm.py](gemm.py) | matrix-multiply speed per card in fp16 and fp32 |
 | [profile.sh](profile.sh), [profile_kernels.py](profile_kernels.py) | profile of one prompt batch with vLLM's PyTorch profiler, split into model compute, NCCL and idle per card |
 | [analyze.py](analyze.py) | the P2P off vs on table from `bench.sh` results |
+| [batched.py](batched.py) | generation for many chats at once (1 to 256) and prompt reading, without the web server; `--custom-ar` leaves vLLM's own all-reduce on. The two-RTX-3090 report's numbers |
 | [results/2026-11-24-turing-pair/](results/2026-11-24-turing-pair) | the test rig's results: every `vllm bench serve` JSON, NCCL's transport per run, and the outputs of the other scripts |
 
 Logs (`server.log`, `nccl.*.log`) and profiler traces stay in `results/local`, which git ignores: the logs contain the
@@ -359,3 +377,53 @@ cards (no shim), one behind the chipset, peer writes worked both ways but every 
 ([troubleshooting](../../docs/troubleshooting.md#peer-reads-return-0xffffffff-writes-work)). Reads through a consumer
 chipset fail there outright; on the B550 they work until both GPUs read heavily at once. Until the test on identical
 cards is done, the advice above stands: `--disable-custom-all-reduce` on a setup like this one.
+
+<a id="two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works"></a>
+## Two RTX 3090s on an X570, CPU lanes: vLLM's own all-reduce (works)
+
+**In short:** with two identical cards on the CPU's lanes, P2P made vLLM generate 26-37 % faster and read prompts 12 %
+faster. Most of it comes from vLLM's own all-reduce, which vLLM switches on by itself when P2P is there: through NCCL
+alone, P2P gave 5-13 % on generation. vLLM's own all-reduce ran clean in every run, long prompts included, so on cards
+like these leave it on.
+
+| | |
+|---|---|
+| Cards | two RTX 3090 24 GB, each on the CPU's lanes at PCIe 4.0 x8. A third RTX 3090, behind the chipset, was not used |
+| Board | X570, Ryzen 9 5900X |
+| Software | the patched driver 615.71.09, vLLM 0.34.0 with its own NCCL 2.30.7, Qwen2.5-1.5B-Instruct in bfloat16, tensor parallel 2, CUDA graphs, prefix caching off |
+| Who, when | our second test machine, 2026-12-02 |
+
+**Result:** tokens per second, the median of three starts with four timed rounds each, the order of the settings
+rotated between starts ([batched.py](batched.py)). Generating: 256 tokens for each of 1 to 256 chats at once. Reading
+prompts: 64 different prompts of 1,024 tokens. The settings as in [Test setup](#test-setup): `base` is P2P off
+(`NCCL_P2P_DISABLE=1`, vLLM's own all-reduce off), `nccl` is P2P through NCCL (`via P2P` in NCCL's log, vLLM's own
+all-reduce off, `NCCL_P2P_LEVEL=SYS`), `car` is vLLM's default with P2P (its own all-reduce on).
+
+| | `base`: P2P off | `nccl`: P2P through NCCL | `car`: vLLM's own all-reduce |
+|---|---|---|---|
+| Generating, 1 chat | 219 | 230 (+5 %) | **299 (+37 %)** |
+| 8 chats | 1,288 | 1,371 (+6 %) | **1,748 (+36 %)** |
+| 32 chats | 4,405 | 4,894 (+11 %) | **6,046 (+37 %)** |
+| 64 chats | 7,175 | 7,797 (+9 %) | **9,791 (+36 %)** |
+| 128 chats | 9,101 | 10,272 (+13 %) | **11,836 (+30 %)** |
+| 256 chats | 10,808 | 12,162 (+13 %) | **13,611 (+26 %)** |
+| Reading prompts | 21,166 | 23,677 (+12 %) | 23,738 (+12 %) |
+
+- vLLM's own all-reduce was the fastest setting at every size, and steady: its three starts agreed within 1 %.
+- With NCCL carrying the exchange (`base` and `nccl`), one start of three ran faster at 1-8 chats (272 and 282 tokens
+  per second for one chat): in the other two NCCL planned for the speed of a link that was idle when it started
+  ([troubleshooting](../../docs/troubleshooting.md#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started)).
+- Why so much more than on the Turing pair: two equal cards with tensor cores, both on CPU lanes, so neither waits for
+  a slower one. Generating makes a small exchange after every layer (56 per token for this model), and vLLM's own
+  kernel finishes each faster than NCCL.
+- No [Xid](../../docs/glossary.md#xid) in the kernel log during or after the runs. vLLM's own all-reduce ran here in
+  every start with it on, about 30 in all on this pair that day, including prompts of 1,024 tokens: the messages that
+  fill its whole grid, which reset the Turing pair.
+
+**On the way:** nothing failed.
+
+**Not tested:** the RTX 3090 behind the chipset with vLLM's own all-reduce (a chipset slot is one of the two suspects
+in the Turing pair's reset; [still open](#still-open-two-different-chips-or-the-chipset-slot)); the pattern test on
+this pair; a larger model (each exchange grows with the model's width, so the same gains come at fewer chats);
+`vllm serve` with its web server; other boards.
+

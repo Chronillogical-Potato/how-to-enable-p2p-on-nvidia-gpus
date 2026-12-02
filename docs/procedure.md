@@ -1131,16 +1131,28 @@ llama.cpp built with NCCL, without `GGML_CUDA_P2P`, does not run into it with an
 building llama.cpp with NCCL matters more than P2P: about 4 times the prompt speed on three RTX 3090s even through
 system RAM ([three-cards.md](three-cards.md#llamacpp-build-it-with-nccl)).
 
-**vLLM: pass `--disable-custom-all-reduce`.** On the test rig, vLLM's custom all-reduce reset the whole machine with an
-"uncorrected error caused a data fabric sync flood event". The trigger is both GPUs' kernels reading each other's memory
-at the same time, which [`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu) reproduces without vLLM
-([troubleshooting](troubleshooting.md#the-machine-resets-data-fabric-sync-flood)). It may come from this pair being two
-different chips that run through the shim above, or from GPU0 sitting behind the chipset; an outside report with
-identical cards on an Intel board points to the chipset. A second reset on this board needed no shim: the
-[copy engines](glossary.md#copy-engine) of an RTX 3090 behind the chipset and this RTX 2060 on CPU lanes reading each
-other's memory at once through Vulkan (memory sharing rather than P2P, one run). A pair of identical Turing cards has
-not been tested. vLLM with NCCL's P2P ran clean for an hour. The end-to-end numbers:
-[benchmarks/vllm](../benchmarks/vllm/README.md).
+<a id="vllm-and-its-own-all-reduce"></a>
+**vLLM: its own all-reduce depends on your slots.** After every layer vLLM adds up the cards' results with a kernel of
+its own, its [custom all-reduce](glossary.md#vllms-own-all-reduce-custom-all-reduce). vLLM switches it on whenever
+CUDA offers P2P. In that kernel both cards read each other's memory at once, and some boards cannot take that.
+
+- **Two identical cards, both on CPU lanes: leave it on.** On two RTX 3090s on an X570's CPU lanes it ran clean in
+  every run and made vLLM generate 26-37 % faster than with P2P off; NCCL's P2P alone gave 5-13 %
+  ([the numbers](../benchmarks/vllm/README.md#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)). Other
+  boards are untested: run the [pattern test](troubleshooting.md#the-machine-resets-data-fabric-sync-flood) once
+  before you rely on it, with your work saved. On a board that cannot take it, the test resets the machine; if it
+  ends with `DATA OK`, leave vLLM's default.
+- **A card in a chipset slot, or two different chips: pass `--disable-custom-all-reduce`.** On the test rig, vLLM's
+  custom all-reduce reset the whole machine with an "uncorrected error caused a data fabric sync flood event". The
+  trigger is both GPUs' kernels reading each other's memory at the same time, which
+  [`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu) reproduces without vLLM
+  ([troubleshooting](troubleshooting.md#the-machine-resets-data-fabric-sync-flood)). It may come from this pair being
+  two different chips that run through the shim above, or from GPU0 sitting behind the chipset; an outside report
+  with identical cards on an Intel board points to the chipset. A second reset on this board needed no shim: the
+  [copy engines](glossary.md#copy-engine) of an RTX 3090 behind the chipset and this RTX 2060 on CPU lanes reading
+  each other's memory at once through Vulkan (memory sharing rather than P2P, one run). A pair of identical Turing
+  cards has not been tested. vLLM with NCCL's P2P ran clean for an hour. The end-to-end numbers:
+  [benchmarks/vllm](../benchmarks/vllm/README.md).
 
 </details>
 

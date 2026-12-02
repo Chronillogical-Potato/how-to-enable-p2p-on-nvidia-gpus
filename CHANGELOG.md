@@ -9,6 +9,12 @@
 
 ## 2026-12-02
 
+- **vLLM: leave its own all-reduce on with two identical cards on CPU lanes.** On two RTX 3090s on an X570's CPU lanes
+  it ran clean and made vLLM generate 26-37 % faster than with P2P off, where NCCL's P2P alone gave 5-13 %, and read
+  prompts 12 % faster ([the report](benchmarks/vllm/README.md#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works),
+  [benchmarks/vllm/batched.py](benchmarks/vllm/batched.py)). The [procedure](docs/procedure.md#vllm-and-its-own-all-reduce)
+  now splits the advice by slots: `--disable-custom-all-reduce` stays for a card in a chipset slot or two different
+  chips, where it reset the test rig.
 - **Let your AI set it up.** [SETUP-WITH-AI.md](SETUP-WITH-AI.md) tells an AI agent (Claude Code, Codex and the like)
   how to set P2P up on your machine with this guide: it checks your cards first, shows you the plan and waits for your
   yes, stops for the BIOS and every reboot, and times your own model before and after. [The setup page](https://cinderella-man.github.io/how-to-enable-p2p-on-nvidia-gpus/) picks the
