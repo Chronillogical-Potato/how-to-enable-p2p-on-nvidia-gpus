@@ -182,11 +182,17 @@ what to do and "tell me 'done' when it is", wait, then run the step's check your
    prompt of about 2,000 tokens, then 128 generated). At the end, time it again the same way after the steps below, and
    give them both numbers. The prompt names the program, and whether they want our build of it:
    - **llama.cpp:** most of its gain comes from NCCL, not from P2P: say so in the plan, in plain words (NCCL is NVIDIA's
-     library for moving data between cards). If the owner wants NCCL, or did not say: step 15 (built with NCCL,
-     `-sm tensor`), plus `-ub 2048`: prompts 8 to 11 % faster on three RTX 3090s
-     ([docs/three-cards.md](docs/three-cards.md)). If they said no, leave their llama.cpp build as it is. Our llama.cpp
-     copy (llama.cpp-vramshare) is for cards without P2P; with P2P it adds about 1 %, so do not build it here, even if
-     asked: tell the owner why.
+     library for moving data between cards). The prompt says which llama.cpp the owner chose:
+     - **stock llama.cpp with NCCL** (or no choice): step 15 (built with NCCL, `-sm tensor`), plus `-ub 2048`: prompts 8
+       to 11 % faster on three RTX 3090s ([docs/three-cards.md](docs/three-cards.md));
+     - **our llama.cpp** (llama.cpp-vramshare): the same build from
+       https://github.com/Cinderella-Man/llama.cpp-vramshare, branch `vk-allreduce-shared-vram`, with the settings
+       [docs/llama-cpp.md](docs/llama-cpp.md#more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental)
+       describes. With P2P it adds about 1 % on two cards (`GGML_CUDA_ALLREDUCE=split` and `GGML_META_ASYNC_AR=1`);
+       with three or more cards leave both off (the split lanes need exactly two cards, the overlap cost 0.7 %), so
+       there it runs as stock. Say this in the plan;
+     - **leave it as it is:** change nothing in their llama.cpp, and say in the plan that most of the measured gain
+       needs NCCL.
    - **Strata:** as released it sends everything through system RAM and gains nothing from P2P; say so in the plan,
      not after. NCCL in Strata comes only with our build of its engine. If the owner asked for it, follow
      [docs/strata.md](docs/strata.md) after step 16 (Qwen3.8-Flash-Next on Strata's split engine only). If they did not,
