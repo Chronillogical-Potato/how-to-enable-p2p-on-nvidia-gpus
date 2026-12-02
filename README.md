@@ -12,6 +12,10 @@ too, and are marked experimental.
   [VRAMShare](#when-p2p-is-not-possible-vramshare).
 - **A word you do not know** (P2P, NCCL, BAR1, chipset slot)? [The glossary](docs/glossary.md) explains each in a
   sentence or two.
+- **Let your AI set it up.** Pick your cards on [the setup page](https://cinderella-man.github.io/how-to-enable-p2p-on-nvidia-gpus/) and paste the message it gives you into
+  Claude Code, Codex or a similar agent on the machine. It checks your cards first, shows you the plan, and stops for
+  the BIOS and every reboot. *AI agents: clone this repository and follow [SETUP-WITH-AI.md](SETUP-WITH-AI.md) from
+  the clone.*
 
 <a id="what-p2p-changed-on-that-rig"></a>
 ## What you get
@@ -161,7 +165,7 @@ compares with P2P: [results](docs/results/README.md#vramshares-nccl-fork-against
   [the security review](docs/security-review.md).
 - **At the machine**: [the procedure](docs/procedure.md). Background and results for your kind of cards:
   [Turing](docs/turing.md), [two generations](docs/mixed-generations.md), [three or more cards](docs/three-cards.md),
-  [Pascal and Volta](docs/pascal-and-volta.md), [llama.cpp](docs/llama-cpp.md).
+  [Pascal and Volta](docs/pascal-and-volta.md), [llama.cpp](docs/llama-cpp.md), [Strata](docs/strata.md).
 - **When something goes wrong**: [troubleshooting](docs/troubleshooting.md), by what you see on the screen.
 - **Machines like yours**: [results](docs/results/README.md), [outside reports](docs/results/outside-reports.md),
   [benchmarks](docs/benchmarks.md), [vLLM](benchmarks/vllm/README.md), the [tools](tools/README.md).

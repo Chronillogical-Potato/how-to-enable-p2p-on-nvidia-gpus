@@ -7,6 +7,15 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
+## 2026-12-02
+
+- **Let your AI set it up.** [SETUP-WITH-AI.md](SETUP-WITH-AI.md) tells an AI agent (Claude Code, Codex and the like)
+  how to set P2P up on your machine with this guide: it checks your cards first, shows you the plan and waits for your
+  yes, stops for the BIOS and every reboot, and times your own model before and after. [The setup page](https://cinderella-man.github.io/how-to-enable-p2p-on-nvidia-gpus/) picks the
+  setup from your cards and gives you the message to paste. `AGENTS.md` and `CLAUDE.md` send agents to the file.
+- **Strata:** [docs/strata.md](docs/strata.md), our build of Strata's split engine (two pull requests not merged yet)
+  with P2P: prompts about 15 % faster and generating about 2 % on three RTX 3090s, against Strata's main.
+
 ## 2026-12-01
 
 - **NCCL slower in some starts than in others, explained**
