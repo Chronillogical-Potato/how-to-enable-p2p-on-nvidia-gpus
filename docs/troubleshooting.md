@@ -93,6 +93,9 @@ problems were found, so use the index or the search to reach yours.
   RAM](#nccl-goes-via-shm-although-cuda-offers-peer-access). One card sits on an x4 link.
 - [NCCL goes `via P2P/CUMEM` between cards on CPU lanes, but large all-reduces run no faster than the cards can
   write](#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)
+- [vLLM or PyTorch is fast in one start and slower in the next, with nothing
+  changed](#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started): the cards were idle when
+  NCCL started.
 
 **With three or more cards**
 
@@ -1282,3 +1285,50 @@ Tested on this one board only (Ryzen 9 5900X); an Intel board or another AMD chi
 NCCL fork reaches the same on such a pair by choosing to read by itself, only where its check measured reading faster
 ([its
 nccl.md](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)).
+
+## NCCL slower in some starts than in others: the cards were idle when it started
+
+**You see:** the same vLLM or PyTorch run is fast one time and slower the next, with nothing changed. Or NCCL's
+all-reduces of 2 KB to 128 KB take two to three times longer than in another run: on two RTX 3090s over P2P,
+18.5 µs at 2 KB instead of 7.9, and 27.9 µs at 32 KB instead of 14.1. Right before such a start,
+`nvidia-smi --query-gpu=pcie.link.gen.gpucurrent --format=csv` shows `1` for the cards.
+
+**What it means:** P2P works; NCCL planned for slow slots. When a program starts NCCL, NCCL reads how fast each card's
+slot runs at that moment. A GeForce card that has nothing to do runs its slot at the lowest speed, PCIe 1.0, to save
+power, and speeds up as soon as data moves. NCCL does not read it again: it plans every later call for the slow
+speed, for as long as the program runs. Calls of 2 KB to 128 KB then take a slower path. This is NVIDIA's NCCL as it
+is (2.32.6 and 2.32.7 alike), over P2P and through system RAM.
+
+Who is hit: vLLM and PyTorch start NCCL early, often while the cards are still idle. In vLLM through system RAM, one
+of two starts generated a single stream 17 % slower (211 against 256 tokens/s). llama.cpp starts NCCL after loading the
+model, when the cards are busy, and was not hit.
+
+**What to do:** take an NCCL that reads the slot's full speed. VRAMShare's NCCL fork does, since its release
+`v2.32.7-vramshare.2`. Without its own settings it is NVIDIA's NCCL 2.32.7 with this fixed and a few small-call speed-ups;
+it uses P2P as NVIDIA's does, and needs nothing else from VRAMShare. On three RTX 3090s over P2P it ran llama.cpp and
+GPT training as fast as NVIDIA's NCCL, and the smallest all-reduces 20-25 % quicker. It needs x86_64 Linux with glibc
+2.35 or newer (Ubuntu 22.04+, Debian 12+) and the Vulkan loader (`sudo apt install libvulkan1`). Like this guide, it is
+experimental.
+
+```bash
+R=https://github.com/Cinderella-Man/nccl-vramshare/releases/download/v2.32.7-vramshare.2
+A=nccl-vramshare-2.32.7-6092ec1-cuda13.5-x86_64    # Turing and newer, driver 580+; older cards: ...-cuda12.9-x86_64
+wget $R/$A.tar.xz $R/SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+tar xf $A.tar.xz
+export LD_PRELOAD=$PWD/$A/lib/libnccl.so.2          # PyTorch
+export VLLM_NCCL_SO_PATH=$LD_PRELOAD                # vLLM: this as well
+```
+
+Keep your other NCCL settings (`NCCL_P2P_LEVEL`, `NCCL_P2P_READ_ENABLE`) as they were. Expected, with
+`NCCL_DEBUG=INFO`: `NCCL version 2.32.7`, the connections `via P2P` as before, and in a start on idle cards one line
+per card like `VRAMShare: GPU 0000:0b:00.0 link at 2.5 GT/s PCIe now (idle), modeled at 16.0 GT/s PCIe (its
+maximum)`. If `sha256sum` does not print `OK`, download again. To go back, unset `LD_PRELOAD` and `VLLM_NCCL_SO_PATH`.
+
+**How to check which state a run got**, with any NCCL: `NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=TUNING` prints the bandwidth
+NCCL assumed for each algorithm. A start on idle cards shows about 0.1 GB/s for Ring; a start on busy cards several
+GB/s.
+
+**Where it was found:** on the three RTX 3090s on an AMD X570 board ([three-cards.md](three-cards.md#nccl-and-cards-that-were-idle-at-the-start-2026-12-01)),
+2026-12-01, while comparing NCCL builds. The source line: `src/graph/xml.cc` takes a card's link speed from NVML's
+current PCIe generation, and the slot's maximum only for devices NVML does not know.

@@ -124,6 +124,10 @@ How the two compare where both run:
   ([read or write mode](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#read-or-write-mode-chosen-by-the-fork)).
 - Stock NCCL over P2P gets the same there by reading too: `NCCL_P2P_READ_ENABLE=1`, for cards on CPU lanes only
   ([troubleshooting](../troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
+- The fork can also stand in for NVIDIA's NCCL over P2P itself: since its release `v2.32.7-vramshare.2` it is not
+  slowed by cards that were idle when NCCL started, and its smallest all-reduces were 20-25 % quicker. llama.cpp and
+  GPT training ran as fast as with NVIDIA's NCCL on three RTX 3090s
+  ([three-cards.md](../three-cards.md#nccl-and-cards-that-were-idle-at-the-start-2026-12-01)).
 
 ## Where each troubleshooting entry came from
 
@@ -146,5 +150,5 @@ came up, on the test rig unless noted. By source:
   that stop `p2p-install.sh`.
 - **VRAMShare's boot install meeting this guide's**: the entry on `zz-vramshare.conf`. The two installs refuse each
   other.
-- **The three RTX 3090s on an X570** ([three-cards.md](../three-cards.md)): the last entry, NCCL reading instead of
-  writing over P2P.
+- **The three RTX 3090s on an X570** ([three-cards.md](../three-cards.md)): the last two entries, NCCL reading
+  instead of writing over P2P, and NCCL slower when the cards were idle at its start.

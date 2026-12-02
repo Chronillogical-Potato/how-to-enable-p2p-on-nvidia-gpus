@@ -1056,6 +1056,11 @@ that fit your machine:
   `NCCL_P2P_LEVEL` allows it: [`PHB`](glossary.md#phb-sys-node-pix-nv2) on Intel, `PHB` or `SYS` with three cards on
   one AMD socket ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
 
+One more thing to know for vLLM and PyTorch: an NCCL started while the cards were idle can stay up to 2.4 times slower
+on mid-sized calls for the whole run. If one start is fast and the next is slower with nothing changed, see
+[troubleshooting](troubleshooting.md#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started):
+NVIDIA's NCCL does this, and an NCCL that avoids it is one download. llama.cpp is not affected.
+
 ### llama.cpp: build it with NCCL
 
 For one model split across several cards (llama.cpp's

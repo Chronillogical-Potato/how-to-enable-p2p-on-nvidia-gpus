@@ -357,6 +357,36 @@ the machine's other kernel (7.0.0-43) booted once with the stock driver, the bui
 booted with the build, then the build went back to 7.0.0-44 by name from 7.0.0-43 and that kernel booted with it again.
 Every boot: the windows resized before the driver, the driver loaded once, 0 Xid.
 
+### NCCL and cards that were idle at the start (2026-12-01)
+
+**In short:** an NCCL started while the cards had nothing to do ran its mid-sized all-reduces up to 2.4 times slower
+over P2P, for the whole run. NVIDIA's NCCL 2.32.6 and 2.32.7 both did. VRAMShare's NCCL fork, from its release
+`v2.32.7-vramshare.2`, does not, and was otherwise as fast over P2P
+([troubleshooting](troubleshooting.md#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started)).
+
+The two cards on CPU lanes (GPU1 + GPU2), the boot install above (the patched 615.71.09), one process per card,
+all-reduce over P2P. Each NCCL once started on idle cards (both slots at PCIe 1.0, waited for), once right after GPU
+work (PCIe 4.0), µs:
+
+| NCCL | idle at the start: 2 KB / 8 KB / 32 KB / 128 KB | busy at the start | the path chosen from |
+|---|---|---|---|
+| NVIDIA's 2.32.7 | 18.51 / 19.34 / 27.92 / 39.23 | 7.85 / 9.24 / 14.10 / 35.21 | idle 2 KB, busy 256 KB |
+| NVIDIA's 2.32.6 | 18.32 / 19.44 / 27.74 / 38.87 | 7.96 / 8.73 / 13.74 / 34.87 | the same |
+
+On 2026-12-02, the fork's release `v2.32.7-vramshare.2` as published against NVIDIA's NCCL 2.32.7, both over P2P
+(`NCCL_P2P_LEVEL=SYS`, `NCCL_P2P_READ_ENABLE=1` on GPU1 + GPU2), every NCCL started after a warm-up, two rounds:
+
+| | NVIDIA's 2.32.7 | the fork's release |
+|---|---|---|
+| llama.cpp (`-sm tensor`), Qwen3.8-27B UD-IQ2_XXS, GPU1 + GPU2: prompt (pp512) / generation (tg128), tokens/s | 1,866-1,878 / 72.7-73.4 | 1,867-1,872 / 73.6-74.1 |
+| the same on all three cards | 1,723-1,733 / 82.9-83.9 | 1,731-1,734 / 84.6-84.7 |
+| GPT-125M training (PyTorch DDP), ms per step: GPU1 + GPU2 / all three | 131.4 / 181.1-181.8 | 131.4-131.6 / 181.4-181.5 |
+| all-reduce, 8 B to 512 B, µs: GPU1 + GPU2 / all three (24 B to 504 B) | 7.5-7.7 / 10.6-10.9 | 6.1-6.2 / 7.8-8.3 |
+| all-reduce, 128 MiB, GB/s: GPU1 + GPU2 / all three | 10.53-10.54 / 6.33-6.35 | 10.53-10.54 / 6.21-6.28 |
+
+Every result was checked, element by element. **Not tested:** the fork over P2P on other boards, and vLLM in this
+comparison (its run was disturbed by another job and is to be repeated).
+
 ## Moved from this page
 
 Sections that were on this page, for older links:

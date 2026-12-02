@@ -9,6 +9,13 @@
 
 ## 2026-12-01
 
+- **NCCL slower in some starts than in others, explained**
+  ([troubleshooting](docs/troubleshooting.md#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started)).
+  An NCCL started while GeForce cards were idle plans for their slots' lowest speed and runs calls of 2-128 KB up to
+  2.4 times slower for the whole run, over P2P too; NVIDIA's NCCL 2.32.6 and 2.32.7 both do. vLLM and PyTorch can be
+  hit, llama.cpp is not. VRAMShare's NCCL fork, release `v2.32.7-vramshare.2`, reads the slot's full speed and stands
+  in for NVIDIA's NCCL over P2P: on three RTX 3090s llama.cpp and GPT training as fast, the smallest all-reduces
+  20-25 % quicker ([three-cards.md](docs/three-cards.md#nccl-and-cards-that-were-idle-at-the-start-2026-12-01)).
 - **These pages rewritten for a reader who knows their cards and little else.** Every page opens with what it gets
   you, who it is for and what you need first. New: [the glossary](docs/glossary.md), "What you get" and "Will it work
   with your cards?" at the top of the README, a section per machine in [compatibility.md](docs/compatibility.md), and
