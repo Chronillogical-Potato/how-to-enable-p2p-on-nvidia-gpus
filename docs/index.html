@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>P2P for your cards</title>
-<meta name="description" content="Pick your NVIDIA cards: see whether direct card-to-card copies (P2P) work for them, what you gain, what it costs, and the prompt to give your AI agent to set it up.">
+<meta name="description" content="Pick your NVIDIA cards: see whether they can copy straight into each other's memory (P2P), what it gains, and get one message for your AI agent that sets it up.">
 <style>
 :root {
-  --bg: #fbfaf8; --panel: #ffffff; --ink: #1d1d1b; --muted: #5f5e5a; --line: #e4e1da;
+  --bg: #fbfaf8; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a65; --line: #e6e3dc;
   --accent: #1f6f50; --accent-ink: #ffffff; --code: #f3f1ec;
   --ok: #1f6f50; --ok-bg: #e3f2ea; --exp: #8a5a00; --exp-bg: #fbefd6;
   --no: #9b2c2c; --no-bg: #f9e3e3; --info: #2b4f8a; --info-bg: #e4ecf8;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #161614; --panel: #1f1f1c; --ink: #ecebe6; --muted: #a8a69e; --line: #34332f;
+    --bg: #161614; --panel: #1f1f1c; --ink: #ecebe6; --muted: #a3a199; --line: #34332f;
     --accent: #5cc59a; --accent-ink: #0d1f17; --code: #2a2926;
     --ok: #7fd6ad; --ok-bg: #1d3329; --exp: #f0c264; --exp-bg: #3a2f17;
     --no: #f19a9a; --no-bg: #3d2121; --info: #9dbcf0; --info-bg: #1f2b40;
@@ -22,106 +22,87 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink);
-  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
-main { max-width: 760px; margin: 0 auto; padding: 28px 16px 64px; }
-h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
-h2 { font-size: 1.1rem; margin: 0 0 10px; }
-p { margin: 0 0 10px; }
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 40px 16px 56px; }
+h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+h2 { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+p { margin: 0 0 8px; }
 a { color: var(--accent); }
-.lede { color: var(--muted); margin-bottom: 18px; }
-.lede b { color: var(--ink); }
-section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin: 16px 0; }
-.step { display: inline-block; font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase;
-  letter-spacing: .06em; margin-bottom: 4px; }
+.lede { color: var(--muted); margin-bottom: 24px; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 12px 0; }
 .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-select, input[type=text] { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
-  border-radius: 8px; padding: 8px 10px; min-width: 0; }
-.row select { flex: 1; }
+select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px; min-width: 0; flex: 1; }
 .count { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .count button { font: inherit; width: 36px; height: 38px; border: 0; background: var(--bg); color: var(--ink); cursor: pointer; }
-.count span { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; }
+.count span { min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }
 .remove { font: inherit; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 6px; }
-.add { font: inherit; border: 1px dashed var(--line); background: none; color: var(--accent); border-radius: 8px;
-  padding: 8px 12px; cursor: pointer; }
+.add { font: inherit; font-size: .92rem; border: 0; background: none; color: var(--accent); padding: 4px 0; cursor: pointer; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
-.choices label { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; background: var(--bg); }
+.choices label { border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; background: var(--bg); }
 .choices input { position: absolute; opacity: 0; pointer-events: none; }
 .choices label:has(input:checked) { border-color: var(--accent); background: var(--ok-bg); }
 .choices label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.hint { color: var(--muted); font-size: .9rem; }
-.verdict { display: inline-block; font-weight: 700; border-radius: 6px; padding: 3px 10px; margin-bottom: 8px; }
-.v-ok { color: var(--ok); background: var(--ok-bg); }
-.v-exp { color: var(--exp); background: var(--exp-bg); }
-.v-no { color: var(--no); background: var(--no-bg); }
-.v-info { color: var(--info); background: var(--info-bg); }
-dl { margin: 12px 0 0; }
-dt { font-weight: 700; margin-top: 12px; }
-dd { margin: 2px 0 0; }
-dd ul { margin: 4px 0 0; padding-left: 20px; }
-ul.gains li { margin-bottom: 6px; }
-.fork { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
-.fork h3 { font-size: 1rem; margin: 0 0 6px; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
-.chip { background: var(--ok-bg); color: var(--ok); border-radius: 6px; padding: 3px 10px; font-size: .92rem; }
-.chip b { font-variant-numeric: tabular-nums; }
-#fork > p.hint { margin-top: 12px; }
-table { border-collapse: collapse; width: 100%; font-size: .92rem; margin: 6px 0; }
-th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.scroll { overflow-x: auto; }
+.muted { color: var(--muted); font-size: .92rem; }
+.verdict { display: inline-block; font-weight: 700; border-radius: 6px; padding: 2px 10px; margin-bottom: 6px; }
+.v-ok { color: var(--ok); background: var(--ok-bg); } .v-exp { color: var(--exp); background: var(--exp-bg); }
+.v-no { color: var(--no); background: var(--no-bg); } .v-info { color: var(--info); background: var(--info-bg); }
+.head { font-weight: 600; }
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--accent); font-size: .92rem; }
+details > div { margin-top: 8px; font-size: .92rem; }
+details ul { margin: 4px 0 8px; padding-left: 20px; }
+.build { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.build:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+.build-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.chip { background: var(--ok-bg); color: var(--ok); border-radius: 6px; padding: 2px 8px; font-size: .88rem; white-space: nowrap; }
+.tag { border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; padding: 0 8px; font-size: .78rem; }
 pre { background: var(--code); border-radius: 8px; padding: 12px; white-space: pre-wrap; word-break: break-word;
-  font: .9rem/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; margin: 8px 0; }
+  font: .88rem/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; margin: 0 0 10px; }
 .copy { font: inherit; font-weight: 600; background: var(--accent); color: var(--accent-ink); border: 0;
-  border-radius: 8px; padding: 10px 16px; cursor: pointer; }
+  border-radius: 8px; padding: 10px 18px; cursor: pointer; }
 .copied { margin-left: 10px; color: var(--muted); }
-.note { border-left: 3px solid var(--exp); padding: 6px 10px; background: var(--exp-bg); border-radius: 0 6px 6px 0; margin: 10px 0; }
-footer { color: var(--muted); font-size: .9rem; margin-top: 28px; }
-@media (max-width: 480px) { h1 { font-size: 1.45rem; } section.panel { padding: 14px; } }
+footer { color: var(--muted); font-size: .88rem; margin-top: 24px; text-align: center; }
+[hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Will your NVIDIA cards copy straight into each other's memory?</h1>
-  <p class="lede"><b>What you get:</b> pick your cards, and this page tells you whether they can send data directly to
-    each other (P2P) instead of through system RAM, what that gains, what it costs, and the one message to give your AI
-    so it sets everything up.
-    <b>Who it is for:</b> anyone with two or more NVIDIA cards running one model across them.
-    <b>What you need first:</b> nothing; at the machine your AI checks the cards and slots you really have.</p>
+  <h1>P2P for your NVIDIA cards</h1>
+  <p class="lede">Pick your cards. Get the answer, and one message for your AI that sets it all up.</p>
 
-  <section class="panel" aria-labelledby="q-cards">
-    <span class="step">1</span>
+  <section aria-labelledby="q-cards">
     <h2 id="q-cards">Your cards</h2>
     <div id="cards"></div>
     <button class="add" id="add" type="button">+ another kind of card</button>
-    <p class="hint">Not sure? On the machine, <code>nvidia-smi -L</code> lists them.</p>
   </section>
 
-  <section class="panel" aria-live="polite" id="result"></section>
+  <section aria-live="polite" id="result" hidden></section>
 
-  <section class="panel" aria-labelledby="q-run">
-    <span class="step">2</span>
-    <h2 id="q-run">What you run on them</h2>
+  <section aria-labelledby="q-run" id="run-panel" hidden>
+    <h2 id="q-run">What you run</h2>
     <div class="choices" id="run"></div>
-    <div id="fork"></div>
   </section>
 
-  <section class="panel" id="prompt-panel">
-    <span class="step">3</span>
-    <h2>Give your AI this</h2>
-    <p class="hint">Paste it into Claude Code, Codex or a similar coding agent, running on the machine with the cards.
-      It shows you the plan before it changes anything, and stops for the steps only you can do. Root commands: by
-      default it writes each step's commands to a small script for you to run, then checks the result.</p>
+  <section aria-labelledby="q-builds" id="builds-panel" hidden>
+    <h2 id="q-builds">For your program</h2>
+    <div id="builds"></div>
+  </section>
+
+  <section aria-labelledby="q-prompt" id="prompt-panel" hidden>
+    <h2 id="q-prompt">Give your AI this</h2>
+    <p class="muted" id="prompt-missing" hidden></p>
     <pre id="prompt"></pre>
     <button class="copy" id="copy" type="button">Copy</button><span class="copied" id="copied" role="status"></span>
+    <p class="muted" style="margin-top:10px">Claude Code, Codex or a similar agent, on the machine with the cards.</p>
   </section>
 
   <footer>
-    Before you hand it over, read what it will do to your machine:
-    <a href="https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus#readme">the README</a>,
-    <a href="https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus#disclaimer">the disclaimer</a> and
-    <a href="https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/blob/main/docs/security-review.md">the security review</a>.
-    Every machine tried so far, working or not:
-    <a href="https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/blob/main/docs/compatibility.md">compatibility</a>.
+    Before you run it:
+    <a href="https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus#readme">README</a> ·
+    <a href="https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus#disclaimer">disclaimer</a> ·
+    <a href="https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/blob/main/docs/security-review.md">security review</a> ·
+    <a href="https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/blob/main/docs/compatibility.md">every machine tried</a>
   </footer>
 </main>
 
@@ -152,137 +133,148 @@ const CARDS = [
 ];
 const BY_NAME = {};
 CARDS.forEach(([, list]) => list.forEach(([name, gen, ga102]) => BY_NAME[name] = { gen, ga102: !!ga102 }));
-
 const RUNS = [['llama', 'llama.cpp'], ['vllm', 'vLLM'], ['strata', 'Strata'], ['torch', 'PyTorch training'], ['other', 'Something else']];
-const STRATA_PR = (n) => `<a href="https://github.com/Niko1221/Strata/pull/${n}">#${n}</a>`;
-const STRATA_SAME = `Strata as released sends everything between the cards through system RAM, so P2P alone does not
-  change its speed (measured within 0.2 %). Our build of Strata is what uses it: see "What you run on them".`;
 
-// Our builds of the programs. Offered only where they were measured to gain on the reader's path; elsewhere one line
-// says why not. Numbers: llama.cpp from docs/llama-cpp.md and docs/three-cards.md; Strata from its pull requests
-// (Niko1221/Strata#7380, #7554) and docs/strata.md.
-const NO_P2P_PATHS = ['vramshare', 'mixnew'];
-const P2P_PATHS = ['ga102', 'turing', 'twogen', 'oldgen'];
-const FORKS = {
-  llama: {
-    q: 'Use our build of llama.cpp?',
-    gains: [['reading prompts', 'up to +37 %'], ['generating', 'up to +12 %']],
-    text: `For cards without P2P, our copy of llama.cpp
-      (<a href="https://github.com/Cinderella-Man/llama.cpp-vramshare">llama.cpp-vramshare</a>) splits the exchange
-      between the cards in two and overlaps it with the work. On a Tesla V100 + RTX 3090: prompts 715 → 980 tokens/s,
-      generating 33.2 → 37.3, each with its own split of the work between the cards; every result checked identical.
-      Experimental: its changes are not in llama.cpp itself.`,
-    yes: 'Yes, use it', no: 'No, plain llama.cpp',
-    promptYes: 'For llama.cpp, use your fork (llama.cpp-vramshare) with its tensor-parallel settings, and measure my model before and after.',
-    promptNo: 'For llama.cpp, leave your fork\'s changes off.',
-  },
-  strata: {
-    q: 'Use our build of Strata?',
-    gains: [['reading prompts', 'about +15 %'], ['generating', 'about +2 %']],
-    text: `Two changes waiting to go into Strata: ${STRATA_PR(7380)} adds up the cards' parts of each prompt
-      through NCCL, ${STRATA_PR(7554)} lets each card store its share of each generated token straight into the other
-      cards' memory, which needs P2P. Against Strata's main on the same driver: three RTX 3090s, one in a chipset slot,
-      Qwen3.8-Flash-Next, prompts of 8K to 128K tokens. The push changes no answer; NCCL adds in another order, so long
-      answers part from Strata's after a while. Only for Qwen3.8-Flash-Next on Strata's split engine
-      (<code>--split-engine on</code>), with the whole model in the cards' memory. Your AI builds the engine from our
-      fork, as <a href="${doc('strata.md')}">the Strata page</a> describes; Strata's own updates will not carry the
-      changes until they are merged.`,
-    yes: 'Yes, build it', no: 'No, Strata as released',
-    promptYes: 'For Strata, build its split engine from your fork (the two open pull requests) as the guide\'s docs/strata.md describes, and measure my model before and after.',
-    promptNo: 'For Strata, keep Strata as released.',
-  },
-};
-function forkFor(path) {
-  if (state.run === 'llama' && NO_P2P_PATHS.includes(path)) return FORKS.llama;
-  if (state.run === 'strata' && path === 'ga102') return FORKS.strata;
-  return null;
-}
-function forkInfo(path) {
-  if (state.run === 'llama' && P2P_PATHS.includes(path))
-    return 'Our llama.cpp copy was made for cards linked through system RAM; with P2P it adds about 1 %. So the setup uses plain llama.cpp built with NCCL, with <code>-ub 2048</code>: prompts 8 to 11 % faster on three RTX 3090s.';
-  if (state.run === 'strata' && (path === 'turing' || path === 'oldgen'))
-    return 'Our build of Strata was measured only on RTX 3090s. Ask your AI about it once the setup is done.';
-  return '';
-}
-const STRATA_MIXED = `Strata's split mode, the one that exchanges data between the cards, runs only on cards of one
-  generation. On cards of two generations Strata uses its layer split, which exchanges little, so this setup gains it
-  little.`;
-
-const PATCHED_COST = [
+// Each path: the verdict, one line of what it is, one line of gain, one line of cost; the rest goes under "Details".
+// Numbers: README "What you get", docs/turing.md, docs/mixed-generations.md, docs/pascal-and-volta.md, docs/llama-cpp.md.
+const PATCHED_COST = 'Patched driver · about 5 reboots · BIOS settings · a second computer · an evening';
+const PATCHED_LIST = [
   'Ubuntu 26.04 and NVIDIA\'s driver 615, then a patched build of its kernel part. Your AI builds and installs it.',
-  'Settings in your BIOS that only you can make (your AI tells you which ones): Above 4G Decoding on, Secure Boot off.',
-  'About five reboots, each one after your yes. An evening on a fresh install.',
-  'A second computer (a laptop is fine): the desktop stops once, while the driver is swapped, and so does an AI running on it. Your AI tells you when to reconnect it over SSH, and how.',
+  'BIOS settings only you can make (your AI tells you which): Above 4G Decoding on, Secure Boot off.',
+  'About five reboots, each after your yes.',
+  'A second computer (a laptop is fine): the desktop stops once while the driver is swapped, and so does an AI running on it. Your AI tells you when to reconnect it over SSH.',
   'The risk: a patched kernel driver can hang the machine. The first load is a trial (a reboot undoes it), every copied byte is checked before the install for every boot, and there is a way back to the stock driver.',
 ];
-const VRAMSHARE_COST = [
+const VRAMSHARE_COST = 'NVIDIA\'s own driver · one part rebuilt · about 3 reboots · a second computer · experimental';
+const VRAMSHARE_LIST = [
   'NVIDIA\'s own driver 580, 595 or 615, with one opt-in option in its nvidia-drm part, rebuilt by your AI. No patched driver.',
-  'Settings in your BIOS that only you can make, and one kernel setting, with a reboot.',
-  'A second computer (a laptop is fine): the desktop stops once, while the rebuilt part is loaded, and so does an AI running on it. Your AI tells you when to reconnect it over SSH, and how. A reboot undoes the load until you install it for every boot.',
-  'Your programs use it through VRAMShare\'s build of NCCL (PyTorch and vLLM included). VRAMShare is experimental.',
+  'BIOS settings only you can make, and one kernel setting, with a reboot.',
+  'A second computer: the desktop stops once while the rebuilt part loads. A reboot undoes it until you install it for every boot.',
+  'Programs use it through VRAMShare\'s NCCL build (PyTorch and vLLM included). Experimental.',
 ];
-const LLAMA_TABLE = `<p>llama.cpp with one 27B model split across RTX 3090s, through system RAM → with P2P:</p>
-<ul class="gains">
-  <li><b>Three cards, consumer X570 board, one card in a chipset slot:</b> prompts <b>+24 %</b> (1,366 → 1,695 tokens/s),
-    generating <b>+7 %</b> (51.2 → 54.7).</li>
-  <li><b>Three cards, server board, every card in a fast slot</b> (a reader's machine): prompts <b>3.2 times</b>
-    (860 → 2,742 tokens/s), generating <b>+7 %</b> (67.5 → 72.3).</li>
-  <li><b>Two cards, both in fast slots:</b> prompts <b>+5 %</b> (1,729 → 1,818 tokens/s).</li>
-</ul>
-<p class="hint">Prompts of 2048 tokens. Both sides use llama.cpp built with NCCL. On the consumer board that build alone
-  made prompts about 4 times faster than a plain build (348 tokens/s), before P2P; on the server board it added 8 %.</p>`;
+const CHECK_COST = 'Your AI checks first and changes nothing without your yes';
+const LLAMA_DETAILS = `<p>llama.cpp, one 27B model across RTX 3090s, through system RAM → with P2P:</p><ul>
+  <li>Three cards, X570 board, one in a chipset slot: prompts +24 % (1,366 → 1,695 tokens/s), generating +7 %.</li>
+  <li>Three cards, server board, every card in a fast slot (a reader's): prompts 3.2× (860 → 2,742), generating +7 %.</li>
+  <li>Two cards in fast slots: prompts +5 % (1,729 → 1,818).</li></ul>
+  <p>Both sides built with NCCL, which alone made prompts about 4× faster on the X570 board. llama.cpp's default layer
+  split gains nothing.</p>`;
+const BOARD_NOTE = 'Your motherboard matters as much as your cards: slots wired to the CPU are best, a chipset slot works at its speed, cards behind a mining board\'s switches get nothing through. Your AI checks the slots first.';
 
 const PATHS = {
-  ga102: { verdict: ['Verified', 'v-ok'], repo: P2P,
-    what: 'P2P with this guide\'s patched driver.',
-    tested: '2× RTX 3090; RTX 3080 12 GB + RTX 3080 10 GB; 3× RTX 3090; readers: 2× RTX 3090 and RTX 3080 Ti + RTX 3090 on X99 boards.',
-    gain: 'table', cost: PATCHED_COST, page: ['the procedure', doc('procedure.md')] },
-  turing: { verdict: ['Works, experimental', 'v-exp'], repo: P2P,
-    what: 'P2P with this guide\'s patched driver, plus a bigger memory window for each card at every boot.',
-    tested: 'RTX 2060 + GTX 1650 SUPER; readers: 4× RTX 2080 Ti on an X79 board, 5× RTX 2080 Ti 22 GB on a four-socket server.',
-    gain: 'Four RTX 2080 Ti in a reader\'s machine: llama.cpp 6 to 56 % faster reading prompts and 8 to 18 % faster generating, with the model split inside every layer. llama.cpp\'s default layer split and vLLM got no faster.',
-    cost: PATCHED_COST, page: ['Turing cards', doc('turing.md')] },
-  twogen: { verdict: ['Works, experimental', 'v-exp'], repo: P2P,
-    what: 'P2P across two generations: the patched driver, plus a patched copy of one NVIDIA library so CUDA pairs the two cards.',
-    tested: 'RTX 2060 + RTX 3060; a reader: RTX 2070 + RTX 3060.',
-    gain: 'A reader\'s RTX 2070 + RTX 3060: llama.cpp generated 92.1 tokens/s against 91.6 through system RAM, so generating gains little; prompt speed was not compared. On our RTX 2060 + RTX 3060 the exchange between the cards rose from 1.83 to 2.72 GB/s.',
-    cost: PATCHED_COST, page: ['two generations', doc('mixed-generations.md')] },
-  oldgen: { verdict: ['Verified, no patch needed', 'v-ok'], repo: P2P,
-    what: 'P2P on NVIDIA\'s own driver 580, with no patched driver.',
+  ga102: { v: ['Verified', 'v-ok'], repo: P2P, what: 'P2P with this guide\'s patched driver.',
+    head: 'llama.cpp: prompts up to 3.2× faster on three RTX 3090s (+24 % with one in a chipset slot).',
+    cost: PATCHED_COST, costList: PATCHED_LIST, gainHtml: LLAMA_DETAILS,
+    tested: '2× RTX 3090; RTX 3080 12 GB + 10 GB; 3× RTX 3090; readers: 2× RTX 3090, RTX 3080 Ti + RTX 3090 on X99 boards.',
+    page: ['the procedure', doc('procedure.md')] },
+  turing: { v: ['Works, experimental', 'v-exp'], repo: P2P, what: 'P2P with the patched driver, plus a bigger memory window per card.',
+    head: 'llama.cpp: prompts 6 to 56 % faster, generating 8 to 18 %, on four RTX 2080 Ti (a reader\'s).',
+    cost: PATCHED_COST, costList: PATCHED_LIST,
+    gainHtml: '<p>With the model split inside every layer. llama.cpp\'s default layer split and vLLM got no faster.</p>',
+    tested: 'RTX 2060 + GTX 1650 SUPER; readers: 4× RTX 2080 Ti on X79, 5× RTX 2080 Ti 22 GB on a four-socket server.',
+    page: ['Turing cards', doc('turing.md')] },
+  twogen: { v: ['Works, experimental', 'v-exp'], repo: P2P, what: 'P2P across two generations: the patched driver and a patched NVIDIA library.',
+    head: 'Generating gains little (92.1 against 91.6 tokens/s, a reader\'s RTX 2070 + RTX 3060); prompts not compared.',
+    cost: PATCHED_COST, costList: PATCHED_LIST,
+    gainHtml: '<p>On our RTX 2060 + RTX 3060 the exchange between the cards rose from 1.83 to 2.72 GB/s.</p>',
+    tested: 'RTX 2060 + RTX 3060; a reader: RTX 2070 + RTX 3060.', page: ['two generations', doc('mixed-generations.md')] },
+  oldgen: { v: ['Verified, no patch needed', 'v-ok'], repo: P2P, what: 'P2P on NVIDIA\'s own driver 580.',
+    head: 'Two Tesla P40s: generating +4 % with P2P, and llama.cpp built with NCCL adds 6 to 9 % more.',
+    cost: 'NVIDIA\'s own driver · one kernel setting · a reboot or two',
+    costList: ['NVIDIA\'s driver 580 and CUDA 12 from Ubuntu\'s packages.', 'The IOMMU in passthrough mode, and a reboot or two.', 'A test that checks every copied byte. No patched driver; the desktop keeps running.'],
+    gainHtml: '<p>NCCL also made prompts 14 to 23 % faster. Layer split gained nothing.</p>',
     tested: '2× P106-090; 2× Tesla V100 32 GB; a reader: Tesla P40s on a dual-socket X99.',
-    gain: 'Two Tesla P40s in a reader\'s machine: 21.6 tokens/s generating against 20.8, and llama.cpp built with NCCL added another 6 to 9 % generating and 14 to 23 % on prompts. Layer split gained nothing.',
-    cost: ['NVIDIA\'s own driver 580 and CUDA 12, from Ubuntu\'s packages.', 'One kernel setting (the IOMMU in passthrough mode) and a reboot or two.', 'A test that checks every copied byte before you rely on it.', 'No patched driver, and the desktop keeps running.'],
     page: ['Pascal and Volta cards', doc('pascal-and-volta.md')] },
-  untested: { verdict: ['Not tested yet', 'v-info'], repo: P2P,
-    what: 'The patched driver may support these cards after an opt-in per card, or NVIDIA\'s own driver may already offer P2P. Nobody has checked the data on cards like these yet.',
-    tested: 'Nothing on this exact kind of card.',
-    gain: 'Unknown. Your AI can check what your cards offer without changing anything, and stop there.',
-    cost: ['Your AI runs the check and reports. Nothing beyond that without your explicit choice.'],
-    page: ['compatibility', doc('compatibility.md') + '#which-path-in-detail'] },
-  rtx50: { verdict: ['Not tested yet', 'v-info'], repo: P2P,
-    what: 'NVIDIA\'s own driver offers P2P on RTX 50 cards. On 16 GB cards it can report P2P while copies lose their data, unless a setting is forced first.',
-    tested: 'A reader\'s RTX 5080 + RTX 5060 Ti 16 GB: P2P offered with another patch, data not checked yet.',
-    gain: 'Unknown. Your AI can check what your cards offer and whether the data arrives, without installing anything.',
-    cost: ['Your AI runs the check and reports. Nothing beyond that without your explicit choice.'],
-    page: ['compatibility', doc('compatibility.md') + '#which-path-in-detail'] },
-  vramshare: { verdict: ['P2P is not possible: VRAMShare instead', 'v-no'], repo: VRAMSHARE,
-    what: 'CUDA will not pair cards of these two generations. VRAMShare, this guide\'s companion project, lets them share video memory directly instead, and that is faster than going through system RAM. CUDA programs use it through its NCCL build (PyTorch and vLLM included), Vulkan programs directly.',
-    tested: 'Between cards of five generations, a Tesla V100 beside an RTX 3090 among them.',
-    gain: 'llama.cpp on a Tesla V100 + RTX 3090: 647 tokens/s reading a prompt as a plain build, 720 built with NCCL, about 980 with our build of llama.cpp (below, under "What you run on them"); VRAMShare\'s NCCL build adds about 5 % on top. Numbers for more pairs are on VRAMShare\'s page.',
-    cost: VRAMSHARE_COST,
-    page: ['VRAMShare', VRAMSHARE] },
-  mixnew: { verdict: ['P2P not tested for this pair: VRAMShare is the tested route', 'v-info'], repo: VRAMSHARE,
-    what: 'This guide paired two generations only as RTX 20/GTX 16 with RTX 30. For your mix, VRAMShare, the companion project, shares video memory between the cards on NVIDIA\'s own driver, and that is faster than going through system RAM.',
-    tested: 'VRAMShare: between cards of five generations.',
-    gain: 'VRAMShare\'s page has the numbers for pairs like yours.',
-    cost: VRAMSHARE_COST,
-    page: ['VRAMShare', VRAMSHARE] },
-  one: { verdict: ['One card: nothing to share', 'v-info'], repo: null,
-    what: 'P2P is between two or more cards. Add the others above.', tested: '', gain: '', cost: [], page: null },
-  other: { verdict: ['Your AI will tell', 'v-info'], repo: P2P,
-    what: 'For a card not in the list, the machine answers best: your AI runs a check that changes nothing and names the setup that fits.',
-    tested: '', gain: '', cost: ['The check first; nothing installed without your yes.'], page: ['compatibility', doc('compatibility.md')] },
+  untested: { v: ['Not tested yet', 'v-info'], repo: P2P, what: 'Nobody has checked the data on cards like these yet.',
+    head: 'Your AI can check what your cards offer, without installing anything.', cost: CHECK_COST, costList: [],
+    tested: '', page: ['compatibility', doc('compatibility.md') + '#which-path-in-detail'] },
+  rtx50: { v: ['Not tested yet', 'v-info'], repo: P2P, what: 'NVIDIA\'s own driver offers P2P on RTX 50 cards.',
+    head: 'On 16 GB cards it can report P2P while copies lose their data. Your AI checks before anything else.', cost: CHECK_COST, costList: [],
+    tested: 'A reader\'s RTX 5080 + RTX 5060 Ti 16 GB: offered, data not checked yet.', page: ['compatibility', doc('compatibility.md') + '#which-path-in-detail'] },
+  vramshare: { v: ['No P2P: VRAMShare instead', 'v-no'], repo: VRAMSHARE,
+    what: 'CUDA will not pair these generations. VRAMShare, our companion project, shares the cards\' memory instead.',
+    head: 'llama.cpp on a Tesla V100 + RTX 3090: prompts 720 → 980 tokens/s with our builds.',
+    cost: VRAMSHARE_COST, costList: VRAMSHARE_LIST,
+    gainHtml: '<p>647 tokens/s as a plain build, 720 built with NCCL, about 980 with our llama.cpp build; VRAMShare\'s NCCL adds about 5 % on top.</p>',
+    tested: 'Between cards of five generations, a Tesla V100 beside an RTX 3090 among them.', page: ['VRAMShare', VRAMSHARE] },
+  mixnew: { v: ['P2P not tested: VRAMShare instead', 'v-info'], repo: VRAMSHARE,
+    what: 'This guide paired two generations only as RTX 20/GTX 16 with RTX 30. VRAMShare shares the cards\' memory instead.',
+    head: 'VRAMShare: tested between cards of five generations, faster than going through system RAM.',
+    cost: VRAMSHARE_COST, costList: VRAMSHARE_LIST, tested: 'VRAMShare: between cards of five generations.', page: ['VRAMShare', VRAMSHARE] },
+  one: { v: ['One card', 'v-info'], repo: null, what: 'P2P is between two or more cards: + for more of the same, or another kind of card.',
+    head: '', cost: '', costList: [], tested: '', page: null },
+  other: { v: ['Your AI will tell', 'v-info'], repo: P2P, what: 'For a card not in the list, your AI runs a check that changes nothing and names the setup that fits.',
+    head: '', cost: CHECK_COST, costList: [], tested: '', page: ['compatibility', doc('compatibility.md')] },
 };
+const SAME_GEN = ['ga102', 'turing', 'oldgen'];
+const MIXED = ['twogen', 'vramshare', 'mixnew'];
+const P2P_PATHS = ['ga102', 'turing', 'twogen', 'oldgen'];
+function headline(path) {  // the gain line for the program the reader runs
+  const r = state.run;
+  if (r === 'strata' && SAME_GEN.includes(path)) return 'Strata: no gain from P2P alone. With NCCL (below), prompts about +15 %.';
+  if (r === 'strata' && MIXED.includes(path)) return 'Strata: little gain. Its split engine needs cards of one generation.';
+  if (r === 'vllm' && P2P_PATHS.includes(path)) return 'vLLM: from slower to 32 % faster, depending on the machine and the prompt length.';
+  if (r === 'torch' && P2P_PATHS.includes(path)) return 'Training: a faster exchange between the cards. No numbers here yet.';
+  return PATHS[path].head;
+}
+
+// What the page recommends for the reader's program, in order: NCCL first (where most of the gain is, and a word the
+// reader does not know yet, so it is said in plain words), then our builds. Each row is offered only where it was
+// measured to gain on the reader's path. Numbers: docs/llama-cpp.md, docs/troubleshooting.md, docs/strata.md.
+const NCCL_IS = 'NCCL is NVIDIA\'s library for moving data between cards.';
+const BUILDS = {
+  nccl: { name: 'Build llama.cpp with NCCL', tag: 'Recommended', chips: ['prompts up to 4× faster', 'generating up to +60 %'],
+    sub: `${NCCL_IS} With it the cards add up their parts of each layer together. Most of the gain is here, even without P2P.`,
+    more: `Three RTX 3090s, no driver change: prompts 348 → 1,366 tokens/s, generating 32.5 → 51.2 (X570 board); on a
+      server board generating 41.4 → 67.5. Two cards gain much less: two RTX 3090s with NCCL and P2P read prompts 9 %
+      faster than without NCCL. It needs llama.cpp's tensor split (<code>-sm tensor</code>); your AI sets it.
+      <a href="${doc('llama-cpp.md')}">How</a>`,
+    yes: 'Build llama.cpp with NCCL and run it with -sm tensor.',
+    no: 'Leave my llama.cpp build as it is, without NCCL.' },
+  ncclv: { name: 'NCCL', chips: [], included: 'Part of this setup: VRAMShare works through our build of NCCL.',
+    sub: `${NCCL_IS} llama.cpp, vLLM and PyTorch use it to reach VRAMShare.`, more: '' },
+  snccl: { name: 'Use NCCL in Strata', tag: 'Recommended', chips: ['prompts about +15 %', 'generating about +2 %'],
+    sub: `${NCCL_IS} Strata can add up each prompt through it, but on NVIDIA only with our build of its engine: two
+      changes not in Strata yet.`,
+    more: `Against Strata's main, three RTX 3090s, Qwen3.8-Flash-Next on the split engine only. The second change pushes
+      each generated token's sums straight into the other cards' memory over P2P; it changes no answer. NCCL adds in
+      another order, so long answers part from Strata's after a while. <a href="${doc('strata.md')}">How</a>`,
+    yes: 'For Strata, build its split engine from your fork (NCCL for the prompt, the push between the cards), as the guide\'s docs/strata.md describes.',
+    no: 'Keep Strata as released.' },
+  strata: { name: 'Our Strata engine', chips: [], included: 'Needed for NCCL in Strata: your AI builds it from our fork (#7380, #7554).',
+    sub: '', more: '' },
+  ournccl: { name: 'Our NCCL', chips: ['no slow starts (up to 17 %)', 'small exchanges 20-25 % quicker'],
+    sub: `${NCCL_IS} vLLM and PyTorch use NVIDIA's own. Ours starts at full speed every time.`,
+    more: `NVIDIA's NCCL plans for slow slots when the cards were idle as it starts, and vLLM and PyTorch start it early:
+      one vLLM start of two generated 17 % slower. Ours (from VRAMShare) reads the slots' full speed; otherwise it runs
+      llama.cpp and training as fast (three RTX 3090s). <a href="${doc('troubleshooting.md')}#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started">How</a>`,
+    yes: 'For vLLM and PyTorch, use your NCCL build (nccl-vramshare), as the guide\'s troubleshooting entry on slow starts describes.',
+    no: 'Keep NVIDIA\'s NCCL.' },
+  llama: { name: 'Our llama.cpp', sub: 'Made for cards without P2P: it splits the exchange between the cards in two and overlaps it with the work.',
+    chips: ['prompts up to +37 %', 'generating up to +12 %'],
+    more: `Tesla V100 + RTX 3090: prompts 715 → 980 tokens/s, generating 33.2 → 37.3, each with its own split of the
+      work; every result checked identical. With P2P it adds about 1 %, so it is not offered there. Not in llama.cpp
+      itself. <a href="${doc('llama-cpp.md')}#more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental">How</a>`,
+    yes: 'For llama.cpp, use your fork (llama.cpp-vramshare) with its tensor-parallel settings.',
+    no: 'For llama.cpp, leave your fork\'s changes off.' },
+};
+const VS_PATHS = ['vramshare', 'mixnew'];
+function offers(path) {  // [key, included-without-a-question], NCCL first, then our builds
+  const r = state.run, out = [];
+  if (r === 'llama') {
+    if (VS_PATHS.includes(path)) out.push(['ncclv', true], ['llama', false]);
+    else out.push(['nccl', false]);
+  }
+  if (r === 'strata' && path === 'ga102') {
+    out.push(['snccl', false]);
+    if (state.builds.snccl === 'yes') out.push(['strata', true]);
+  }
+  if (r === 'vllm' || r === 'torch') {
+    if (VS_PATHS.includes(path)) out.push(['ncclv', true]);
+    else if (['ga102', 'turing', 'oldgen'].includes(path)) out.push(['ournccl', false]);
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------- the decision (the same as docs/compatibility.md)
 function decide(rows) {
@@ -305,22 +297,26 @@ function decide(rows) {
 }
 
 // ---------------------------------------------------------------- state, in the URL so a choice can be shared
-const state = { rows: [{ name: 'RTX 3090', count: 2 }], run: 'llama', fork: 'yes' };
+// Nothing is chosen until the reader chooses it: a default would put cards the reader does not have into the prompt.
+const state = { rows: [{ name: '', count: 1 }], run: '', builds: {} };
+const chosen = () => state.rows.filter(r => BY_NAME[r.name]);
 function readHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   const c = h.get('cards');
-  if (c) {
-    const rows = c.split(',').map(s => { const i = s.lastIndexOf('*'); return { name: s.slice(0, i), count: +s.slice(i + 1) || 1 }; })
-      .filter(r => BY_NAME[r.name]);
-    if (rows.length) state.rows = rows;
-  }
-  if (RUNS.some(([k]) => k === h.get('run'))) state.run = h.get('run');
-  state.fork = h.get('fork') === 'no' ? 'no' : 'yes';
+  const rows = c ? c.split(',').map(s => { const i = s.lastIndexOf('*'); return { name: s.slice(0, i), count: +s.slice(i + 1) || 1 }; })
+    .filter(r => BY_NAME[r.name]) : [];
+  state.rows = rows.length ? rows : [{ name: '', count: 1 }];
+  state.run = RUNS.some(([k]) => k === h.get('run')) ? h.get('run') : '';
+  state.builds = {};
+  for (const k of Object.keys(BUILDS)) if (['yes', 'no'].includes(h.get(k))) state.builds[k] = h.get(k);
 }
-function writeHash() {
-  const h = new URLSearchParams({ cards: state.rows.map(r => `${r.name}*${r.count}`).join(','), run: state.run });
-  if (state.fork === 'no') h.set('fork', 'no');
-  history.replaceState(null, '', '#' + h.toString());
+function writeHash(asked) {  // only what the reader chose, and only answers to questions on the page
+  const h = new URLSearchParams();
+  if (chosen().length) h.set('cards', chosen().map(r => `${r.name}*${r.count}`).join(','));
+  if (state.run) h.set('run', state.run);
+  for (const k of asked) if (state.builds[k]) h.set(k, state.builds[k]);
+  const s = h.toString();
+  history.replaceState(null, '', s ? '#' + s : location.pathname + location.search);
 }
 
 // ---------------------------------------------------------------- rendering
@@ -335,10 +331,13 @@ function renderCards() {
     row.className = 'row';
     const sel = document.createElement('select');
     sel.setAttribute('aria-label', 'Card model');
+    const ph = new Option('Choose a card', '', false, !r.name);
+    ph.disabled = true;
+    sel.appendChild(ph);
     CARDS.forEach(([group, list]) => {
       const og = document.createElement('optgroup');
       og.label = group;
-      list.forEach(([name]) => { const o = new Option(name, name, false, name === r.name); og.appendChild(o); });
+      list.forEach(([name]) => og.appendChild(new Option(name, name, false, name === r.name)));
       sel.appendChild(og);
     });
     sel.onchange = () => { r.name = sel.value; update(); };
@@ -359,77 +358,69 @@ function renderCards() {
   });
 }
 
-function renderChoices(id, list, key) {
-  const box = $(id);
+function radios(box, name, list, get, set) {
   box.innerHTML = list.map(([k, label]) =>
-    `<label><input type="radio" name="${id}" value="${k}" ${state[key] === k ? 'checked' : ''}>${esc(label)}</label>`).join('');
-  box.querySelectorAll('input').forEach(inp => inp.onchange = () => { state[key] = inp.value; update(); });
+    `<label><input type="radio" name="${name}" value="${k}" ${get() === k ? 'checked' : ''}>${esc(label)}</label>`).join('');
+  box.querySelectorAll('input').forEach(inp => inp.onchange = () => { set(inp.value); update(); });
 }
 
-function cardsText() {
-  return state.rows.map(r => `${r.count}× ${r.name}`).join(' + ');
-}
-
-function gainHtml(path) {
-  const p = PATHS[path];
-  if (!p.gain) return '';
-  if (state.run === 'strata') {
-    if (['ga102', 'turing', 'oldgen'].includes(path)) return `<p>${STRATA_SAME}</p>`;
-    if (['twogen', 'vramshare', 'mixnew'].includes(path)) return `<p>${STRATA_MIXED}</p>`;
-  }
-  let html = p.gain === 'table' ? LLAMA_TABLE : `<p>${esc(p.gain)}</p>`;
-  const notes = {
-    llama: 'In llama.cpp the gain comes when every card works on every layer (built with NCCL, as the setup does). Its default layer split exchanges almost nothing and gains nothing.',
-    vllm: 'With vLLM\'s tensor parallel the result ranged from slower to 32 % faster, depending on the machine and the prompt length.',
-    torch: 'Training on several cards exchanges data after every step: P2P makes that exchange faster. No training numbers on this page yet.',
-    other: 'P2P speeds up programs that split one model across the cards. One model per card gains nothing.',
-  };
-  if (state.run !== 'strata' && ['ga102', 'turing', 'twogen', 'oldgen'].includes(path))
-    html += `<p class="hint">${esc(notes[state.run])}</p>`;
-  return html;
-}
+const cardsText = () => chosen().map(r => `${r.count}× ${r.name}`).join(' + ');
 
 function renderResult(path) {
   const p = PATHS[path];
-  const total = state.rows.reduce((n, r) => n + r.count, 0);
-  let html = `<span class="step">Your cards: ${esc(cardsText())}</span><br><span class="verdict ${p.verdict[1]}">${esc(p.verdict[0])}</span>`;
-  html += `<p>${esc(p.what)}</p><dl>`;
-  if (p.gain) html += `<dt>What you get</dt><dd>${gainHtml(path)}</dd>`;
-  if (p.tested) html += `<dt>Tested on</dt><dd>${esc(p.tested)}</dd>`;
-  if (p.cost.length) html += `<dt>What it costs</dt><dd><ul>${p.cost.map(c => `<li>${esc(c)}</li>`).join('')}</ul></dd>`;
-  html += '</dl>';
-  if (total >= 3 && ['ga102', 'turing', 'twogen'].includes(path))
-    html += '<p class="hint">Three or more cards: the same setup, plus one NCCL setting your AI adds at the end.</p>';
-  if (path !== 'one')
-    html += '<p class="note">Your motherboard decides as much as your cards. Two cards in slots wired to the CPU is best; one card in a chipset slot works, at that slot\'s speed; cards behind a mining board\'s switches get nothing through. Your AI checks your slots first, before installing anything.</p>';
-  if (p.page) html += `<p class="hint">The details: <a href="${p.page[1]}">${esc(p.page[0])}</a>.</p>`;
+  const total = chosen().reduce((n, r) => n + r.count, 0);
+  let html = `<span class="verdict ${p.v[1]}">${esc(p.v[0])}</span><p>${esc(p.what)}</p>`;
+  const head = headline(path);
+  if (head) html += `<p class="head">${esc(head)}</p>`;
+  if (p.cost) html += `<p class="muted">${esc(p.cost)}</p>`;
+  if (path === 'one') { $('result').innerHTML = html; return; }
+  let more = '';
+  if (p.gainHtml && !state.run.startsWith('strata')) more += p.gainHtml;
+  if (p.tested) more += `<p><b>Tested on:</b> ${esc(p.tested)}</p>`;
+  if (p.costList.length) more += `<p><b>What it takes:</b></p><ul>${p.costList.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`;
+  if (total >= 3 && ['ga102', 'turing', 'twogen'].includes(path)) more += '<p>Three or more cards: the same setup, plus one NCCL setting at the end.</p>';
+  more += `<p>${esc(BOARD_NOTE)}</p>`;
+  if (p.page) more += `<p>All of it: <a href="${p.page[1]}">${esc(p.page[0])}</a>.</p>`;
+  html += `<details><summary>Details</summary><div>${more}</div></details>`;
+  const open = $('result').querySelector('details') && $('result').querySelector('details').open;
   $('result').innerHTML = html;
+  if (open) $('result').querySelector('details').open = true;
 }
 
-let forkKey = null;
-function renderFork(path) {
-  const f = forkFor(path);
-  const key = f ? state.run + ':' + path : 'info:' + forkInfo(path);
-  if (key === forkKey) return;  // re-render only when the offer changes, so a click keeps its focus
-  forkKey = key;
-  if (!f) { const i = forkInfo(path); $('fork').innerHTML = i ? `<p class="hint">${i}</p>` : ''; return; }
-  $('fork').innerHTML = `<div class="fork"><h3>${esc(f.q)}</h3>
-    <div class="chips">${f.gains.map(([what, n]) => `<span class="chip">${esc(what)} <b>${esc(n)}</b></span>`).join('')}</div>
-    <p class="hint">${f.text}</p><div class="choices" id="forkc"></div></div>`;
-  renderChoices('forkc', [['yes', f.yes], ['no', f.no]], 'fork');
+let buildsKey = null;
+function renderBuilds(list) {
+  const key = state.run + ':' + list.map(([k, inc]) => k + inc).join(',');
+  $('builds-panel').hidden = !list.length;
+  if (key === buildsKey) return;  // re-render only when the offer changes, so a click keeps its focus
+  buildsKey = key;
+  const box = $('builds');
+  box.innerHTML = '';
+  $('q-builds').textContent = 'For ' + RUNS.find(([k]) => k === state.run)[1];
+  for (const [k, included] of list) {
+    const b = BUILDS[k];
+    const el = document.createElement('div');
+    el.className = 'build';
+    el.innerHTML = `<div class="build-top"><b>${esc(b.name)}</b>${b.tag ? `<span class="tag">${esc(b.tag)}</span>` : ''}</div>
+      ${b.sub ? `<p class="muted">${b.sub}</p>` : ''}
+      ${b.chips.length ? `<div class="build-top">${b.chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : ''}
+      ${included ? `<p class="muted">${esc(b.included)}</p>` : '<div class="choices"></div>'}
+      ${b.more ? `<details><summary>Details</summary><div><p>${b.more}</p></div></details>` : ''}`;
+    if (!included) radios(el.querySelector('.choices'), 'b-' + k, [['yes', 'Use it'], ['no', 'No']],
+      () => state.builds[k], v => { state.builds[k] = v; });
+    box.appendChild(el);
+  }
 }
 
-function promptText(path) {
+function promptText(path, list) {
   const p = PATHS[path];
-  if (!p.repo) return 'Add your other cards above: P2P needs two or more.';
   const name = p.repo === VRAMSHARE ? 'VRAMShare' : 'the P2P guide';
   const lines = [
     `Set up my NVIDIA cards with ${name}.`,
     `Clone ${p.repo}.git, then read ${AGENT_FILE} from the clone, in full, and follow it.`,
     `My cards: ${cardsText()}. I run ${RUNS.find(([k]) => k === state.run)[1]}.`,
   ];
-  const f = forkFor(path);
-  if (f) lines.push(state.fork === 'yes' ? f.promptYes : f.promptNo);
+  for (const [k, included] of list) if (!included) lines.push(state.builds[k] === 'yes' ? BUILDS[k].yes : BUILDS[k].no);
+  lines.push('Time my model before the first change and at the end.');
   lines.push('I want the whole setup that file describes, with the driver changes, root commands and reboots it lists. Show me the plan, the gain and the risks first, and wait for my yes.');
   lines.push('Stop at every step it marks for me (the BIOS, each reboot), and never ask for my password.');
   return lines.join('\n');
@@ -437,16 +428,28 @@ function promptText(path) {
 
 function update(redrawCards) {
   if (redrawCards) renderCards();
-  const path = decide(state.rows);
-  renderResult(path);
-  renderFork(path);
-  $('prompt').textContent = promptText(path);
-  $('prompt-panel').hidden = !PATHS[path].repo;
   $('copied').textContent = '';
-  writeHash();
+  const has = chosen().length > 0;
+  const path = has ? decide(chosen()) : null;
+  const list = path && state.run ? offers(path) : [];
+  writeHash(list.filter(([, inc]) => !inc).map(([k]) => k));
+  $('result').hidden = !has;
+  $('run-panel').hidden = !has || path === 'one';
+  if (!has) { $('builds-panel').hidden = true; buildsKey = null; $('prompt-panel').hidden = true; return; }
+  renderResult(path);
+  if (path === 'one' || !state.run) { $('builds-panel').hidden = true; buildsKey = null; }
+  else renderBuilds(list);
+  const open = list.filter(([k, inc]) => !inc && !state.builds[k]);
+  const missing = path === 'one' ? '' : !state.run ? 'Choose what you run.'
+    : open.length ? `Answer "${BUILDS[open[0][0]].name}" above.` : '';
+  $('prompt-panel').hidden = path === 'one' || !PATHS[path].repo;
+  $('prompt-missing').textContent = missing;
+  $('prompt-missing').hidden = !missing;
+  $('prompt').hidden = $('copy').hidden = !!missing;
+  if (!missing && PATHS[path].repo) $('prompt').textContent = promptText(path, list);
 }
 
-$('add').onclick = () => { state.rows.push({ name: 'RTX 3090', count: 1 }); update(true); };
+$('add').onclick = () => { state.rows.push({ name: '', count: 1 }); update(true); };
 $('copy').onclick = async () => {
   const text = $('prompt').textContent;
   try { await navigator.clipboard.writeText(text); $('copied').textContent = 'Copied.'; }
@@ -456,8 +459,8 @@ $('copy').onclick = async () => {
 
 function start() {
   readHash();
-  renderChoices('run', RUNS, 'run');
-  forkKey = null;
+  radios($('run'), 'run', RUNS, () => state.run, v => { state.run = v; });
+  buildsKey = null;
   update(true);
 }
 window.addEventListener('hashchange', start);

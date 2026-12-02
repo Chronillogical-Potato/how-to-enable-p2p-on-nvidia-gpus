@@ -181,13 +181,21 @@ what to do and "tell me 'done' when it is", wait, then run the step's check your
    machine, time their program as they run it today (if it runs already), on their own model, with fixed settings (a
    prompt of about 2,000 tokens, then 128 generated). At the end, time it again the same way after the steps below, and
    give them both numbers. The prompt names the program, and whether they want our build of it:
-   - **llama.cpp:** step 15 (built with NCCL, `-sm tensor`), plus `-ub 2048`: prompts 8 to 11 % faster on three RTX
-     3090s ([docs/three-cards.md](docs/three-cards.md)). Our llama.cpp copy (llama.cpp-vramshare) is for cards without
-     P2P; with P2P it adds about 1 %, so do not build it here, even if asked: tell the owner why.
+   - **llama.cpp:** most of its gain comes from NCCL, not from P2P: say so in the plan, in plain words (NCCL is NVIDIA's
+     library for moving data between cards). If the owner wants NCCL, or did not say: step 15 (built with NCCL,
+     `-sm tensor`), plus `-ub 2048`: prompts 8 to 11 % faster on three RTX 3090s
+     ([docs/three-cards.md](docs/three-cards.md)). If they said no, leave their llama.cpp build as it is. Our llama.cpp
+     copy (llama.cpp-vramshare) is for cards without P2P; with P2P it adds about 1 %, so do not build it here, even if
+     asked: tell the owner why.
    - **Strata:** as released it sends everything through system RAM and gains nothing from P2P; say so in the plan,
-     not after. If the owner asked for our build, follow [docs/strata.md](docs/strata.md) after step 16 (Qwen3.8-Flash-
-     Next on Strata's split engine only). If they did not, tell them it exists and change nothing in Strata.
-   - **vLLM, PyTorch:** step 15's NCCL settings; check NCCL's `via P2P` line.
+     not after. NCCL in Strata comes only with our build of its engine. If the owner asked for it, follow
+     [docs/strata.md](docs/strata.md) after step 16 (Qwen3.8-Flash-Next on Strata's split engine only). If they did not,
+     tell them it exists and change nothing in Strata.
+   - **vLLM, PyTorch:** step 15's NCCL settings; check NCCL's `via P2P` line. If the owner asked for our NCCL build,
+     follow [docs/troubleshooting.md](docs/troubleshooting.md#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started),
+     "What to do" (download, checksum, `LD_PRELOAD`, and for vLLM `VLLM_NCCL_SO_PATH`), and check its lines: `NCCL
+     version 2.32.7` and the connections `via P2P`. It keeps vLLM and PyTorch from starting slow when the cards were
+     idle. If they did not ask, change nothing in NCCL.
 3. **Remove the temporary sudo rule** if they chose (b): `sudo rm /etc/sudoers.d/90-p2p-setup`, then check that it is
    gone: `sudo -k; sudo -n true` must fail with "a password is required".
 4. **Tell the owner**, in a few lines: what now works, the numbers if measured, and two things to remember:
