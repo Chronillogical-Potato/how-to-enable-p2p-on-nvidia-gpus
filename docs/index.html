@@ -211,9 +211,9 @@ const MIXED = ['twogen', 'vramshare', 'mixnew'];
 const P2P_PATHS = ['ga102', 'turing', 'twogen', 'oldgen'];
 function headline(path) {  // the gain line for the program the reader runs, and for their answers below
   const r = state.run, ans = (k) => state.builds[k];
-  if (r === 'strata' && path === 'ga102') return ans('snccl') === 'yes' ? 'Strata with NCCL: prompts about +15 %, generating about +2 %.'
-    : ans('snccl') === 'no' ? 'Strata as released: no gain from P2P alone.'
-    : 'Strata: no gain from P2P alone. With NCCL (below), prompts about +15 %.';
+  if (r === 'strata' && path === 'ga102') return ans('strata') === 'yes' ? 'Strata with NCCL, our engine: prompts about +15 %, generating about +2 %.'
+    : ans('strata') === 'no' ? 'Strata as released: no gain from P2P alone.'
+    : 'Strata: no gain from P2P alone. With NCCL and our engine (below), prompts about +15 %.';
   if (r === 'strata' && SAME_GEN.includes(path)) return 'Strata: no gain from P2P alone. NCCL in Strata was measured only on RTX 3090s.';
   if (r === 'llama' && path === 'vramshare' && ans('llama') === 'no')
     return 'llama.cpp on a Tesla V100 + RTX 3090: prompts 647 → 720 tokens/s with NCCL; our llama.cpp would take them to about 980.';
@@ -243,17 +243,21 @@ const BUILDS = {
     without: 'Without it: llama.cpp keeps its own, slower way of adding up between the cards.' },
   ncclv: { name: 'NCCL', chips: [], included: 'Part of this setup: VRAMShare works through our build of NCCL.',
     sub: `${NCCL_IS} llama.cpp, vLLM and PyTorch use it to reach VRAMShare.`, more: '' },
-  snccl: { name: 'Use NCCL in Strata', tag: 'Recommended', chips: ['prompts about +15 %', 'generating about +2 %'],
-    sub: `${NCCL_IS} Strata can add up each prompt through it, but on NVIDIA only with our build of its engine: two
-      changes not in Strata yet.`,
-    more: `Against Strata's main, three RTX 3090s, Qwen3.8-Flash-Next on the split engine only. The second change pushes
-      each generated token's sums straight into the other cards' memory over P2P; it changes no answer. NCCL adds in
-      another order, so long answers part from Strata's after a while. <a href="${doc('strata.md')}">How</a>`,
+  snccl: { name: 'NCCL in Strata', tag: 'Recommended', chips: [], included: '',
+    sub: `${NCCL_IS} Strata can add up each prompt through it, but on NVIDIA only in our build of its engine, below.`,
+    more: '' },
+  strata: { name: 'Our Strata engine', chips: ['prompts about +15 %', 'generating about +2 %'],
+    sub: 'NCCL for each prompt, and each generated token pushed straight into the other cards\' memory over P2P: two changes not in Strata yet.',
+    more: `Against Strata's main, three RTX 3090s, Qwen3.8-Flash-Next on the split engine only. The push changes no
+      answer; NCCL adds in another order, so long answers part from Strata's after a while. Strata's own updates will not
+      carry the changes until they are merged (#7380, #7554). <a href="${doc('strata.md')}">How</a>`,
     yes: 'For Strata, build its split engine from your fork (NCCL for the prompt, the push between the cards), as the guide\'s docs/strata.md describes.',
     no: 'Keep Strata as released.',
     without: 'Without it: Strata as released, which gains nothing from this setup.' },
-  strata: { name: 'Our Strata engine', chips: [], included: 'Needed for NCCL in Strata: your AI builds it from our fork (#7380, #7554).',
-    sub: '', more: '' },
+  llamainfo: { name: 'Our llama.cpp', chips: [], included: '',
+    sub: 'Made for cards without P2P, where it reads prompts up to 37 % faster. With P2P it adds about 1 %, so this setup uses plain llama.cpp with NCCL.',
+    more: `Two RTX 3090s with P2P: 1,970 → 1,990 tokens/s on prompts; on three cards its overlap cost 0.7 %. Without
+      P2P (Tesla V100 + RTX 3090): prompts 715 → 980. <a href="${doc('llama-cpp.md')}#more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental">How</a>` },
   ournccl: { name: 'Our NCCL', chips: ['no slow starts (up to 17 %)', 'small exchanges 20-25 % quicker'],
     sub: `${NCCL_IS} vLLM and PyTorch use NVIDIA's own. Ours starts at full speed every time.`,
     more: `NVIDIA's NCCL plans for slow slots when the cards were idle as it starts, and vLLM and PyTorch start it early:
@@ -277,11 +281,9 @@ function offers(path) {  // [key, included-without-a-question], NCCL first, then
   if (r === 'llama') {
     if (VS_PATHS.includes(path)) out.push(['ncclv', true], ['llama', false]);
     else out.push(['nccl', false]);
+    if (P2P_PATHS.includes(path)) out.push(['llamainfo', true]);
   }
-  if (r === 'strata' && path === 'ga102') {
-    out.push(['snccl', false]);
-    if (state.builds.snccl === 'yes') out.push(['strata', true]);
-  }
+  if (r === 'strata' && path === 'ga102') out.push(['snccl', true], ['strata', false]);
   if (r === 'vllm' || r === 'torch') {
     if (VS_PATHS.includes(path)) out.push(['ncclv', true]);
     else if (['ga102', 'turing', 'oldgen'].includes(path)) out.push(['ournccl', false]);
@@ -418,7 +420,7 @@ function renderBuilds(list) {
       ${b.sub ? `<p class="muted">${b.sub}</p>` : ''}
       ${b.chips.length ? `<div class="build-top gains">${b.chips.map(c => `<span class="chip">${esc(c)}</span>`).join(' ')}</div>` : ''}
       ${b.without ? `<p class="muted without" hidden>${esc(b.without)}</p>` : ''}
-      ${included ? `<p class="muted">${esc(b.included)}</p>` : '<div class="choices"></div>'}
+      ${included ? (b.included ? `<p class="muted">${esc(b.included)}</p>` : '') : '<div class="choices"></div>'}
       ${b.more ? `<details><summary>Details</summary><div><p>${b.more}</p></div></details>` : ''}`;
     if (!included) radios(el.querySelector('.choices'), 'b-' + k, [['yes', 'Use it'], ['no', 'No']],
       () => state.builds[k], v => { state.builds[k] = v; });
