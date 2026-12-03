@@ -1066,13 +1066,15 @@ NVIDIA's NCCL does this, and an NCCL that avoids it is one download. llama.cpp i
 With RTX 30 cards only (RTX 3060 to 3090), [VRAMShare's NCCL fork](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#faster-over-cuda-p2p-rtx-30-cards-on-one-machine)
 is faster than NVIDIA's NCCL over P2P, with nothing to set. It needs nothing else from VRAMShare:
 
-- **Two cards: mid-sized all-reduces up to 30 % faster.** The fork adds two cards' sums of 12 KiB to 1 MiB with a
-  kernel of its own: each card writes its part into the other card's memory once, then adds. On two RTX 3090s,
-  llama.cpp read prompts about 4 % faster than with NVIDIA's NCCL and the read setting, and generated about 1 % faster.
-- **Three cards: mid-sized all-reduces 5-23 % faster**; llama.cpp level.
+- **Two cards: mid-sized all-reduces 22-37 % faster.** The fork adds two cards' sums of 12 KiB to 1 MiB with a
+  kernel of its own: each card writes its part into the other card's memory once, then adds. On two RTX 3090s, against
+  NVIDIA's NCCL with this guide's settings: all-reduces of 32-512 KiB 22-37 % faster, llama.cpp generated 3 % faster
+  and read prompts 2 % faster, GPT training ran 2 % faster.
+- **Three cards: mid-sized all-reduces 12-32 % faster**; llama.cpp generation 2 % faster, prompts level.
 - **It sets the read setting for you**, only where every card is on an AMD CPU's lanes. A value you set for
   `NCCL_P2P_READ_ENABLE` still wins, so the settings above stay right with it.
-- **vLLM: keep vLLM's own all-reduce on**, with the fork under it: up to 5 % faster generation at batch 8 to 256.
+- **vLLM: keep vLLM's own all-reduce on**, with the fork under it: 2-5 % faster generation at batch 32 to 256 and
+  prompts 9 % faster than vLLM as installed.
 
 With a Tesla V100, a Turing or an Ada card in the set, the fork makes NVIDIA's choices over P2P. It needs x86_64 Linux
 with glibc 2.35 or newer (Ubuntu 22.04+, Debian 12+) and the Vulkan loader (`sudo apt install libvulkan1`). Like this

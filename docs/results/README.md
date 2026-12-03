@@ -129,8 +129,8 @@ How the two compare where both run:
   GPT training ran as fast as with NVIDIA's NCCL on three RTX 3090s
   ([three-cards.md](../three-cards.md#nccl-and-cards-that-were-idle-at-the-start-2026-12-01)).
 - With RTX 30 cards only, its release `v2.32.7-vramshare.3` is faster than NVIDIA's NCCL over P2P: it adds two cards'
-  mid-sized all-reduces with a kernel of its own (up to 29 % faster) and reads where every pair qualifies. On two
-  RTX 3090s llama.cpp read prompts about 4 % faster
+  mid-sized all-reduces with a kernel of its own (up to 37 % faster) and reads where every pair qualifies. On two
+  RTX 3090s llama.cpp generated 3 % faster and read prompts 2 % faster, on three generation 2 % faster
   ([procedure](../procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p)).
 
 ## Where each troubleshooting entry came from
