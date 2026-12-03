@@ -1050,6 +1050,8 @@ that fit your machine:
   An all-reduce is the exchange in which the cards add up their partial results after each layer.
   **With a card behind the chipset, leave it off**: it applies to every pair, and through the X570's chipset it made
   large all-reduces 43 % slower. The test rig has GPU0 in the B550's chipset slot, so it stays off there.
+  With RTX 30 cards only, [VRAMShare's NCCL fork](#rtx-30-cards-an-nccl-that-is-faster-over-p2p) sets this by itself
+  and is faster still; `which-setup.py` names it first for such a set.
   Measured on that one AMD board; on an Intel board compare with and without first
   ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)).
 - **An Intel CPU, or three or more cards on an AMD CPU:** NCCL goes through system RAM despite P2P until

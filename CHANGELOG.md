@@ -15,6 +15,8 @@
   guide's settings, llama.cpp generated 3 % faster and read prompts 2 % faster; vLLM with its own all-reduce on
   generated up to 5 % faster than as installed
   ([procedure](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p)). Other cards: NVIDIA's choices.
+- **`tools/which-setup.py` names that fork first for a set of RTX 30 cards**; its `NCCL_P2P_READ_ENABLE=1` tip stays
+  for stock NCCL, and for other cards or an Intel board it now says the tip was measured on RTX 3090s on an AMD board.
 
 ## 2026-12-02
 
