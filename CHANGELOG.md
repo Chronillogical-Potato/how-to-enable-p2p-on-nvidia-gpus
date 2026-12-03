@@ -10,7 +10,7 @@
 ## 2026-12-03
 
 - **RTX 30 cards: an NCCL that is faster over P2P.** VRAMShare's NCCL fork, release `v2.32.7-vramshare.3`, adds two
-  cards' mid-sized all-reduces with a kernel of its own (up to 29 % faster than NVIDIA's NCCL), and sets the read
+  cards' mid-sized all-reduces with a kernel of its own (22-37 % faster than NVIDIA's NCCL at 32-512 KiB), and sets the read
   setting by itself where every card is on an AMD CPU's lanes. On two RTX 3090s, against NVIDIA's NCCL with this
   guide's settings, llama.cpp generated 3 % faster and read prompts 2 % faster; vLLM with its own all-reduce on
   generated up to 5 % faster than as installed
