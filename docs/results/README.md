@@ -132,6 +132,9 @@ How the two compare where both run:
   mid-sized all-reduces with a kernel of its own (up to 37 % faster) and reads where every pair qualifies. On two
   RTX 3090s llama.cpp generated 3 % faster and read prompts 2 % faster, on three generation 2 % faster
   ([procedure](../procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p)).
+- Its release `v2.32.7-vramshare.4` adds small all-reduces with a quicker kernel of its own: against NVIDIA's NCCL
+  38-46 % faster on two RTX 3090s and 40-45 % on three; llama.cpp generated 5 % faster on two and 8 % faster on three,
+  prompts level ([VRAMShare's report](https://github.com/Cinderella-Man/vramshare/blob/main/docs/results/nccl.md#release-4-final)).
 
 ## Where each troubleshooting entry came from
 

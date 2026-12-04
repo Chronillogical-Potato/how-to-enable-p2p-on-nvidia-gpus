@@ -7,6 +7,18 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
+## 2026-12-04
+
+- **RTX 30 cards: the faster NCCL is quicker still.** VRAMShare's NCCL fork, release `v2.32.7-vramshare.4`, adds
+  small all-reduces with a quicker kernel of its own: against NVIDIA's NCCL with this guide's settings, 38-46 % faster
+  on two RTX 3090s and 40-45 % on three; llama.cpp generated 5 % faster on two cards and 8 % faster on three, prompts
+  level ([procedure](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p)). The download in the procedure
+  and in troubleshooting moves to `.4`.
+- **`.4` fixes wrong sums of release `.3`** when one two-card communicator is called from two CUDA streams that do not
+  wait on each other (its own all-reduce ran outside NCCL's order). With `.3`, `NCCL_VRAMSHARE_ONESHOT=0` avoids it.
+  It also fixes a file-descriptor leak of NVIDIA's NCCL when a buffer registration fails.
+- **`tools/which-setup.py` names release `.4`** for a set of RTX 30 cards.
+
 ## 2026-12-03
 
 - **RTX 30 cards: an NCCL that is faster over P2P.** VRAMShare's NCCL fork, release `v2.32.7-vramshare.3`, adds two

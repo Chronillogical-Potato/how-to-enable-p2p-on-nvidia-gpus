@@ -1068,11 +1068,11 @@ NVIDIA's NCCL does this, and an NCCL that avoids it is one download. llama.cpp i
 With RTX 30 cards only (RTX 3060 to 3090), [VRAMShare's NCCL fork](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#faster-over-cuda-p2p-rtx-30-cards-on-one-machine)
 is faster than NVIDIA's NCCL over P2P, with nothing to set. It needs nothing else from VRAMShare:
 
-- **Two cards: mid-sized all-reduces 22-37 % faster.** The fork adds two cards' sums of 12 KiB to 1 MiB with a
-  kernel of its own: each card writes its part into the other card's memory once, then adds. On two RTX 3090s, against
-  NVIDIA's NCCL with this guide's settings: all-reduces of 32-512 KiB 22-37 % faster, llama.cpp generated 3 % faster
-  and read prompts 2 % faster, GPT training ran 2 % faster.
-- **Three cards: mid-sized all-reduces 12-32 % faster**; llama.cpp generation 2 % faster, prompts level.
+- **Two cards: small all-reduces 38-46 % faster.** The fork adds sums of up to 1 MiB with kernels of its own: each
+  card writes its part straight into the other card's memory, and no card waits for a separate signal. On two RTX
+  3090s, against NVIDIA's NCCL with this guide's settings: the smallest all-reduces 38-40 % faster, 32-128 KiB 43-46 %,
+  512 KiB 22 %; llama.cpp generated 5 % faster and read prompts 1 % faster, GPT training ran 2 % faster.
+- **Three cards: small all-reduces 40-45 % faster**; llama.cpp generation 8 % faster, prompts level.
 - **It sets the read setting for you**, only where every card is on an AMD CPU's lanes. A value you set for
   `NCCL_P2P_READ_ENABLE` still wins, so the settings above stay right with it.
 - **vLLM: keep vLLM's own all-reduce on**, with the fork under it: 2-5 % faster generation at batch 32 to 256 and
@@ -1083,8 +1083,8 @@ with glibc 2.35 or newer (Ubuntu 22.04+, Debian 12+) and the Vulkan loader (`sud
 guide, it is experimental.
 
 ```bash
-R=https://github.com/Cinderella-Man/nccl-vramshare/releases/download/v2.32.7-vramshare.3
-A=nccl-vramshare-2.32.7-00dfcb4-cuda13.5-x86_64    # the CUDA 13 build: driver 580 or newer
+R=https://github.com/Cinderella-Man/nccl-vramshare/releases/download/v2.32.7-vramshare.4
+A=nccl-vramshare-2.32.7-8189a36-cuda13.5-x86_64    # the CUDA 13 build: driver 580 or newer
 wget $R/$A.tar.xz $R/SHA256SUMS
 sha256sum -c --ignore-missing SHA256SUMS
 tar xf $A.tar.xz
@@ -1095,8 +1095,8 @@ export VLLM_NCCL_SO_PATH=$LD_PRELOAD                # vLLM: this as well
 For llama.cpp, build it against the fork: `-DNCCL_ROOT=$PWD/$A` in the next step.
 
 Expected, with `NCCL_DEBUG=INFO`: `NCCL version 2.32.7`, the connections `via P2P` as before, and lines that start
-with `VRAMShare fork:`. On two RTX 3090s one of them says `one-shot all-reduce over CUDA P2P from 12288 to 1048576
-bytes`. If `sha256sum` does not print `OK`, download again. To go back, unset `LD_PRELOAD` and `VLLM_NCCL_SO_PATH`.
+with `VRAMShare fork:`. On two RTX 3090s two of them say `one-shot all-reduce for 2 ranks over CUDA P2P from 8 to
+196608 bytes, LL128 lines` and `one-shot all-reduce over CUDA P2P from 12288 to 1048576 bytes`. If `sha256sum` does not print `OK`, download again. To go back, unset `LD_PRELOAD` and `VLLM_NCCL_SO_PATH`.
 
 ### llama.cpp: build it with NCCL
 
