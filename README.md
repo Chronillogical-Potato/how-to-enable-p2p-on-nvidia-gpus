@@ -148,6 +148,8 @@ VRAMShare is for:
 - **two generations of Turing or newer on NVIDIA's stock driver.** This guide's routes for them need the patched
   driver, plus a patched copy of `libcuda` or root.
 - **programs that use Vulkan rather than CUDA**, such as llama.cpp's Vulkan backend.
+- **an NVIDIA card beside an AMD Radeon card.** CUDA P2P cannot exist between two vendors; VRAMShare shares memory
+  between them ([its AMD page](https://github.com/Cinderella-Man/vramshare/blob/main/docs/amd.md)).
 
 VRAMShare does not get around the board: where the board drops peer traffic, nothing arrives either way. What VRAMShare
 tested: [compatibility.md](docs/compatibility.md#when-p2p-is-not-possible-what-vramshare-tested). How its NCCL fork
