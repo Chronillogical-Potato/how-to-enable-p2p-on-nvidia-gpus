@@ -7,6 +7,15 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
+## 2026-12-08
+
+- **The NCCL fork's download moves to release `v2.32.7-vramshare.5`** (in the
+  [procedure](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p) and in troubleshooting). Over P2P it is
+  as fast as `.4`. It fixes 70 MB files that NCCL left in `/dev/shm` each time a program ended without closing NCCL,
+  on the routes where a helper thread does the copies (CUDA's copy engines, VRAMShare's); with this guide's settings
+  NCCL takes neither, so a P2P setup was not hit.
+- **`tools/which-setup.py` names release `.5`** for a set of RTX 30 cards.
+
 ## 2026-12-04
 
 - **RTX 30 cards: the faster NCCL is quicker still.** VRAMShare's NCCL fork, release `v2.32.7-vramshare.4`, adds

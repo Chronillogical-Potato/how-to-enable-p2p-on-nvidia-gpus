@@ -1314,8 +1314,8 @@ GPT training as fast as NVIDIA's NCCL, and the smallest all-reduces 20-25 % quic
 experimental.
 
 ```bash
-R=https://github.com/Cinderella-Man/nccl-vramshare/releases/download/v2.32.7-vramshare.4
-A=nccl-vramshare-2.32.7-8189a36-cuda13.5-x86_64    # Turing and newer, driver 580+; older cards: ...-cuda12.9-x86_64
+R=https://github.com/Cinderella-Man/nccl-vramshare/releases/download/v2.32.7-vramshare.5
+A=nccl-vramshare-2.32.7-ddf53fb-cuda13.5-x86_64    # Turing and newer, driver 580+; older cards: ...-cuda12.9-x86_64
 wget $R/$A.tar.xz $R/SHA256SUMS
 sha256sum -c --ignore-missing SHA256SUMS
 tar xf $A.tar.xz
