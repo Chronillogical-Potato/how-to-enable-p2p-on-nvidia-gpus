@@ -264,8 +264,12 @@ ways, data not checked yet.**
 - In the same issue a second reader, [Billith](https://github.com/Billith), reported P2P enabled on an RTX 5070 Ti +
   RTX 5060 Ti (the pair of [the section below](#rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)) on an MSI MPG X570,
   through the same driver patch
-  ([their comment](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4#issuecomment-7422653763)).
-  The details are in a file attached there and not yet in this guide.
+  ([their comment](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4#issuecomment-7422653763),
+  with the details in a file attached there). The RTX 5070 Ti is in a PCIe 4.0 x16 slot, the RTX 5060 Ti in a PCIe
+  4.0 x4 slot. Static BAR1 was forced on each card, with `RMIncreaseRsvdMemorySizeMB` 24 on the RTX 5070 Ti and 18
+  on the RTX 5060 Ti. The chip shim worked in either direction (`0x1b0:0x3:0x6` or `0x1b0:0x6:0x3`).
+  `tools/p2p_patterns` printed `DATA OK` in every mode, at 4.3-6.5 GB/s, which is what the x4 slot carries. They did not
+  set `RMPcieP2PType`: their driver patch sets the kind of P2P in its code.
 
 ### Four RTX 3090s behind a PEX88096 switch on an ASRock X470
 

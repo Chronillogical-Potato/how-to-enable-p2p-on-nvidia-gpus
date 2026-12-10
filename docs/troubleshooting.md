@@ -957,7 +957,10 @@ ending with `DATA OK` or `DATA WRONG`), which needs only `nvcc`.
 
 Also ask for the BAR1 kind of P2P: `RMPcieP2PType=1` with `RMForceP2PType=1`. In the second report, on 620.85.02,
 static BAR1 alone was not enough: with `ForceP2P=0x11` and static BAR1, every test was still `DATA WRONG`. Adding
-these two made every test `DATA OK`, at 18-21 GB/s on PCIe 5.0 x8. The first report's keys had them too. The lines
+these two made every test `DATA OK`, at 18-21 GB/s on PCIe 5.0 x8. The first report's keys had them too. A third
+reader with the same two cards, on a patched driver, did not need them: that patch sets the kind of P2P in its code
+([compatibility](compatibility.md#rtx-5080--rtx-5060-ti-16-gb-on-an-asus-x670e)). So the keys matter on NVIDIA's own
+driver. The lines
 that worked in the second report (an RTX 5070 Ti and an RTX 5060 Ti; put in your own cards' addresses, from
 `lspci -D -d 10de::0300`):
 
