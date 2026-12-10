@@ -58,11 +58,18 @@ problems were found, so use the index or the search to reach yours.
 - [The kernel log says `BAR1 is smaller than VRAM; BAR1 P2P not
   advertised`](#kernel-log-dynbar1p2p--bar1-is-smaller-than-vram-bar1-p2p-not-advertised), and pairs with that card get
   no peer access.
+- [Cards behind a PCIe switch: `geforce-bar1-resize` refuses with `is the boot VGA
+  device`](#geforce-bar1-resize-refuses-every-card-behind-a-switch-is-the-boot-vga-device), and no card behind the switch
+  grows.
+- [Cards behind a PCIe switch: `geforce-bar1-resize` refuses a port with `is runtime-suspended` or `is in
+  D3`](#geforce-bar1-resize-refuses-a-switch-port-is-runtime-suspended-or-is-in-d3)
 
 **P2P is offered (`OK`), but the data is wrong or the machine resets**
 
 - [Between two of the cards every write is lost and every read fails, with nothing in the kernel
   log](#nvidia-smi-topo--p2p-r-says-ok-but-nothing-arrives-between-two-cards). llama.cpp prints `0000...`.
+- [The integrity test fails at its very end with `unspecified launch failure`, and the card is gone (`Xid
+  154`)](#the-integrity-test-fails-at-the-very-end-and-the-card-is-gone)
 - [One direction copies faster than the slot can carry, or the integrity test fails, and the kernel log has
   `IO_PAGE_FAULT` lines (AMD) or `DMAR` lines
   (Intel)](#peer-copies-faster-than-the-link-allows-or-io_page_fault-from-nvidia). NVMe drives may drop off during heavy
@@ -78,6 +85,8 @@ problems were found, so use the index or the search to reach yours.
 **It works, but it is slow, or a card does not go back to idle**
 
 - [Copies between the cards reach only about 3 GB/s](#p2p-works-but-the-bandwidth-is-low-3-gbs)
+- [One pair runs at half the speed of the others, everything else
+  fine](#one-pair-runs-at-half-the-speed-of-the-others)
 - [A server or board with two or more CPUs: `OK` and a clean integrity test, but copies between cards on different CPU
   sockets crawl at 0.23 GB/s](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-system-ram). Or the pair shows
   `TNS`.
@@ -1358,3 +1367,101 @@ GB/s.
 **Where it was found:** on the three RTX 3090s on an AMD X570 board ([three-cards.md](three-cards.md#nccl-and-cards-that-were-idle-at-the-start-2026-12-01)),
 2026-12-01, while comparing NCCL builds. The source line: `src/graph/xml.cc` takes a card's link speed from NVML's
 current PCIe generation, and the slot's maximum only for devices NVML does not know.
+
+<a id="geforce-bar1-resize-refuses-every-card-behind-a-switch-is-the-boot-vga-device"></a>
+## geforce-bar1-resize refuses every card behind a switch: `is the boot VGA device`
+
+**You see:** with your cards behind one PCIe switch, the memory windows stay small after a reboot, and the journal of
+`geforce-bar1-resize` (its `gbr_layout` part) refuses with `is the boot VGA device`. No card behind the switch grows,
+only the one that shows the boot screen is named.
+
+**What it means:** `gbr_layout` will not move anything below a root port that holds the card the firmware draws its
+boot screen on. Behind a switch, every card shares that one root port, so one display card stops all of them. A
+[root port](glossary.md#root-port-host-bridge-socket) is where a slot enters the CPU.
+
+**What to do:** give the boot screen to something outside the switch: the CPU's own graphics, or a small card in
+another slot. Then reboot and check the windows again. The reporter's machine had no screen at all, and they removed
+the check from `gbr_layout` instead, after `geforce-bar1-resize check` said `firmware framebuffer: none found in its
+BARs`. A pull request upstream
+([noon-at-cgn/geforce-bar1-resize#6](https://github.com/noon-at-cgn/geforce-bar1-resize/pull/6)) proposes that change;
+until it is in the pinned version, do not edit the module unless that check says the same on your machine.
+
+**Why it happens:** the check protects the screen the firmware set up, which lives in the boot card's memory window.
+Moving that window while the screen uses it can crash the console. It refuses for every device below the root port,
+not only for the boot card.
+
+**Where it was found:** an outside report, four RTX 3090s on a PEX88096 switch
+([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)); not
+reproduced here: no machine here has a switch.
+
+<a id="geforce-bar1-resize-refuses-a-switch-port-is-runtime-suspended-or-is-in-d3"></a>
+## geforce-bar1-resize refuses a switch port: `is runtime-suspended` or `is in D3`
+
+**You see:** with your cards behind a PCIe switch, the journal of `geforce-bar1-resize` refuses a port of the switch
+with `is runtime-suspended (or suspending)`, `is in D3` or `config space reads all ones`, and the windows stay small.
+
+**What it means:** the switch's empty ports went to sleep a few seconds after boot, before the resize ran, and
+`gbr_layout` will not move windows through a sleeping bridge.
+
+**What to do:** keep every port below the switch awake until the resize has run. The reporter added a drop-in for the
+resize service; put your root port and the switch's upstream port into the path (both show in `lspci -tv`):
+
+```ini
+# /etc/systemd/system/geforce-bar1-resize.service.d/10-wake-switch.conf
+[Service]
+ExecStartPre=-/bin/sh -c 'for d in /sys/bus/pci/devices/*; do case "$(readlink -f "$d")" in */<root-port>/<switch-upstream>/*) echo on > "$d/power/control" 2>/dev/null ;; esac; done'
+```
+
+Then `sudo systemctl daemon-reload`, reboot, and check the windows (procedure step 4b).
+
+**Why it happens:** Linux lets a PCIe port with no device behind it sleep (`power/control` = `auto`). A switch has
+many such ports.
+
+**Where it was found:** the same outside report
+([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)); not
+reproduced here.
+
+<a id="one-pair-runs-at-half-the-speed-of-the-others"></a>
+## One pair runs at half the speed of the others
+
+**You see:** the integrity test passes, `nvidia-smi topo -p2p r` says `OK` everywhere, but the pairs with one card copy
+at about half the speed of the rest (13.2 against 26.4 GB/s in the report).
+
+**What it means:** that card's link came up with half its lanes: PCIe x8 instead of x16. Nothing in the tools flags
+it; the data still arrives.
+
+**What to do:** check each card's link width, then reseat the card or its riser, and check again:
+
+```bash
+nvidia-smi --query-gpu=index,pcie.link.width.current,pcie.link.width.max --format=csv
+```
+
+Expected: the same `current` as `max` on every card, while the card is busy (an idle card may lower its link speed,
+not its width). A width that changes from one seating to the next is a contact problem, not a setting.
+
+**Why it happens:** a riser or card not pushed fully home connects only some of its lanes, and PCIe trains the link
+at the width that works.
+
+**Where it was found:** the same outside report
+([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)); not
+reproduced here.
+
+<a id="the-integrity-test-fails-at-the-very-end-and-the-card-is-gone"></a>
+## The integrity test fails at the very end, and the card is gone
+
+**You see:** `p2p-check.sh --integrity` fails near its last case (263 of 264 in the report) with `cudaErrorLaunchFailure
+(unspecified launch failure)`, the kernel log shows `Xid 154`, and afterwards `nvidia-smi` cannot reach that card
+(`Unable to determine the device handle for GPU...: Unknown Error`).
+
+**What it means:** most likely the card overheated. The test runs the cards hard for a long time, and a card with a
+cooling fault fails at the end, where the heat has built up. It looks the same as a driver fault in the test's output.
+
+**What to do:** reboot, then watch the card's temperature during the next run (`nvidia-smi -l 2`). Above about 90 °C,
+fix the cooling first: fans, pump, airflow. Then run the test on that pair again.
+
+**Why it happens:** at its slowdown temperature the card throttles, and past it the GPU resets itself. The driver
+then loses the card until the next reboot.
+
+**Where it was found:** the same outside report: a liquid-cooled RTX 3090 whose pump had stopped, at 95 °C
+([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)). After
+the pump was fixed, the pair passed.

@@ -7,6 +7,25 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
+## 2026-12-10
+
+- **Two readers' reports**: four RTX 3090s behind a PEX88096 PCIe 4.0 switch on an X470
+  ([issue 7](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/7)): P2P on all six pairs at
+  26 GB/s each way, vLLM tensor parallel across four from 21 to 96 tokens per second (the switch and P2P arrived
+  together; their shares are not separated)
+  ([report](docs/results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)). An
+  RTX 5070 Ti + RTX 5060 Ti on NVIDIA's own 620.85.02
+  ([issue 8](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/8)): the first RTX 50 pair with
+  its data checked; static BAR1 alone still lost every copy, `RMPcieP2PType=1` with `RMForceP2PType=1` made them right,
+  and two different Blackwell chips need the chip shim
+  ([report](docs/results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850),
+  [troubleshooting](docs/troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)).
+- Troubleshooting for cards behind a PCIe switch: geforce-bar1-resize refusing every card (`is the boot VGA device`), a
+  runtime-suspended switch port, one pair at half the speed of the others, the integrity test failing at the very end
+  with the card gone. `docs/boards.md`: the PEX88096 switch.
+- `tools/which-setup.py` names the chip shim, with its values, for two different chips of one generation (Turing, RTX
+  50): CUDA refuses them even where the driver offers P2P.
+
 ## 2026-12-08
 
 - **The NCCL fork's download moves to release `v2.32.7-vramshare.5`** (in the
