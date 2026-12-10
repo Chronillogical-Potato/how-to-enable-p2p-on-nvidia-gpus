@@ -855,7 +855,7 @@ tests no pair ends in a `FAIL` line instead of `ALL PASS` (both since fork commi
 line for your pair means it was not tested: the script names the reason.
 
 <details>
-<summary><b>Turing cards: two different chips need a shim for CUDA</b></summary>
+<summary><b>Turing or RTX 50 cards: two different chips need a shim for CUDA</b></summary>
 
 #### T5. CUDA, and the integrity test
 
@@ -892,7 +892,20 @@ Map one implementation to the other (here TU116 `0x8` to TU104 `0x4`) and check 
 P2P_CHIP_IMPL_MAP=0x160:0x8:0x4 LD_PRELOAD=$PWD/libchipid-shim.so ../p2p_access
 ```
 
-Expected: `YES` both ways. Now the real test, with the shim (or without it, for two identical chips):
+Expected: `YES` both ways.
+
+**Two different RTX 50 chips needed it too**, in an outside report. An RTX 5070 Ti and an RTX 5060 Ti printed `NO`
+both ways while the driver said `OK`, the same as two different Turing chips. The reported values: architecture
+`0x1b0` (Blackwell) for both, implementation `0x3` (GB203) for the RTX 5070 Ti and `0x6` (GB206) for the RTX 5060 Ti.
+With `P2P_CHIP_IMPL_MAP=0x1b0:0x6:0x3` `p2p_access` printed `YES` both ways, and `tools/p2p_patterns` found every
+copy right. That pair ran NVIDIA's own driver 620.85.02, so the integrity test below, which needs this guide's patched
+driver, was not run there
+([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)).
+
+**`which-setup.py` does not load the shim.** For a pair of two different chips its line `CUDA P2P now` says `no`
+even when the shim gives CUDA peer access. Check such a pair with `p2p_access` and the shim, as above.
+
+Now the real test, with the shim (or without it, for two identical chips):
 
 ```bash
 cd ~/geforce-dynbar1-p2p

@@ -15,13 +15,13 @@ yours, see [outside reports](results/outside-reports.md).
 
 | Your two cards | Chip | Driver | Follow | Tested here |
 |---|---|---|---|---|
-| RTX 3080, 3080 Ti, 3090, 3090 Ti | GA102 (Ampere) | the patched open driver, 615.71.09 | [procedure.md](procedure.md) | **verified**: 2x RTX 3090; RTX 3080 12 GB + 10 GB; 3x RTX 3090 on another machine, trial load ([three cards](three-cards.md)); outside reports: 2x RTX 3090 and RTX 3080 Ti + RTX 3090 on Intel X99 boards ([the reports](results/outside-reports.md#outside-reports-rtx-30-pairs-on-two-huananzhi-x99-boards)) |
+| RTX 3080, 3080 Ti, 3090, 3090 Ti | GA102 (Ampere) | the patched open driver, 615.71.09 | [procedure.md](procedure.md) | **verified**: 2x RTX 3090; RTX 3080 12 GB + 10 GB; 3x RTX 3090 on another machine, trial load ([three cards](three-cards.md)); outside reports: 2x RTX 3090 and RTX 3080 Ti + RTX 3090 on Intel X99 boards ([the reports](results/outside-reports.md#outside-reports-rtx-30-pairs-on-two-huananzhi-x99-boards)); 4x RTX 3090 behind a PCIe switch on an AMD X470 ([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)) |
 | RTX 20 series, GTX 16 series | Turing | the patched driver, plus a bigger memory window at every boot and P2P switched on per card | [procedure.md](procedure.md), then [turing.md](turing.md) | **works, experimental**: RTX 2060 + GTX 1650 SUPER; outside reports: 4x RTX 2080 Ti on an Intel X79 board, 5x RTX 2080 Ti 22 GB on a four-socket server |
 | GTX 10 series, P106 / P104 mining cards | Pascal | NVIDIA's stock driver 580, no patch | [pascal-and-volta.md](pascal-and-volta.md) | **verified**: 2x P106-090 |
 | Tesla V100 | Volta | NVIDIA's stock driver 580, no patch | [pascal-and-volta.md](pascal-and-volta.md) | **verified**: 2x V100 PCIe 32 GB, on another machine |
 | Two generations: RTX 2060 + RTX 3060 | Turing + Ampere | the patched driver; then a patched copy of `libcuda` (CUDA peer access), or the fork's key for writes through the other card's memory window | [procedure.md](procedure.md) (step 4b for the Turing card's window, with [turing.md](turing.md) T2), then [mixed-generations.md](mixed-generations.md) | **works, experimental**: RTX 2060 + RTX 3060; outside report: RTX 2070 + RTX 3060 (CUDA peer access) |
 | RTX 3050 to 3070 Ti, RTX 40 series | other Ampere chips, Ada | the patched driver; P2P opt-in per card upstream | [procedure.md](procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) | not tested |
-| RTX 50 series | Blackwell | upstream leaves these to NVIDIA's own driver, which offers BAR1 P2P (untested upstream too). **16 GB cards** (BAR1 only as large as their memory) need static BAR1 forced first, or P2P shows `OK` while copies lose their data ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)) | upstream's [README](https://github.com/Cinderella-Man/geforce-dynbar1-p2p) | not tested here; outside report: RTX 5080 + RTX 5060 Ti 16 GB, `NS` on NVIDIA's 620.73.04, offered (`OK`) with another P2P patch, data not checked yet ([issue #4](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4)) |
+| RTX 50 series | Blackwell | upstream leaves these to NVIDIA's own driver, which offers BAR1 P2P (untested upstream too). **16 GB cards** (BAR1 only as large as their memory) need static BAR1 forced first, or P2P shows `OK` while copies lose their data ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)). In both reports with checked data, the BAR1 kind of P2P (`RMPcieP2PType=1`) was set as well, and on driver 620.85.02 the copies were wrong without it. Two **different chips** (an RTX 5070 Ti with an RTX 5060 Ti) also need the chip-ID shim of [procedure step T5](procedure.md#t5-cuda-and-the-integrity-test) | upstream's [README](https://github.com/Cinderella-Man/geforce-dynbar1-p2p) | not tested here; outside reports: **RTX 5070 Ti + RTX 5060 Ti 16 GB works**, data checked with `tools/p2p_patterns`, on NVIDIA's own 620.85.02 with those settings ([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)); RTX 5080 + RTX 5060 Ti 16 GB, `NS` on NVIDIA's 620.73.04, offered (`OK`) with another P2P patch, data not checked yet ([issue #4](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4)) |
 
 A card with a card of another generation that has no row here, such as a Tesla V100 beside an RTX 3090: see
 [When P2P is not possible](#when-p2p-is-not-possible-what-vramshare-tested).
@@ -38,12 +38,12 @@ So far `OK` was wrong in all of these cases, most of them without any error:
 |---|---|---|
 | every write is lost | both cards behind the same chipset | Intel Z390 (outside report), AMD B550 ([troubleshooting](troubleshooting.md#nvidia-smi-topo--p2p-r-says-ok-but-nothing-arrives-between-two-cards)) |
 | copies are lost or blocked | the IOMMU translating addresses instead of passthrough | two Tesla V100s on an AMD B450, four Tesla P40s on an Intel X99 (outside report) ([troubleshooting](troubleshooting.md#peer-copies-faster-than-the-link-allows-or-io_page_fault-from-nvidia)) |
-| every copy is lost, at a speed no link can carry | a 16 GB RTX 50 card without static BAR1 | RTX 5060 Ti 16 GB (outside report) ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)) |
+| every copy is lost, at a speed no link can carry | a 16 GB RTX 50 card without static BAR1, or (on driver 620.85.02) without the BAR1 kind of P2P, `RMPcieP2PType=1` | RTX 5060 Ti 16 GB (outside report); RTX 5070 Ti + RTX 5060 Ti 16 GB (outside report) ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)) |
 | every read returns `0xffffffff`, writes work | one card behind an Intel B460 chipset | 2x RTX 4060 Ti (outside report) ([troubleshooting](troubleshooting.md#peer-reads-return-0xffffffff-writes-work)) |
 | kernel reads of the other card return wrong data; copies and writes are byte-exact | two CPU root ports of an Intel client CPU (Core i7-11700K on a Z590), with the driver forcing reads on | 2x RTX 3090 (outside report, [geforce-dynbar1-p2p#9](https://github.com/noon-at-cgn/geforce-dynbar1-p2p/issues/9)); NVIDIA: Intel client CPUs support only P2P writes ([#1253](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1253)); the pinned driver refuses such pairs since fork commit `e067c4a` |
 | the first copy loses all its data | cards behind a mining board's PCIe switches, P2P forced on | 9x P106-090 ([pascal-and-volta](pascal-and-volta.md#the-test-on-a-mining-box-the-driver-said-yes-the-hardware-said-no)) |
 | byte-exact, but about 25 times slower than through system RAM | cards on two CPU sockets of a Xeon E7 v4 server | 5x RTX 2080 Ti (outside report) ([troubleshooting](troubleshooting.md#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory)) |
-| CUDA gives no peer access at all | two different Turing chips; two GPU generations | RTX 2060 + GTX 1650 SUPER, RTX 2060 + RTX 3060 ([turing.md T5](procedure.md#t5-cuda-and-the-integrity-test), [mixed-generations](mixed-generations.md#why-cuda-says-no)) |
+| CUDA gives no peer access at all | two different Turing chips; two different Blackwell chips; two GPU generations | RTX 2060 + GTX 1650 SUPER, RTX 5070 Ti + RTX 5060 Ti (outside report), RTX 2060 + RTX 3060 ([turing.md T5](procedure.md#t5-cuda-and-the-integrity-test), [mixed-generations](mixed-generations.md#why-cuda-says-no)) |
 
 What does prove it:
 
@@ -52,7 +52,8 @@ What does prove it:
   [`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu) needs only `nvcc`: `r01` and `r10` (reads), `cewbi` and `cerbi`
   (copies both ways), each ending with `DATA OK` or `DATA WRONG`.
 - **A speed the link can carry.** A copy faster than the slower card's PCIe link allows means the data is not arriving
-  (6.6 GB/s into a 2 GB/s link on the V100s, 69-72 GB/s on the RTX 5060 Ti).
+  (6.6 GB/s into a 2 GB/s link on the V100s, 69-72 GB/s on the RTX 5060 Ti, 51-72 GB/s on an RTX 5070 Ti + RTX 5060 Ti
+  at PCIe 5.0 x8).
 - **For NCCL, PyTorch and vLLM, the `via` line.** NCCL has its own rule and can still go through system RAM
   ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
 
@@ -84,6 +85,8 @@ Every setup tried so far. Each row links to its section [below](#each-setup-in-d
 | [RTX 2070 + RTX 3060](#rtx-2070--rtx-3060-on-an-amd-x570-board) | AMD X570 | **works** |
 | [Three RTX A2000 12GB](#three-rtx-a2000-12gb-on-an-intel-z390) | Intel Z390, two cards in chipset slots | **works** with the CPU-slot card; **nothing arrives** between the two chipset cards |
 | [RTX 5080 + RTX 5060 Ti 16 GB](#rtx-5080--rtx-5060-ti-16-gb-on-an-asus-x670e) | ASUS X670E | **offered, data not checked yet** |
+| [Four RTX 3090s behind a PCIe switch](#four-rtx-3090s-behind-a-pex88096-switch-on-an-asrock-x470) | ASRock X470 Taichi Ultimate, a PEX88096 switch card | **works**; 26.36 GB/s each way |
+| [RTX 5070 Ti + RTX 5060 Ti 16 GB](#rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850) | ASUS ProArt B850-CREATOR | **works** on NVIDIA's own driver, data checked; llama.cpp prompts 7 % faster |
 
 ### The procedure itself
 
@@ -258,6 +261,41 @@ ways, data not checked yet.**
 - `NS` on the stock driver, `OK` with the patch, BAR1 16384 MiB on both cards, as large as their memory.
 - On a 16 GB RTX 5060 Ti in another report that same `OK` came with every copy losing its data until static BAR1 was
   forced ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)).
+- In the same issue a second reader, [Billith](https://github.com/Billith), reported P2P enabled on an RTX 5070 Ti +
+  RTX 5060 Ti (the pair of [the section below](#rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)) on an MSI MPG X570,
+  through the same driver patch
+  ([their comment](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4#issuecomment-7422653763)).
+  The details are in a file attached there and not yet in this guide.
+
+### Four RTX 3090s behind a PEX88096 switch on an ASRock X470
+
+Outside report: four RTX 3090s on a Broadcom PEX88096 PCIe 4.0 switch card in the CPU slot of an ASRock X470 Taichi
+Ultimate with a Ryzen 9 3950X; this guide's patched driver
+([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470),
+[issue #7](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/7)). **Works: P2P on all six
+pairs.**
+
+- 26.36 GB/s each way and 52.20 GB/s both ways on the pairs measured. That is more than the switch's PCIe 3.0 link to
+  the CPU carries: the copies stay inside the switch.
+- Integrity test passed on three of the six pairs (1.4 TiB byte-exact each).
+- vLLM with the model over all four cards: 21.1 -> 96.1 tokens/s for one user, 145.7 -> 4,338 for a 10K-token
+  prompt. The switch replaced two cards' PCIe 2.0 x1 link at the same time, so P2P's share of that was not measured.
+- Behind the switch the memory windows took three extra steps, geforce-bar1-resize's layout module among them
+  ([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)).
+
+### RTX 5070 Ti + RTX 5060 Ti 16 GB on an ASUS B850
+
+Outside report: an RTX 5070 Ti and an RTX 5060 Ti (Blackwell, two different chips), both 16 GB, both on CPU lanes at
+PCIe 5.0 x8, on an ASUS ProArt B850-CREATOR with a Ryzen 5 9600X; NVIDIA's own driver 620.85.02, no patch
+([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850),
+[issue #8](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/8)). **Works: data checked with
+`tools/p2p_patterns`, every test `DATA OK` both ways, 18-21 GB/s.**
+
+- It took three settings: static BAR1, the BAR1 kind of P2P (`RMPcieP2PType=1`), and the chip-ID shim for CUDA.
+- With static BAR1 but without `RMPcieP2PType=1`: `OK`, and every copy wrong at 51-72 GB/s
+  ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)).
+- llama.cpp in tensor split: prompts 7 % faster with P2P, generation the same.
+- This guide's integrity test was not run: it needs the guide's patched driver.
 
 <a id="when-p2p-is-not-possible-what-drmshare-tested"></a>
 ## When P2P is not possible: what VRAMShare tested

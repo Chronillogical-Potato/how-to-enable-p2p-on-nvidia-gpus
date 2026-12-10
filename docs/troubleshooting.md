@@ -69,8 +69,9 @@ problems were found, so use the index or the search to reach yours.
   writes.
 - [Writes arrive, but everything read from the other card comes back as
   `0xffffffff`](#peer-reads-return-0xffffffff-writes-work)
-- [RTX 50 cards with 16 GB (seen on an RTX 5060 Ti): `OK` and peer access, but every copy loses its
-  data](#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data), at a speed no link can carry.
+- [RTX 50 cards with 16 GB (seen on an RTX 5060 Ti, and on an RTX 5070 Ti + RTX 5060 Ti): `OK` and peer access,
+  but every copy loses its data](#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data), at a speed no
+  link can carry.
 - [The whole machine freezes and resets while a program uses P2P, and the next boot logs `data fabric sync
   flood`](#the-machine-resets-data-fabric-sync-flood). vLLM did it on its first prompt.
 
@@ -929,18 +930,35 @@ Z390, NVIDIA's stock driver 580; and on the test rig's AMD B550 with VRAMShare.
 **You see:** with P2P forced on (NVIDIA's keys [`ForceP2P`](glossary.md#forcep2p), `RMForceP2PType`, or a driver patch
 that does the same in its code), `nvidia-smi topo -p2p r` shows `OK` and `cudaDeviceCanAccessPeer` is 1, but every copy
 between the cards silently loses its data: the destination stays as it was, and the copies report a speed no link can
-carry (69-72 GB/s in that report). No error anywhere.
+carry (69-72 GB/s in the first report). No error anywhere. In a second report, `tools/p2p_patterns` printed
+`DATA WRONG` in every test, at 51-72 GB/s, and reads from the other card returned `bad0fb00`.
 
 **What it means:** on a 16 GB RTX 50 card, the mapping that NVIDIA's P2P needs does not fit into the card's memory
-window, and the driver does not switch it on by itself. P2P is offered all the same, and the copies go nowhere.
+window, and the driver does not switch it on by itself. P2P is offered all the same, and the copies go nowhere. In the
+second report static BAR1 was in place, but without `RMPcieP2PType=1` the driver used its default kind of P2P, not
+the one through the memory window (the BAR1 kind), by the reporter's reading.
 
 **What to do:** force static BAR1 with `RMForceStaticBar1=1`, together with `RMIncreaseRsvdMemorySizeMB` so the mapping
 fits (drivers 610 and later; without it the card fails to initialize). The value comes from a formula in
 geforce-bar1-resize's
 [driver-option.md](https://github.com/Cinderella-Man/geforce-bar1-resize/blob/main/docs/driver-option.md#static-bar1-on-a-card-whose-bar1-equals-vram);
-in the report, `24` on 620.70.06 made the copies correct both ways, at about 48 MiB of memory per card. Then check the
-data: the integrity test, or [`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu) (`cewbi` and `cerbi`, each ending with
-`DATA OK` or `DATA WRONG`), which needs only `nvcc`.
+in the first report, `24` on 620.70.06 made the copies correct both ways, at about 48 MiB of memory per card. Then
+check the data: the integrity test, or [`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu) (`cewbi` and `cerbi`, each
+ending with `DATA OK` or `DATA WRONG`), which needs only `nvcc`.
+
+Also ask for the BAR1 kind of P2P: `RMPcieP2PType=1` with `RMForceP2PType=1`. In the second report, on 620.85.02,
+static BAR1 alone was not enough: with `ForceP2P=0x11` and static BAR1, every test was still `DATA WRONG`. Adding
+these two made every test `DATA OK`, at 18-21 GB/s on PCIe 5.0 x8. The first report's keys had them too. The lines
+that worked in the second report (an RTX 5070 Ti and an RTX 5060 Ti; put in your own cards' addresses, from
+`lspci -D -d 10de::0300`):
+
+```
+options nvidia NVreg_EnableResizableBar=1 NVreg_RegistryDwords="ForceP2P=0x11;RMForceP2PType=1;RMPcieP2PType=1"
+options nvidia NVreg_RegistryDwordsPerDevice="pci=0000:01:00.0;RMForceStaticBar1=1;RMIncreaseRsvdMemorySizeMB=24;pci=0000:03:00.0;RMForceStaticBar1=1;RMIncreaseRsvdMemorySizeMB=24;"
+```
+
+That pair, two *different* RTX 50 chips, also needed the chip-ID shim before CUDA offered peer access at all
+([procedure step T5](procedure.md#t5-cuda-and-the-integrity-test)).
 
 **Why it happens:** NVIDIA's BAR1 P2P on Blackwell (the RTX 50 generation) needs static BAR1, a mapping of all of the
 card's memory into its BAR1. The driver places that mapping 512 MiB into BAR1, so on a card whose BAR1 is only as large
@@ -951,7 +969,12 @@ as its memory (the 16 GB RTX 50 cards: BAR1 16384 MiB) it does not fit, and the 
 reproduced here: this guide has no Blackwell card. Seen on one card model; other 16 GB RTX 50 cards (an RTX 5080, an RTX
 5070 Ti) are in the same position by the same reasoning, untested
 ([issue #4](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4) has an RTX 5080 + RTX 5060 Ti
-16 GB at `OK`, data not checked yet).
+16 GB at `OK`, data not checked yet). The second report, by SharkEzz in
+[issue #8](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/8), is an RTX 5070 Ti + RTX 5060 Ti
+16 GB on NVIDIA's own 620.85.02: there the formula asked for the reserved-memory increase on the RTX 5070 Ti too (at
+least 20), and the BAR1 kind of P2P was needed as well
+([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)). Not reproduced
+here either. Whether each key is needed on its own was not tested.
 
 ## Cards fall off the bus after `p2p-load.sh` (`Xid 79`)
 

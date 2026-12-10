@@ -32,7 +32,7 @@ chips needs a workaround for CUDA itself.
 | Memory window (BAR1) | [Resizable BAR](glossary.md#resizable-bar-above-4g-decoding) from the firmware: 16 or 32 GB | **256 MB**; the cards never got NVIDIA's Resizable BAR. Grown at every boot by [geforce-bar1-resize](https://github.com/Cinderella-Man/geforce-bar1-resize) plus a pre-step from this repository (T1-T3) |
 | P2P in the patched driver | on by default | **opt-in** per card: [trial load](glossary.md#trial-load-boot-install), integrity test, then `p2p-enable.sh` (T4-T6) |
 | Integrity test | full run, 264 cases | cards with 6 GB or less skip the 4 GB sizes, so `p2p-enable.sh` needs `--skip-integrity` |
-| CUDA | peer access (CUDA's word for P2P) as soon as the driver offers it | for **two different chips** (here TU104 + TU116) CUDA refuses; a small preload [shim](glossary.md#the-shim-the-patched-copy-of-libcuda) gets around it (T5). Two identical chips do not need it |
+| CUDA | peer access (CUDA's word for P2P) as soon as the driver offers it | for **two different chips** (here TU104 + TU116) CUDA refuses; a small preload [shim](glossary.md#the-shim-the-patched-copy-of-libcuda) gets around it (T5). Two identical chips do not need it. The same shim also served two different RTX 50 chips, an RTX 5070 Ti with an RTX 5060 Ti, in [an outside report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850) |
 
 ## Before you start
 
