@@ -130,6 +130,11 @@ What does prove it: the data, checked, as the integrity test does ([procedure st
 checks the data with only `nvcc`. For NCCL, PyTorch and vLLM, also look at NCCL's `via` line: NCCL can still go
 through system RAM ([troubleshooting](docs/troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
 
+**Does your machine lose data between its cards?** Workstation and Tesla cards have P2P with NVIDIA's stock driver,
+and NCCL uses it wherever the driver offers it, so this matters without any patch too. One command checks every pair
+the driver offers P2P for, on any driver: `python3 which-setup.py --test` copies 64 MiB each way and compares every
+byte. A pair that loses data gets a `WRONG` line and what to do.
+
 <a id="when-p2p-is-not-possible-hidden-gem"></a>
 
 <a id="when-p2p-is-not-possible-drmshare"></a>

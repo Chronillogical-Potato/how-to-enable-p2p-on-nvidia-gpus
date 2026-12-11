@@ -14,6 +14,8 @@
 - `tools/which-setup.py` warns about a Tesla V100 (or another Volta card) behind the chipset beside other cards: it
   can freeze when another card reads its memory through VRAMShare's memory sharing (not through CUDA P2P). The same
   change as VRAMShare's copy of the script.
+- `tools/which-setup.py --test` says what to do when a pair loses data: `NCCL_P2P_DISABLE=1` until it is fixed, the
+  IOMMU in passthrough mode, both cards in CPU slots. The README names it under "`OK` is not proof".
 
 ## 2026-12-10
 
