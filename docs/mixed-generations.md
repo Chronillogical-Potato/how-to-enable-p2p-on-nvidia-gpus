@@ -120,10 +120,13 @@ fork's key `RMPeerIoMemBar1=1`, set in M1.
 This builds the test program, then copies between the two cards in each direction and checks every word:
 
 ```bash
-sudo apt install -y libvulkan-dev
+sudo apt install -y libvulkan-dev libegl1
 cd ~/how-to-enable-p2p-on-nvidia-gpus/tools
 nvcc -O2 -arch=native p2p_iomem.cu -o p2p_iomem -lvulkan
 ```
+
+`libegl1` is for NVIDIA's Vulkan driver, which a machine without a desktop may lack
+([troubleshooting](troubleshooting.md#vulkan-finds-no-nvidia-card-on-a-machine-with-no-desktop)).
 
 Then each direction, with GPU numbers as `nvidia-smi` counts them. The first number owns the memory, the second
 writes and reads it. Run it with `sudo`: NVIDIA's driver lets only root register I/O memory, and as a normal user the

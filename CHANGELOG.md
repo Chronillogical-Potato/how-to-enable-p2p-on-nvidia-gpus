@@ -9,6 +9,9 @@
 
 ## 2026-12-11
 
+- Route 2 of [mixing generations](docs/mixed-generations.md) installs `libegl1` with the Vulkan headers: NVIDIA's
+  Vulkan driver needs it, and a machine without a desktop may lack it
+  ([troubleshooting](docs/troubleshooting.md#vulkan-finds-no-nvidia-card-on-a-machine-with-no-desktop)).
 - `tools/which-setup.py` judges "VRAMShare's option at every boot" by what the next boot loads (the `nvidia-drm` that
   modprobe resolves, and the option in modprobe's configuration), so the P2P guide's boot install with VRAMShare's
   change counts; before, it said "loaded by hand (gone after a reboot)" there. Run as a normal user it says that the

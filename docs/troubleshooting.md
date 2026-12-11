@@ -20,6 +20,8 @@ problems were found, so use the index or the search to reach yours.
   generation](#make-modules-fails-at-the-very-end-btf)
 - [A CUDA program stops with `the provided PTX was compiled with an unsupported
   toolchain`](#a-cuda-program-fails-the-provided-ptx-was-compiled-with-an-unsupported-toolchain)
+- [A Vulkan test (`p2p_iomem`) finds no NVIDIA card, or `VK_ERROR_INITIALIZATION_FAILED`, on a machine with no
+  desktop](#vulkan-finds-no-nvidia-card-on-a-machine-with-no-desktop)
 
 **While loading the patched driver** (the trial load)
 
@@ -1469,3 +1471,24 @@ then loses the card until the next reboot.
 **Where it was found:** the same outside report: a liquid-cooled RTX 3090 whose pump had stopped, at 95 °C
 ([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)). After
 the pump was fixed, the pair passed.
+
+## Vulkan finds no NVIDIA card on a machine with no desktop
+
+**You see:** `p2p_iomem` (route 2 of [mixing generations](mixed-generations.md)) finds no NVIDIA card, or the Vulkan
+loader says `vk_icdNegotiateLoaderICDInterfaceVersion` returned `VK_ERROR_INITIALIZATION_FAILED`. The machine runs
+without a desktop.
+
+**What it means:** NVIDIA's Vulkan driver needs `libegl1`. A desktop brings it along; NVIDIA's `libnvidia-gl` package
+does not, so a machine without a desktop may lack it.
+
+**What to do:**
+
+```bash
+sudo apt install libegl1
+```
+
+Expected: `p2p_iomem` finds the NVIDIA cards.
+
+**Where it was found:** an RTX 3090 Ti on Ubuntu 26.04 with driver 620 and no desktop, 2026-12-11: NVIDIA's Vulkan
+driver failed until `libegl1` was installed; `libnvidia-gl-620` does not pull it in (a reader's report, in
+[VRAMShare's results](https://github.com/Cinderella-Man/vramshare/blob/main/docs/results/amd.md#r9700-rtx-3090-ti)).
