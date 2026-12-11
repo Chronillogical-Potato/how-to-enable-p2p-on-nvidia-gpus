@@ -9,6 +9,7 @@
 
 ## 2026-12-11
 
+- `tools/which-setup.py --test --report` prints a report of the machine in the shape the results pages use (cards, board, software, each pair), and the issue form "Report your machine" asks for it.
 - **A license**: this guide, its scripts and its test programs are under the MIT license ([LICENSE](LICENSE),
   [README](README.md#license)).
 - `tools/which-setup.py` warns about a Tesla V100 (or another Volta card) behind the chipset beside other cards: it
