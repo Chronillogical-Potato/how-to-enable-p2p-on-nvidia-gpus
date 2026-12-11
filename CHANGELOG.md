@@ -7,6 +7,11 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
+## 2026-12-11
+
+- **A license**: this guide, its scripts and its test programs are under the MIT license ([LICENSE](LICENSE),
+  [README](README.md#license)).
+
 ## 2026-12-10
 
 - **Two readers' reports**: four RTX 3090s behind a PEX88096 PCIe 4.0 switch on an X470

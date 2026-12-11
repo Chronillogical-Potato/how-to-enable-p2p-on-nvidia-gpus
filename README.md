@@ -224,3 +224,10 @@ cards are opt-in. Use at your own risk, run the integrity test on your own pair,
 - [Ubsefor](https://github.com/Ubsefor/open-gpu-kernel-modules/commit/0e23c574b430c27d7b5ae394bc6ca488aff346cd): the
   CXL build fix for Linux 7.0.
 - [NVIDIA open-gpu-kernel-modules](https://github.com/NVIDIA/open-gpu-kernel-modules): the driver, dual MIT/GPLv2.
+
+## License
+
+This guide, its scripts and its test programs are free to use, change and share under the [MIT license](LICENSE).
+
+The patched driver is a separate repository with its own license. So are the projects linked under `tools/`: NVIDIA's
+samples, tests and NCCL, and the repository with the `libcuda` patch script.
