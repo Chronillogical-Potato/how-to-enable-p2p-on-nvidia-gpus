@@ -15,7 +15,9 @@
   the *Turing* box of step 4b for the Turing card. This page adds what to check before you start, the trial load for
   this pair, a second route, the undo, why CUDA refuses the pair, and the results.
 
-**Experimental.** Verified here on one pair, one board and one driver version, on 2026-11-24. Route 1 also worked on
+**Experimental.** Verified here on one pair, one board and one driver version (615.71.09), on 2026-11-24. On driver
+620.73.04, which the procedure installs now, route 1 needs the new version of aikitoria's script (procedure M2): it
+applies to 620's `libcuda`, but no two-generation pair has run with it yet. Report yours. Route 1 also worked on
 an RTX 2070 + RTX 3060 on an AMD X570 board, in an outside report
 ([the report](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570)). Run the
 [integrity test](glossary.md#integrity-test), which compares every byte that crosses, on your own pair before
@@ -31,7 +33,7 @@ RAM ([why](#why-cuda-says-no)). On the test rig two ways around that worked, byt
 |---|---|---|
 | Who uses P2P | everything: NCCL, PyTorch, vLLM, CUDA programs | only programs written for it, such as [`tools/p2p_iomem.cu`](../tools/p2p_iomem.cu), run as root |
 | Result | integrity test **PASS**, 264 cases, 1.4 TiB byte-exact; NCCL `via P2P`, all-reduce 2.72 GB/s (1.83 without P2P); a 4-byte copy in 2.1 µs (13.5-18 µs through system RAM) | 62 GiB byte-exact; writes 2.93 / 3.28 GB/s, a 4-byte copy in 1.8 µs |
-| Changes | NVIDIA's `libcuda` binary (4 bytes, in a copy; [aikitoria's script](https://github.com/aikitoria/open-gpu-kernel-modules/blob/efed6748b6e7bfc81273f61c148554aa5944e107/patch-libcuda-p2p.py)) | a driver key of the fork, `RMPeerIoMemBar1=1` |
+| Changes | NVIDIA's `libcuda` binary (4 bytes, in a copy; [aikitoria's script](https://github.com/aikitoria/open-gpu-kernel-modules/blob/1650e67d6798b88b5184099716002356ea450c9c/patch-libcuda-p2p.py)) | a driver key of the fork, `RMPeerIoMemBar1=1` |
 | How | a patched **copy** of `libcuda`, loaded only by the programs you start with it | the GPU writes into the other card's [memory window](glossary.md#bar1-the-memory-window) (BAR1), registered as I/O memory; CUDA's peer check is never asked |
 
 Both routes run at the test rig's ceiling: the RTX 2060 sits in the B550 board's
@@ -48,7 +50,7 @@ use it, and NCCL programs through its NCCL fork. It was tested on this same pair
 
 **1. The procedure up to the build.** Do [procedure.md](procedure.md) steps 1-10, 11a and 16a: BIOS
 ([step 1](procedure.md#1-bios): **Above 4G Decoding on**, without it no P2P; Resizable BAR on if the BIOS has it),
-Ubuntu, driver 615, [IOMMU](glossary.md#iommu-passthrough-iommupt) in passthrough mode, CUDA 13.5, the fork at the
+Ubuntu, driver 620, [IOMMU](glossary.md#iommu-passthrough-iommupt) in passthrough mode, CUDA 13.5, the fork at the
 pinned commit, the build, `contrib/config.sh` with both cards' addresses, the initramfs fix.
 
 **2. The Turing card's memory window.** Do

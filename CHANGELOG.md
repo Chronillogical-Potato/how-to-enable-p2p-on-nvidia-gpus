@@ -9,6 +9,14 @@
 
 ## 2026-12-11
 
+- **Driver 620.73.04.** Ubuntu's archive no longer has 615.71.09: `nvidia-driver-615-open` installs 620.73.04 through a
+  transitional package, so a new install by the old steps got a user space the pinned build could not run with. The
+  procedure now installs `nvidia-driver-620-open` and pins the fork at `cfcccdc`, its 620.73.04 version (a port by
+  Rooster-Cogburn77). The [security review](docs/security-review.md#the-62073-04-version) covers it, compared file by
+  file with the 615 review; procedure step 17 has [the way up from a 615.71.09 install](docs/procedure.md#from-61571-09-to-62073-04),
+  done on three RTX 3090s. The toolkit note changes too: driver 620 supports CUDA 13.5. The two-generations route's
+  `libcuda` script moves to aikitoria's 620 version (`1650e67`): it applies to 620.73.04, not yet run on a mixed pair.
+  `tools/which-setup.py` names driver 620.
 - `tools/which-setup.py --test --report` prints a report of the machine in the shape the results pages use (cards, board, software, each pair), and the issue form "Report your machine" asks for it.
 - **A license**: this guide, its scripts and its test programs are under the MIT license ([LICENSE](LICENSE),
   [README](README.md#license)).

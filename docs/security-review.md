@@ -13,11 +13,13 @@
 ## Verdict: no malicious code found
 
 Before loading a third-party kernel driver as root, it is worth knowing what is in it. The patched driver is NVIDIA's
-official [open kernel modules](glossary.md#closed-driver-open-kernel-modules), version 615.71.09, plus the changes of
+official [open kernel modules](glossary.md#closed-driver-open-kernel-modules), version 620.73.04, plus the changes of
 [Cinderella-Man/geforce-dynbar1-p2p](https://github.com/Cinderella-Man/geforce-dynbar1-p2p), the fork this guide
 uses. The review covers those changes and nothing else, up to the commit
 [procedure.md](procedure.md#8-get-the-patched-driver-source) pins
-([the scope, below](#scope-only-what-is-not-nvidias-code)).
+([the scope, below](#scope-only-what-is-not-nvidias-code)). The changes were first reviewed on 615.71.09, the
+version this guide used until December 2026; [the 620.73.04 version](#the-62073-04-version) was compared with that
+review file by file.
 
 In plain words: the driver part does not talk to the network, does not read or write files, starts no programs and
 gives nobody more rights. The scripts do not talk to the network either, and they write only to the paths they
@@ -74,7 +76,8 @@ in it before it ran on the test rig.
 
 ## Scope: only what is not NVIDIA's code
 
-The fork's history contains NVIDIA's official
+The scoping below was done on the 615.71.09 version first; [the 620.73.04 version](#the-62073-04-version), the one the
+guide pins now, was scoped the same way. The fork's history contains NVIDIA's official
 [open-gpu-kernel-modules](https://github.com/NVIDIA/open-gpu-kernel-modules) tag `615.71.09` (commit
 `61dcc93722ecb418bb5f2e00923f05b4b8051dd1`, checked against NVIDIA's repository). So everything that is not NVIDIA's
 code is exactly this diff:
@@ -101,8 +104,8 @@ newer commit of the fork. The table says what was new each time:
 | 2026-11-28 | `9f803069d60e2aae46baac0bfee2e75fd7e19260` | one more commit: the last line and the `topo` lines `p2p-check.sh` prints |
 | then | `43611128eda058e474cdc616b9c19d4f0fa5ba51` | three more commits: links, a P2P refusal for Intel client CPUs in the driver, and the scripts' verified cards |
 | then | `85929ec7ad9fda064f5d08fbc00172d86c5a4a46` | four more commits, scripts and the integrity test only |
-| 2026-11-30 | `13533a2e3beb2bfed640f3552d5072f81fe37319` | two more commits, scripts and their tests only. This is the commit [procedure.md](procedure.md#8-get-the-patched-driver-source) now pins |
-| 2026-12-11 | `cfcccdcdfaaf35382aaf445d849cee5285ba4913` | the same changes on NVIDIA's 620.73.04: [their own section](#the-62073-04-version), below |
+| 2026-11-30 | `13533a2e3beb2bfed640f3552d5072f81fe37319` | two more commits, scripts and their tests only. The commit the guide pinned until 2026-12-11 |
+| 2026-12-11 | `cfcccdcdfaaf35382aaf445d849cee5285ba4913` | the same changes on NVIDIA's 620.73.04: [their own section](#the-62073-04-version), below. This is the commit [procedure.md](procedure.md#8-get-the-patched-driver-source) now pins |
 
 ### The fork's own eighteen commits, one by one
 
@@ -196,10 +199,12 @@ change adds and removes):
 
 The first route in [mixed-generations.md](mixed-generations.md) runs `patch-libcuda-p2p.py` from
 [aikitoria/open-gpu-kernel-modules](https://github.com/aikitoria/open-gpu-kernel-modules) at
-`efed6748b6e7bfc81273f61c148554aa5944e107` (a pinned submodule). It is 133 lines of Python with only the standard
-library: it reads the file named on its command line, finds four byte patterns (each must match exactly once, or it
-stops), changes one byte in each (`je` to `jmp`), and writes that same file. No network, no other files, no
-processes. The guide runs it on [a copy of `libcuda`](glossary.md#the-shim-the-patched-copy-of-libcuda), never on the
+`1650e67d6798b88b5184099716002356ea450c9c` (a pinned submodule; its version for NVIDIA's 620 libraries, reviewed
+2026-12-11). It is 118 lines of Python with only the standard library: it reads the file named on its command line,
+finds three byte patterns (each must match exactly once, or it stops), changes one branch in each (two `je` to `jmp`,
+one near `je` to `nop; jmp` with the same target), and writes that same file. No network, no other files, no
+processes. The 615 version reviewed before (`efed6748b6e7bfc81273f61c148554aa5944e107`, 133 lines, four patterns) did
+the same with four `je`. The guide runs it on [a copy of `libcuda`](glossary.md#the-shim-the-patched-copy-of-libcuda), never on the
 system library.
 
 ## Re-checking a newer version

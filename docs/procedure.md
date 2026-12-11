@@ -60,11 +60,11 @@ cards, two generations and three or more cards follow the same steps, with the b
    [video memory](glossary.md#vram-video-memory): a card left at 256 MB (no Resizable BAR in the BIOS or in its vBIOS,
    the card's own firmware) gets its window from [geforce-bar1-resize](glossary.md#geforce-bar1-resize) at every
    boot, without flashing ([procedure step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory)).
-2. Ubuntu 26.04, then **`nvidia-driver-615-open`**. Not the `595` that `ubuntu-drivers` recommends. Hold the 615
-   packages. (Steps 2 and 3.)
+2. Ubuntu 26.04, then **`nvidia-driver-620-open`** (version 620.73.04). Hold the 620 packages. (Steps 2 and 3.)
+   Already on this guide's earlier 615.71.09 install: [step 17](#from-61571-09-to-62073-04) has the way up.
 3. Kernel command line `iommu=pt` (IOMMU passthrough; Intel: `intel_iommu=on iommu=pt`). CUDA Toolkit 13.5
    (`cuda-toolkit-13-5` only). (Steps 4 and 5.)
-4. Clone the fork (pinned to `13533a2`), install `pahole`, run `make modules`. (Steps 7 to 10.)
+4. Clone the fork (pinned to `cfcccdc`), install `pahole`, run `make modules`. (Steps 7 to 10.)
 5. Set `RMForceStaticBar1=0` for each card in modprobe.d. Set the card addresses and build path in
    `contrib/config.sh`. (Step 11.)
 6. **Disable the `remove` rules in udev's `71-nvidia.rules` and mask `nvidia-persistenced`.** Otherwise udev, the
@@ -106,7 +106,7 @@ cards, two generations and three or more cards follow the same steps, with the b
   Either way **Above 4G Decoding** must be on in the BIOS ([step 1](#1-bios)): without it no BAR1 can be larger than
   256 MB, and P2P cannot work.
 - Secure Boot **off**. The modules you build here are unsigned.
-- Ubuntu 26.04 with the `nvidia-driver-615-open` package: version **615.71.09** exactly. Any other driver branch
+- Ubuntu 26.04 with the `nvidia-driver-620-open` package: version **620.73.04** exactly. Any other driver version
   will not work with this patch set.
 - A second machine to work from over SSH: step 12 stops the desktop.
 
@@ -184,15 +184,19 @@ sudo reboot
 > initramfs with **dracut**, which copies the NVIDIA driver into it. Step 16a handles that. (The installer's driver is
 > the precompiled 595 package; step 3 replaces it either way.)
 
-## 3. NVIDIA driver 615.71.09 (open kernel modules) from the Ubuntu archive
+<a id="3-nvidia-driver-6157109-open-kernel-modules-from-the-ubuntu-archive"></a>
+## 3. NVIDIA driver 620.73.04 (open kernel modules) from the Ubuntu archive
 
-This step installs the one driver version the patched build fits: 615.71.09, from Ubuntu's own packages.
-`ubuntu-drivers devices` lists `nvidia-driver-595-open` as **recommended**. Do **not** take that one. Install the 615
-branch by name:
+This step installs the one driver version the patched build fits: 620.73.04, from Ubuntu's own packages. Install it by
+name (`ubuntu-drivers devices` lists the same package as recommended):
 
 ```bash
-sudo apt install -y nvidia-driver-615-open
+sudo apt install -y nvidia-driver-620-open
 ```
+
+Already running this guide's earlier version (615.71.09)? Do not run this step; step 17 has
+[the way up](#from-61571-09-to-62073-04). Ubuntu's archive no longer has 615.71.09: `nvidia-driver-615-open` now
+installs 620.73.04 through a transitional package.
 
 ```bash
 sudo reboot
@@ -204,20 +208,20 @@ Check:
 cat /proc/driver/nvidia/version
 ```
 
-The first line must contain `NVIDIA UNIX Open Kernel Module for x86_64  615.71.09`.
+The first line must contain `NVIDIA UNIX Open Kernel Module for x86_64  620.73.04`.
 
 ```bash
-dpkg -l | grep -E 'nvidia-(driver|dkms|firmware)-615'
+dpkg -l | grep -E 'nvidia-(driver|dkms|firmware)-620'
 ```
 
-Expected: `nvidia-dkms-615-open`, `nvidia-driver-615-open` (and possibly `nvidia-driver-615`) and
-`nvidia-firmware-615-615.71.09`, all at version `615.71.09-...`.
+Expected: `nvidia-dkms-620-open`, `nvidia-driver-620-open` and `nvidia-firmware-620-620.73.04`, all at version
+`620.73.04-...`.
 
 ```bash
-ls -l /lib/firmware/nvidia/615.71.09/
+ls -l /lib/firmware/nvidia/620.73.04/
 ```
 
-`gsp_ga10x.bin` and `ucodes_ga10x.bin` must be there. They come from the `nvidia-firmware-615-615.71.09` package. The
+`gsp_ga10x.bin` and `ucodes_ga10x.bin` must be there. They come from the `nvidia-firmware-620-620.73.04` package. The
 patched modules need exactly this firmware.
 
 ### Leftovers of Ubuntu's prebuilt modules
@@ -227,41 +231,41 @@ before (`linux-modules-nvidia-595-<kernel>`, for example from `ubuntu-drivers`),
 left:
 
 ```bash
-dpkg -l | awk '/^ii/ && $2 ~ /^linux-(modules|objects|signatures)-nvidia/ && $2 !~ /-615/ {print $2}'
+dpkg -l | awk '/^ii/ && $2 ~ /^linux-(modules|objects|signatures)-nvidia/ && $2 !~ /-620/ {print $2}'
 ```
 
 Expected: nothing. If it lists packages, remove what the check lists:
 
 ```bash
-sudo apt purge $(dpkg -l | awk '/^ii/ && $2 ~ /^linux-(modules|objects|signatures)-nvidia/ && $2 !~ /-615/ {print $2}')
+sudo apt purge $(dpkg -l | awk '/^ii/ && $2 ~ /^linux-(modules|objects|signatures)-nvidia/ && $2 !~ /-620/ {print $2}')
 ```
 
-apt lists what it will remove before it asks: only those packages, nothing with `615` in its name.
+apt lists what it will remove before it asks: only those packages, nothing with `620` in its name.
 
-Why: the switch to 615 can leave `linux-objects-nvidia-595-<kernel>` and `linux-signatures-nvidia-<kernel>` installed.
-Their files in `/lib/modules/<kernel>/kernel/nvidia-595/bits/` made `p2p-load.sh` stop in step 13 before fork commit
-`4c5a97a` (an outside report;
+Why: a switch from another driver branch can leave `linux-objects-nvidia-595-<kernel>` and
+`linux-signatures-nvidia-<kernel>` installed. Their files in `/lib/modules/<kernel>/kernel/nvidia-595/bits/` made
+`p2p-load.sh` stop in step 13 before fork commit `4c5a97a` (an outside report;
 [troubleshooting](troubleshooting.md#p2p-loadsh-nvidiakosig-not-found-then-neither-the-stock-driver-nor-the-build)).
-Nothing of the 615 driver depends on them.
+Nothing of the 620 driver depends on them.
 
 ### Pin the driver version
 
-This keeps an update from breaking the driver later. The patched kernel modules only work with userspace 615.71.09:
-the driver's other parts, such as `libcuda` and `nvidia-smi`. If apt (or unattended-upgrades) moves the 615 packages
-to a newer upstream release, `nvidia-smi` fails with `Driver/library version mismatch`. Hold every 615 package:
+This keeps an update from breaking the driver later. The patched kernel modules only work with userspace 620.73.04:
+the driver's other parts, such as `libcuda` and `nvidia-smi`. If apt (or unattended-upgrades) moves the 620 packages
+to a newer upstream release, `nvidia-smi` fails with `Driver/library version mismatch`. Hold every 620 package:
 
 ```bash
-dpkg -l | awk '/^ii/ && $2 ~ /615/ {print $2}' | xargs sudo apt-mark hold
+dpkg -l | awk '/^ii/ && $2 ~ /620/ {print $2}' | xargs sudo apt-mark hold
 ```
 
 ```bash
 apt-mark showhold
 ```
 
-Expected: about 20 packages, every one with `615` in its name. (Undo later with `apt-mark unhold`, the same way.)
-Hold them now even if you only try the driver by hand for a while: the boot install (step 16) is when it matters, and a
-three-card rig that ran the patched driver by hand for days had none held. `p2p-install.sh` warns when installed 615
-packages are not held (since fork commit `2d07df9`).
+Expected: about 20 packages (21 on the test rig), every one with `620` in its name. (Undo later with
+`apt-mark unhold`, the same way.) Hold them now even if you only try the driver by hand for a while: the boot install
+(step 16) is when it matters, and a three-card rig that ran the patched driver by hand for days had none held.
+`p2p-install.sh` warns when installed 620 packages are not held (since fork commit `2d07df9`).
 
 ## 4. IOMMU in passthrough mode
 
@@ -399,7 +403,7 @@ sudo geforce-bar1-resize driver-option --write
 
 **On a fresh 26.04 install, do [step 16a](#16a-keep-the-nvidia-driver-out-of-the-initramfs) now, before the reboot.**
 The resize has to run before the NVIDIA driver loads. On a fresh 26.04 install dracut copies the driver into the
-initramfs (the 615 install does it again), so it loads first, and the resize logs `already bound to nvidia, skip`.
+initramfs (the 620 install does it again), so it loads first, and the resize logs `already bound to nvidia, skip`.
 
 <details>
 <summary><b>Turing cards (RTX 20, GTX 16): add the USB-C pre-step now</b></summary>
@@ -480,7 +484,7 @@ The download is about 3.9 GB. `dpkg -i` prints that the repository's GPG key "do
 next line, the `cp` of the keyring, fixes that. You can delete the `.deb` once the install is done.
 
 > Install **`cuda-toolkit-13-5`** only. Do not install the `cuda` or `cuda-drivers` metapackages: they pull in NVIDIA's
-> own driver packages, which replace Ubuntu's 615.71.09.
+> own driver packages, which replace Ubuntu's 620.73.04.
 
 Put `nvcc` on the PATH:
 
@@ -492,10 +496,10 @@ echo 'export PATH=/usr/local/cuda/bin:$PATH' >> ~/.bashrc && source ~/.bashrc
 nvcc --version | tail -2
 ```
 
-> **Toolkit newer than driver.** Driver 615.71.09 supports CUDA **13.4** (`nvidia-smi` shows `CUDA UMD Version: 13.4`),
-> but the toolkit is 13.5. A plain `nvcc` build of anything that launches a GPU kernel then fails at run time with
-> `the provided PTX was compiled with an unsupported toolchain`. Compile with **`-arch=native`** (native code for the
-> installed cards, no PTX JIT), as all commands below do.
+> **Toolkit and driver match.** Driver 620.73.04 supports CUDA **13.5** (`nvidia-smi` shows `CUDA UMD Version: 13.5`),
+> the toolkit's version. The commands below still compile with **`-arch=native`** (native code for the installed
+> cards, no PTX for the driver to compile at start). With an older driver than the toolkit, a plain `nvcc` build fails
+> at run time with `the provided PTX was compiled with an unsupported toolchain`; `-arch=native` avoids that too.
 
 ## 6. Baseline: P2P is off with the stock driver
 
@@ -552,7 +556,7 @@ pin that commit:
 cd ~
 git clone https://github.com/Cinderella-Man/geforce-dynbar1-p2p.git
 cd geforce-dynbar1-p2p
-git checkout 13533a2e3beb2bfed640f3552d5072f81fe37319
+git checkout cfcccdcdfaaf35382aaf445d849cee5285ba4913
 ```
 
 ```bash
@@ -562,20 +566,21 @@ git log --oneline -3
 Expected:
 
 ```
-13533a2e contrib, tests: shellcheck 0.11 clean (SC2001 on the two sed lines that bracket several characters at once)
-2d07df99 contrib: name the verified cards by their device id (every one was "RTX 3080 20GB"); p2p-install.sh warns when installed 615 packages are not held
-85929ec7 contrib: the integrity test prints what a mismatching transfer read, and what it expected
+cfcccdcd README: the 615.71.09 version is commit b226eb0c in main's history, no branch
+ec96e9d9 kernel-open: check the dma-buf function and callback renames apart (Canonical's kernel 7.0 build fix)
+c60a1fb7 contrib: a trial load beside another boot install, the way up from 615.71.09, and the stop also blacklists
 ```
 
 Is the code safe to load? See [security-review.md](security-review.md): everything in the fork that is not NVIDIA's
-official 615.71.09 source was reviewed, and no malicious code was found.
+official 620.73.04 source was reviewed, and no malicious code was found.
 
 What you just fetched: the patched driver is
 [Cinderella-Man/geforce-dynbar1-p2p](https://github.com/Cinderella-Man/geforce-dynbar1-p2p).
 That is a fork of [noon-at-cgn/geforce-dynbar1-p2p](https://github.com/noon-at-cgn/geforce-dynbar1-p2p): NVIDIA's open
-kernel modules 615.71.09 with a dynamic-BAR1 P2P patch series, plus the two fixes it needs to build and run on Ubuntu
+kernel modules 620.73.04 with a dynamic-BAR1 P2P patch series, plus the fixes it needs to build and run on Ubuntu
 26.04 (step 9). Only the **kernel modules** are replaced. The user space (`libcuda`, `nvidia-smi`) stays Ubuntu's stock
-615.71.09 packages.
+620.73.04 packages. (This guide's earlier version pinned the fork's 615.71.09 build, commit `13533a2`; that one needs
+Ubuntu's 615.71.09 packages, which the archive no longer has.)
 
 ## 9. What the fork changes compared to upstream (nothing to do)
 
@@ -610,7 +615,7 @@ Check:
 cd kernel-open && for f in nvidia*.ko; do echo "== $f"; modinfo "$f" | grep -E '^(version|vermagic):'; done; cd ..
 ```
 
-Every module must report `version: 615.71.09` and a `vermagic` that starts with `$(uname -r)`. You get five modules:
+Every module must report `version: 620.73.04` and a `vermagic` that starts with `$(uname -r)`. You get five modules:
 `nvidia`, `nvidia-modeset`, `nvidia-drm`, `nvidia-uvm`, `nvidia-peermem`.
 
 ## 11. Configure
@@ -963,23 +968,25 @@ cp "$(readlink -f /usr/lib/x86_64-linux-gnu/libcuda.so.1)" ~/libcuda-p2p/libcuda
 python3 ~/how-to-enable-p2p-on-nvidia-gpus/tools/aikitoria-open-gpu-kernel-modules/patch-libcuda-p2p.py ~/libcuda-p2p/libcuda.so.1
 ```
 
-Expected (615.71.09):
+Expected (620.73.04):
 
 ```
-applied: can-access predicate at 0x31ce26
-applied: compatibility predicate at 0x31d031
-applied: peer-device selection at 0x4b8664
-applied: peer setup at 0x31cf2b
+applied: shared peer predicate at 0x36867e
+applied: peer-device selection at 0x4fc034
+applied: inlined peer predicate at 0x1884bb5
 ```
 
 A program uses the copy only when you start it with `LD_LIBRARY_PATH=~/libcuda-p2p`. Everything else keeps the
 system library. This is a modified NVIDIA binary: use it only on your own machine, and patch a new copy after every
 driver update (the script refuses when a pattern no longer matches).
 
-What the script changes: it finds four comparisons in `libcuda` (the GPU code at offset `0xc50` of two devices, equal
-or one of a few allowed pairs) and turns each `je` (`0x74`) into a `jmp` (`0xeb`), so every pair counts as compatible.
-It refuses if a pattern is not found exactly once. Written for driver 615.78.08, all four patterns match 615.71.09
-too.
+What the script changes: it finds three comparisons in `libcuda` (the GPU code at offset `0xc50` of two devices,
+equal or one of a few allowed pairs) and makes each branch that says "compatible" unconditional (two `je` become
+`jmp`, one near `je` becomes `nop; jmp` to the same place), so every pair counts as compatible. It refuses if a
+pattern is not found exactly once. Written for driver 620.85.02, its three patterns match Ubuntu's 620.73.04 too
+(checked 2026-12-11 on a copy, 4 bytes changed). That run had no two-generation pair: on 620 this route has not yet
+been run end to end; the results above ran on 615.71.09 with the script's 615 version, whose four patterns do not
+match 620.
 
 #### M3. Check peer access
 
@@ -1424,8 +1431,9 @@ skip it if you do not use VRAMShare. To have both at every boot, put VRAMShare's
 that one boot install owns all five modules. Do not install VRAMShare's own boot tool (`vramshare-boot`) beside it:
 both override `nvidia-drm` for the kernel, and each refuses the other.
 
-1. VRAMShare's change for driver 615: three files of `nvidia-drm`, its `scripts/boot/peer-vidmem-dmabuf-615.diff`. The
-   file's header says `patch -p2`, which is for the driver source in `/usr/src`; at the root of this tree it is `-p1`:
+1. VRAMShare's change: three files of `nvidia-drm`, its `scripts/boot/peer-vidmem-dmabuf-615.diff` (written for 615,
+   and the same file applies to 620.73.04). The file's header says `patch -p2`, which is for the driver source in
+   `/usr/src`; at the root of this tree it is `-p1`:
 
    ```bash
    cd ~/geforce-dynbar1-p2p
@@ -1436,7 +1444,8 @@ both override `nvidia-drm` for the kernel, and each refuses the other.
    sha256sum peer-vidmem-dmabuf-615.diff && patch -p1 < peer-vidmem-dmabuf-615.diff
    ```
 
-   Expected: `256558d2172d7932...` and three `patching file kernel-open/nvidia-drm/...` lines.
+   Expected: `256558d2172d7932...` and three `patching file kernel-open/nvidia-drm/...` lines; on 620.73.04 the first
+   also says `Hunk #1 succeeded at 763 (offset -10 lines)`, which is fine.
 2. Build again (step 10) and record the new sums:
 
    ```bash
@@ -1481,6 +1490,11 @@ kernel 7.0.0-44: the build at `85929ec` with VRAMShare's change, loaded by hand 
 test `ALL PASS` on all three pairs; then the install and one reboot: geforce-bar1-resize enlarged all three cards, the
 build loaded once from `updates/p2p` with `peer_vidmem_dmabuf` `Y`, `p2p-check.sh` `SETUP OK`, `topo -p2p r` `OK` on
 every pair. A program then used both at once: CUDA P2P stores between the cards and the NCCL fork's VRAMShare buffers.
+On driver 620.73.04 the same on 2026-12-11 (kernel 7.0.0-48): the build at `cfcccdc` with VRAMShare's change, the
+trial load, `ALL PASS` on all three pairs (the same bandwidth as on 615: 6.60 GB/s each way between the chipset card
+and a CPU-lane card, 13.1 GB/s between the two on CPU lanes), then the install and one reboot: the build loaded once
+from `updates/p2p`, `peer_vidmem_dmabuf` `Y`, `p2p-check.sh` `SETUP OK`, `topo -p2p r` `OK` on every pair, and
+VRAMShare's CUDA layer check passed on it.
 
 ## 17. Kernel and driver updates
 
@@ -1526,9 +1540,45 @@ release means.
   7.0.0-43: after the reboot the build loaded from `updates/p2p`, `p2p-check.sh` `SETUP OK`, and the integrity test
   `ALL PASS` on all three pairs (1,403.6 GiB copied per pair, every word compared).
 
-- **New NVIDIA driver release**: the patch series targets 615.71.09 only. Keep the 615 packages on hold (step 3).
-  Moving to another version means waiting for upstream to port the patch series, then rebasing the fork's own commits
-  onto it.
+- **New NVIDIA driver release**: the patch series targets 620.73.04 only. Keep the 620 packages on hold (step 3).
+  Moving to another version means waiting for the patch series to be ported to it, as happened for 620.73.04.
+
+<a id="from-61571-09-to-62073-04"></a>
+### From 615.71.09 to 620.73.04
+
+This is for a machine that runs this guide's earlier version: the fork's 615.71.09 build (commit `13533a2`) over
+Ubuntu's held 615.71.09 packages. It keeps working as long as those packages stay held, but Ubuntu's archive no longer
+has them, so a reinstall or a new machine gets 620.73.04 anyway. The way up, about half an hour and two reboots:
+
+1. Move the 615 boot install aside, so that the next boot loads the stock driver:
+
+   ```bash
+   cd ~/geforce-dynbar1-p2p
+   sudo contrib/p2p-fallback.sh --yes
+   ```
+
+2. Release the 615 packages, then install 620 and remove the 615 packages in the same command (apt does not remove
+   them on its own: it stops with `Unable to satisfy dependencies`):
+
+   ```bash
+   dpkg -l | awk '/^ii/ && $2 ~ /615/ {print $2}' | xargs sudo apt-mark unhold
+   ```
+
+   ```bash
+   sudo apt install nvidia-driver-620-open $(dpkg -l | awk '/^ii/ && $2 ~ /615/ {print $2 "-"}')
+   ```
+
+   apt lists what it removes (every package with `615` in its name) and installs (the same packages with `620`),
+   and DKMS builds the stock 620 modules for every installed kernel. Then step 3's checks with 620 and its
+   [hold](#pin-the-driver-version), and reboot: the stock 620.73.04 comes up (`topo -p2p r` shows `GNS`).
+3. Steps 8 to 16 as for a new install, in a fresh clone (or `git fetch` and check out the new pin in the old one,
+   after `git status` shows no local changes). The settings of steps 11b, 16a and 16c's `vramshare.conf` stay as they
+   are; 11a's `contrib/config.sh` lines go into the new tree. The integrity PASSes recorded under 615.71.09 name that
+   build, so step 14 runs again.
+
+Done on 2026-12-11 on three RTX 3090s on an X570 (Ubuntu 26.04.1, kernel 7.0.0-48): 22 packages out, 21 in, the
+stock 620.73.04 at the reboot, then the build at `cfcccdc` with VRAMShare's change, the trial load and the integrity
+test `ALL PASS` on all three pairs.
 
 ## 18. Back to stock
 

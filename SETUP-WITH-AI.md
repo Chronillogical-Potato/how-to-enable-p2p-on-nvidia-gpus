@@ -98,7 +98,7 @@ Read its section **Your setup** and pick the path:
 
 | `which-setup.py` says | Path | What you follow |
 |---|---|---|
-| the P2P guide's patched driver, built on driver 615 | P2P with the patched driver | [docs/procedure.md](docs/procedure.md), with the boxes it names for the cards (*Turing*, *Two generations*, three or more cards) |
+| the P2P guide's patched driver, built on driver 620 | P2P with the patched driver | [docs/procedure.md](docs/procedure.md), with the boxes it names for the cards (*Turing*, *Two generations*, three or more cards) |
 | NVIDIA's own driver 580 (closed modules) | P2P on NVIDIA's own driver, no patch | [docs/pascal-and-volta.md](docs/pascal-and-volta.md), its section "Set it up" |
 | CUDA P2P is impossible for these cards; VRAMShare + the NCCL fork | not this repository | stop here. Tell the owner, and with their yes clone https://github.com/Cinderella-Man/vramshare and follow its `SETUP-WITH-AI.md` instead of this file |
 | Plain NCCL through system RAM: no faster route | nothing to install | stop. Tell the owner why, in `which-setup.py`'s words, and what [docs/boards.md](docs/boards.md) says about their slots |
@@ -114,7 +114,7 @@ few plain words beside it):
 
 - **What they get:** from the README's table "What you get", the row closest to their cards and slots. Say what does
   not get faster (layer split in llama.cpp, a card in a slow slot).
-- **What it changes on the machine:** the driver (Ubuntu's 615, then a patched build of its kernel modules, from the
+- **What it changes on the machine:** the driver (Ubuntu's 620, then a patched build of its kernel modules, from the
   fork the procedure pins to one commit), a kernel option, udev and `nvidia-persistenced` settings during the swap,
   and the files the install for every boot writes (its `--dry-run` lists them).
 - **What it costs:** how many reboots (procedure: steps 2, 3, 4, 4b and 16; fewer if `which-setup.py` marks steps
@@ -144,7 +144,7 @@ working on; never mark a step `done` without its check in `check`.
     {"step": "2", "status": "done", "by": "owner", "check": "full-upgrade ok; rebooted"},
     {"step": "3", "status": "waiting for reboot", "by": "owner", "check": ""}
   ],
-  "next": "after the reboot: step 3's check (nvidia-smi shows 615.71.09), then step 4"
+  "next": "after the reboot: step 3's check (nvidia-smi shows 620.73.04), then step 4"
 }
 ```
 

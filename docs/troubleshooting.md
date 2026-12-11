@@ -207,9 +207,9 @@ nvcc -O2 -arch=native ...
 `-arch=sm_86` also works for RTX 30-series cards. Check with `cuobjdump --list-elf <binary>`: it must list an `sm_86`
 cubin.
 
-**Why it happens:** the CUDA toolkit (13.5) is newer than what driver 615.71.09 supports (13.4; `nvidia-smi` shows `CUDA
-UMD Version: 13.4`). A plain `nvcc` build of an RTX 3090 program carries PTX that the driver has to JIT-compile, and the
-driver refuses PTX from a newer toolkit.
+**Why it happens:** the CUDA toolkit is newer than what the driver supports: 13.5 against this guide's earlier driver
+615.71.09 (13.4; `nvidia-smi` shows `CUDA UMD Version: 13.4`). A plain `nvcc` build of an RTX 3090 program carries PTX
+that the driver has to JIT-compile, and the driver refuses PTX from a newer toolkit. Driver 620.73.04 supports 13.5.
 
 ## `p2p-load.sh` refuses: GPUs still held
 
@@ -408,11 +408,12 @@ slot](glossary.md#cpu-slot-cpu-lanes-chipset-slot) (`PCIe x4`, 3.0 through the c
 **What it means:** the two halves of the driver, the one in the kernel and the one that programs use, no longer have the
 same version.
 
-**What to do:** downgrade to 615.71.09, or fall back to stock (`p2p-fallback.sh --yes`, reboot). To keep it from
-happening, hold the 615 packages ([procedure step 3](procedure.md#pin-the-driver-version)).
+**What to do:** go back to 620.73.04, or fall back to stock (`p2p-fallback.sh --yes`, reboot). To keep it from
+happening, hold the 620 packages ([procedure step 3](procedure.md#pin-the-driver-version)).
 
-**Why it happens:** apt replaced the 615.71.09 userspace with another version, while the patched 615.71.09 kernel module
-is still loaded.
+**Why it happens:** apt replaced the 620.73.04 userspace with another version, while the patched 620.73.04 kernel module
+is still loaded. On this guide's earlier 615.71.09 build, the same happens when the 615 packages move to 620
+([the way up](procedure.md#from-61571-09-to-62073-04)).
 
 ## `p2p-check.sh --pairs` says `untested ... static BAR1 ... (no RMForceStaticBar1=0 ...)`
 

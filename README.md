@@ -95,7 +95,7 @@ through system RAM where neither works.
 
 ## What it takes
 
-- **Ubuntu 26.04 with NVIDIA's driver 615.71.09, and a second machine to work from over SSH.** The procedure stops the
+- **Ubuntu 26.04 with NVIDIA's driver 620.73.04, and a second machine to work from over SSH.** The procedure stops the
   desktop while the driver is swapped.
 - **A patched kernel driver.** The guide replaces NVIDIA's open kernel modules with a patched build of the same
   version. `libcuda` and `nvidia-smi` stay Ubuntu's own packages. Read the [disclaimer](#disclaimer); what is in the
@@ -185,14 +185,15 @@ compares with P2P: [results](docs/results/README.md#vramshares-nccl-fork-against
 
 You do not need this to use it. NVIDIA's stock GeForce driver offers no peer access: `nvidia-smi topo -p2p r` says
 `GNS`, and `cudaDeviceCanAccessPeer` returns 0. The guide swaps NVIDIA's open kernel modules for a patched build of
-the same version, 615.71.09:
+the same version, 620.73.04:
 [Cinderella-Man/geforce-dynbar1-p2p](https://github.com/Cinderella-Man/geforce-dynbar1-p2p). That is a fork of
 [noon-at-cgn/geforce-dynbar1-p2p](https://github.com/noon-at-cgn/geforce-dynbar1-p2p) with the two fixes Ubuntu 26.04
 and Linux 7.0 need, and the fixes made since ([each one](docs/how-it-works.md#what-the-fork-changes-compared-to-upstream)).
 The user-space driver (`libcuda`, `nvidia-smi`) stays Ubuntu's own package.
 
-It uses Ubuntu 26.04's packaged NVIDIA driver 615 and CUDA 13.5, and was tested on two RTX 3090s, two RTX 3080s, an RTX
-2060 + GTX 1650 SUPER (Turing) and an RTX 2060 + RTX 3060 (two generations). Pascal and Volta cards get P2P from
+It uses Ubuntu 26.04's packaged NVIDIA driver 620 and CUDA 13.5. It was tested on two RTX 3090s, two RTX 3080s, an RTX
+2060 + GTX 1650 SUPER (Turing) and an RTX 2060 + RTX 3060 (two generations) with the earlier driver 615, and on three
+RTX 3090s with 620. Pascal and Volta cards get P2P from
 NVIDIA's own driver 580.
 
 ## Problems and reports

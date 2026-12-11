@@ -48,7 +48,7 @@ Expected: `TU1xx` in the names, `[size=256M]` and `BAR 1: current size: 256MB, s
 [open kernel modules](glossary.md#closed-driver-open-kernel-modules), and those need the GSP, a processor on the
 card that came with Turing. On the test rig the driver rejected a GTX 1070 Ti with
 `not supported by open nvidia.ko because it does not include the required GPU System Processor (GSP)`.
-Driver 615 and CUDA 13 no longer support Pascal at all. What does work on Pascal and Volta with NVIDIA's
+Drivers 615 and newer and CUDA 13 no longer support Pascal at all. What does work on Pascal and Volta with NVIDIA's
 [stock driver](glossary.md#stock-driver-patched-driver): [pascal-and-volta.md](pascal-and-volta.md).
 
 ## T1. Install geforce-bar1-resize (pinned)

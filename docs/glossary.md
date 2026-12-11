@@ -216,10 +216,12 @@ is not, so Secure Boot is switched off, or the module is signed with your own ke
 
 ## The driver
 
-### Driver 580, 595, 615
+<a id="driver-580-595-615"></a>
+### Driver 580, 595, 615, 620
 
 Versions of NVIDIA's Linux driver. Your oldest card decides: Tesla V100, Pascal and Maxwell cards run only on 580.
-Turing and newer cards run on 615, Ubuntu 26.04's package.
+Turing and newer cards run on 620, Ubuntu 26.04's package (this guide used 615 until Ubuntu's archive replaced it
+with 620 in December 2026).
 
 ### Closed driver, open kernel modules
 
