@@ -11,6 +11,9 @@
 
 - **A license**: this guide, its scripts and its test programs are under the MIT license ([LICENSE](LICENSE),
   [README](README.md#license)).
+- `tools/which-setup.py` warns about a Tesla V100 (or another Volta card) behind the chipset beside other cards: it
+  can freeze when another card reads its memory through VRAMShare's memory sharing (not through CUDA P2P). The same
+  change as VRAMShare's copy of the script.
 
 ## 2026-12-10
 
