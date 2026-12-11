@@ -96,6 +96,8 @@ problems were found, so use the index or the search to reach yours.
   be wedged`](#p2p-checksh---integrity-times-out-on-a-slow-pair-every-case-clean), although every case was byte-exact.
 - [After the integrity test one card stays in `P2` at about 165 W with 0 %
   use](#after-the-integrity-test-a-card-stays-in-p2-at-full-clocks)
+- [P2P copies at 1.7 GB/s (or 3.4, or 6.9) where the slot carries 13, changing from run to run; `nvidia-smi`
+  shows the card in `P8`, link generation 1](#p2p-copies-at-17-gbs-where-the-slot-carries-13-a-card-that-sat-idle)
 
 **With NCCL** (PyTorch, vLLM, llama.cpp built with NCCL)
 
@@ -396,7 +398,8 @@ for d in $(lspci -D -d 10de::0300 | awk '{print $1}'); do echo "$d $(cat /sys/bu
 ```
 
 Read the link while the GPUs are busy. At idle they drop to 2.5 GT/s to save power, so a reading of `2.5 GT/s` at idle
-means nothing.
+means nothing. Unless a card stays at 2.5 GT/s while the copy runs: then it sat idle before the copy
+([P2P copies at 1.7 GB/s](#p2p-copies-at-17-gbs-where-the-slot-carries-13-a-card-that-sat-idle)).
 
 `./tools/pcie_bandwidth` measures each card's own link, between the card and [system RAM](glossary.md#system-ram).
 
@@ -1492,3 +1495,39 @@ Expected: `p2p_iomem` finds the NVIDIA cards.
 **Where it was found:** an RTX 3090 Ti on Ubuntu 26.04 with driver 620 and no desktop, 2026-12-11: NVIDIA's Vulkan
 driver failed until `libegl1` was installed; `libnvidia-gl-620` does not pull it in (a reader's report, in
 [VRAMShare's results](https://github.com/Cinderella-Man/vramshare/blob/main/docs/results/amd.md#r9700-rtx-3090-ti)).
+
+## P2P copies at 1.7 GB/s where the slot carries 13: a card that sat idle
+
+**You see:** P2P copies into or out of a card run far slower than the slot allows, and the speed changes from run to
+run: on a PCIe 4.0 x8 slot 1.7 GB/s, sometimes 3.4 or 6.9, other times 13. The integrity test still passes. While the
+copy runs, the card that was idle shows `P8` and link generation `1`:
+
+```bash
+nvidia-smi --query-gpu=index,pstate,pcie.link.gen.current --format=csv
+```
+
+**What it means:** a GeForce card that has had nothing to do for some seconds drops to its lowest power state, and its
+PCIe link drops with it: generation 1 in `P8`, generation 2 in `P5`. Another card's P2P copies into or out of its memory
+do not count as work for it, so it stays down for the whole copy. A program that keeps the card busy keeps it up. An
+open CUDA context holds the card up for about 18 seconds after its last work, no longer. Each link generation is half
+the next: on an x8 slot about 1.7, 3.4, 6.9 and 13.2 GB/s. A benchmark that starts on an idle card can show this.
+
+**What to do:** hold the memory clock up on the card that has nothing else to do, while the job runs, then let it go
+(`1` is the card's number in `nvidia-smi`):
+
+```bash
+sudo nvidia-smi -i 1 -lmc 9751,9751
+# ... the job ...
+sudo nvidia-smi -i 1 -rmc
+```
+
+Take the top `Memory` value of `nvidia-smi -i 1 -q -d SUPPORTED_CLOCKS`. Expected: the query above shows `P0` and the
+slot's link generation (4 on PCIe 4.0) during the copy, and the copy runs at full speed. It costs power while held: an
+idle RTX 3090 drew 100 W with its memory clock at the top (9751 MHz) against 10 W asleep; one step down (5001 MHz) it
+kept full speed at 73 W (`P3`). Locking only the graphics clock (`-lgc`) is not enough: the card goes to `P5` and
+generation 2. A driver reload or a reboot drops the lock.
+
+**Where it was found:** three RTX 3090s on PCIe 4.0 x8 slots with this guide's patched driver 620, 2026-12-11:
+`cudaMemcpyPeer` into a card idle for 30 seconds at 1.68 GB/s each way (`P8`, generation 1), 13.2 with that card's
+memory clock locked at 5001 MHz; into a card idle for only 5 seconds 13.2 (its CUDA context still held it up). Every
+byte right in every run.

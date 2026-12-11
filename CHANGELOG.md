@@ -9,6 +9,9 @@
 
 ## 2026-12-11
 
+- Troubleshooting: [P2P copies at 1.7 GB/s where the slot carries 13](docs/troubleshooting.md#p2p-copies-at-17-gbs-where-the-slot-carries-13-a-card-that-sat-idle). A card
+  with nothing to do drops its PCIe link to generation 1, and P2P copies into its memory do not wake it; holding its
+  memory clock (`nvidia-smi -lmc`) for the job brings the full speed back.
 - Route 2 of [mixing generations](docs/mixed-generations.md) installs `libegl1` with the Vulkan headers: NVIDIA's
   Vulkan driver needs it, and a machine without a desktop may lack it
   ([troubleshooting](docs/troubleshooting.md#vulkan-finds-no-nvidia-card-on-a-machine-with-no-desktop)).
