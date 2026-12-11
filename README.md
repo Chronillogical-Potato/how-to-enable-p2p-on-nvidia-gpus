@@ -199,7 +199,8 @@ NVIDIA's own driver 580.
 
 **Tell us how it went on your cards and your board, working or not.** Every report goes into
 [the results](docs/results/outside-reports.md), and a failure saves the next owner of the same board an evening.
-Include the output of `python3 tools/which-setup.py`.
+Include the output of `python3 tools/which-setup.py --test --report`: it ends with a report of your machine in the shape
+of the results pages.
 
 CUDA P2P, the patched driver and the patched copy of `libcuda`:
 [this repository's issues](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues). VRAMShare, its
