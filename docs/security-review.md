@@ -102,6 +102,7 @@ newer commit of the fork. The table says what was new each time:
 | then | `43611128eda058e474cdc616b9c19d4f0fa5ba51` | three more commits: links, a P2P refusal for Intel client CPUs in the driver, and the scripts' verified cards |
 | then | `85929ec7ad9fda064f5d08fbc00172d86c5a4a46` | four more commits, scripts and the integrity test only |
 | 2026-11-30 | `13533a2e3beb2bfed640f3552d5072f81fe37319` | two more commits, scripts and their tests only. This is the commit [procedure.md](procedure.md#8-get-the-patched-driver-source) now pins |
+| 2026-12-11 | `cfcccdcdfaaf35382aaf445d849cee5285ba4913` | the same changes on NVIDIA's 620.73.04: [their own section](#the-62073-04-version), below |
 
 ### The fork's own eighteen commits, one by one
 
@@ -146,6 +147,50 @@ Eighteen of the 41 commits are the fork's own: `9504c3e`, `e5ad35d`, `21f0c27`, 
 - `13533a2` adds two `shellcheck` comments.
 
 No network access, no new writes outside the files they already manage.
+
+<a id="the-62073-04-version"></a>
+### The 620.73.04 version
+
+On 2026-12-10 the fork's `main` moved to NVIDIA's 620.73.04: a port by Rooster-Cogburn77 (merged as `739ea202`), then
+two commits by the fork owner (`c60a1fb7`: the scripts can load the new build beside an installed older one, and
+`ec96e9d9`: a build check for kernel 7.0's renamed dma-buf functions). It was reviewed on 2026-12-11 the same way as
+above. NVIDIA's tag `620.73.04` is commit `a4b95f6a2db0bba10ccaccef79190a3c18dcf14a` (checked against NVIDIA's
+repository), and it is an ancestor of the fork's `cfcccdcdfaaf35382aaf445d849cee5285ba4913`. Everything that is not
+NVIDIA's code is this diff:
+
+```bash
+git diff a4b95f6a2db0bba10ccaccef79190a3c18dcf14a cfcccdcdfaaf35382aaf445d849cee5285ba4913
+```
+
+It touches 136 files and has no binary files. Compared file by file with the 615 diff reviewed above (the lines each
+change adds and removes):
+
+- **115 files carry exactly the change reviewed on 615.**
+- **1 change is gone:** the fork's hugepage lines in `osapi.c` (`RmGetMmapPteArray`), which 620's restructured
+  function no longer needs. That function is now NVIDIA's own code.
+- **21 files differ, each by a few lines:**
+  - `nv-dma.c`: a call passes 620's new `dma_attrs` argument.
+  - `os-mlock.c`: 620 unpins pages with NVIDIA's batched helper; the fork passes it the page array's own entry count,
+    as it did on 615. The hugepage pinning is still off unless you set its module option.
+  - `nv_gpu_ops.c`: the fork's fix that released two locks before an error return is gone, because NVIDIA's 620
+    code releases them itself (`goto cleanup_locks`).
+  - `io_vaspace.c`: two debug assertions become warnings.
+  - `g_virt_mem_allocator_nvoc.c`: the chip mask that turns on BAR1 P2P mappings for Ampere and Ada is the same one
+    NVIDIA's own 620 code uses for exactly those chips, in 29 places; the other half of the condition follows 620's
+    renumbered chips.
+  - `nv-linux.h`: the fork's CXL guard is in NVIDIA's 620 code now, so the fork no longer changes it. `p2p_api.c`: a
+    blank line. `virtual_mem.c`: a debug log line's fields follow 620's renamed structure, and an inactive
+    commented-out block is gone.
+  - `conftest.sh` and three `nvidia-uvm` files: a build-time check that tells kernel 7.0's renamed dma-buf function
+    and callback apart (the same fix Canonical ships in Ubuntu's packages).
+  - Scripts: the driver version reads 620.73.04. `p2p-load.sh` refuses to load from another build's boot install and
+    says how to get from it to this one. `p2p-check.sh` picks which checksums to compare when that kind of trial build
+    is loaded (read-only). The stop file the scripts already write also gets a `blacklist` line per module.
+  - The README and the scripts' stand-in tests.
+- The red-flag searches above find the same lines in the 620 diff as in the 615 one, all reviewed there. No zero-width
+  or bidirectional Unicode.
+
+**Verdict for 620.73.04: no malicious code found.** The six risks above apply unchanged.
 
 ## Also reviewed: aikitoria's `libcuda` patch script
 
