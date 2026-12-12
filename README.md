@@ -32,7 +32,9 @@ llama.cpp with Qwen3.8-27B across three RTX 3090s, tokens per second for a 2048-
 | A server board, every card in a x16 CPU slot (Q4_K_M, an outside report) | 795 / 41.4 | 860 / 67.5 | **2,742 / 72.3** |
 
 - **Take the first step even if you never patch a driver.** llama.cpp built with NCCL read prompts about 4 times
-  faster on the consumer board, through system RAM, on NVIDIA's stock driver.
+  faster on the consumer board, through system RAM, on NVIDIA's stock driver. llama.cpp's own Linux downloads are
+  built without NCCL; [ready-to-run downloads with NCCL](https://github.com/Cinderella-Man/patches/blob/main/ggml-org/llama.cpp/NCCL.md) need no build. (llama.cpp has since gained its own
+  all-reduce for builds without NCCL; on an RTX 3060 + GTX 1070 Ti NCCL still read prompts 46 % faster.)
 - **P2P adds the rest.** On the consumer board that was 24 % on prompts and 7 % on generation. On the board where
   every card has a fast slot it was 3.2 times on prompts.
 - **Two cards gain less than three.** Two RTX 3090s on CPU lanes read prompts at 1,729 tokens/s through system RAM
