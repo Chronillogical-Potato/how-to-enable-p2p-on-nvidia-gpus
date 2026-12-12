@@ -35,7 +35,7 @@ Everything here uses that [stock](glossary.md#stock-driver-patched-driver) 580 d
 |---|---|---|
 | P2P | **works** with the stock driver, once the IOMMU is in passthrough mode. Without that, data is silently lost | **works** with the stock driver, no override, in the test rig (B550). A mining board could not carry the traffic |
 | Integrity test | passed: 264 cases, 1403.6 GiB byte-exact | passed in the test rig: 264 cases, 1403.6 GiB byte-exact. Failed on the mining board's first copy (hardware) |
-| CUDA, PyTorch | CUDA 12.9 | CUDA 12.4 and PyTorch 2.14.1 (CUDA 12.6 build) verified on a GTX 1070 Ti |
+| CUDA, PyTorch | CUDA 12.9 (on Ubuntu 26.04 with two changes: [troubleshooting](troubleshooting.md#cuda-12-on-ubuntu-2604-unsupported-gnu-version-or-exception-specification-is-incompatible)) | CUDA 12.4 and PyTorch 2.14.1 (CUDA 12.6 build) verified on a GTX 1070 Ti |
 | vLLM | not in vLLM's own builds (no Volta code since its CUDA 13 builds, and its CUDA 12.9 builds left Volta out too); runs through [volta-forever](https://github.com/nbald/volta-forever), below | none: no vLLM build has Pascal code, and volta-forever is for Volta only |
 
 Both need the IOMMU in passthrough mode and a motherboard that routes traffic between its slots. An outside report

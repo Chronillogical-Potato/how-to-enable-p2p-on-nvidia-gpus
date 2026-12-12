@@ -309,7 +309,7 @@ The cases the [README](../README.md#when-p2p-is-not-possible-vramshare) sends to
 | Your situation | Why P2P does not fit | VRAMShare, tested |
 |---|---|---|
 | A Tesla V100 with a GeForce card | the V100 runs only on NVIDIA's closed driver 580 (this guide's patched driver cannot run it), and CUDA refuses peer access between two architectures | V100 + RTX 3090, V100 + RTX 3080, V100 + RTX 2060, V100 + GTX 1070 Ti, on 580 |
-| A Pascal card (GTX 10, P106) with a card of another generation | the same: Pascal runs only on 580, and CUDA refuses peer access between two architectures | Volta + Pascal (V100 + GTX 1070 Ti); Pascal with Turing or Ampere not tested |
+| A Pascal card (GTX 10, P106) with a card of another generation | the same: Pascal runs only on 580, and CUDA refuses peer access between two architectures | Volta + Pascal (V100 + GTX 1070 Ti); Ampere + Pascal (RTX 3060 + GTX 1070 Ti: llama.cpp's prompts on the RTX 3060 through VRAMShare's CUDA layer); Pascal with Turing not tested |
 | Two generations of Turing or newer (for example RTX 2060 + RTX 3060), on NVIDIA's stock driver | the routes of [mixed-generations.md](mixed-generations.md) need this guide's patched driver, plus a patched copy of `libcuda` or root | RTX 2060 + RTX 3060 on 580, 595 and 615 |
 | Your program uses Vulkan, not CUDA (llama.cpp's Vulkan backend) | P2P only reaches CUDA programs | llama.cpp tensor parallel with the all-reduce through shared video memory: same results; faster on V100 + RTX 3090 (prompts +18 %), not on RTX 2060 + RTX 3060. Together with this guide's patched driver: tested, in one build ([procedure step 16c](procedure.md#16c-vramshare-too-one-build-one-install)) |
 

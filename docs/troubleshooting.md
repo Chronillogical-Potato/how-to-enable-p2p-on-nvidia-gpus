@@ -1531,3 +1531,30 @@ generation 2. A driver reload or a reboot drops the lock.
 `cudaMemcpyPeer` into a card idle for 30 seconds at 1.68 GB/s each way (`P8`, generation 1), 13.2 with that card's
 memory clock locked at 5001 MHz; into a card idle for only 5 seconds 13.2 (its CUDA context still held it up). Every
 byte right in every run.
+
+## CUDA 12 on Ubuntu 26.04: `unsupported GNU version` or `exception specification is incompatible`
+
+**You see:** building for a Tesla V100, a GTX 10 or an older card with CUDA 12.9 (CUDA 13 dropped those cards) on
+Ubuntu 26.04 stops with `#error -- unsupported GNU version! gcc versions later than 14 are not supported`. Once that is
+past, it stops again with `error: exception specification is incompatible with that of previous function "cospi"`
+(also `cospif`, `sinpi`, `sinpif`, `rsqrt`, `rsqrtf`), in `/usr/include/x86_64-linux-gnu/bits/mathcalls.h`.
+
+**What it means:** CUDA 12.9 is older than Ubuntu 26.04's compiler (gcc 15) and C library (glibc 2.43).
+
+**What to do:** build CUDA's part with gcc 13, which Ubuntu 26.04 has (`sudo apt install g++-13`):
+
+```bash
+export NVCC_CCBIN=/usr/bin/g++-13
+```
+
+For CMake projects add `-DCMAKE_CUDA_HOST_COMPILER=/usr/bin/g++-13`. For the second error, mark those six functions
+in CUDA's own header as the C library does, after a backup:
+
+```bash
+f=/usr/local/cuda-12.9/targets/x86_64-linux/include/crt/math_functions.h
+sudo cp $f $f.orig
+sudo sed -i -E 's/^(extern __DEVICE_FUNCTIONS_DECL__ __device_builtin__ (double|float) +(sinpi|sinpif|cospi|cospif|rsqrt|rsqrtf)\((double|float) x\));/\1 noexcept (true);/' $f
+grep -c 'noexcept (true);' $f
+```
+
+Expected: `6`. The build then goes through (found building llama.cpp for a GTX 1070 Ti on the test rig).
