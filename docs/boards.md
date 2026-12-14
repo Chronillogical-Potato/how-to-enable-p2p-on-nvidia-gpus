@@ -28,7 +28,10 @@ the other per second.
   both ways at once. Two RTX 3090s on another X99 board got the same
   ([outside report](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)).
 - **Works with limits: one card in a chipset slot.** The chipset's link caps the speed: about 3 GB/s each way on the
-  test rig's B550. Some traffic patterns break, and how depends on the chipset. On the B550, heavy reads in both
+  test rig's B550. On AMD's AM5 chipset (B650, X670, X870), copies into the chipset card ran at about 2.3 GB/s, a
+  third of the other direction's speed, in two outside reports: with CUDA P2P on an X870 (below), and with
+  [VRAMShare](https://github.com/Cinderella-Man/vramshare/blob/main/docs/results/nccl.md#rtx-4090--rtx-3060-behind-the-chipset-of-a-b650-board-works-slower-than-system-ram)
+  on a B650, where the route through system RAM was faster. Some traffic patterns break, and how depends on the chipset. On the B550, heavy reads in both
   directions at once reset the machine. On an Intel B460 (outside report), reads do not work at all.
 - **Does not work: two cards behind the same chipset**, AMD or Intel. Every byte between them is lost, with no error,
   while `nvidia-smi topo -p2p r` says `OK`. `OK` means only that the driver

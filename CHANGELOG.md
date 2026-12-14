@@ -9,6 +9,9 @@
 
 ## 2026-12-14
 
+- boards.md: on AMD's AM5 chipset (B650, X670, X870), copies into the chipset card ran at about 2.3 GB/s, a third of
+  the other direction's speed, in two outside reports (CUDA P2P on an X870, VRAMShare on a B650). `which-setup.py`
+  counts driver 590 among VRAMShare's drivers, after a reader ran it there.
 - **`which-setup.py` knows the Intel desktop rule.** For two cards on two root ports of an Intel desktop or laptop CPU
   (Core) it no longer names the patched driver. It says that no driver gives P2P in those slots, and names what is
   left: VRAMShare's route (not tested on such a CPU yet) or a PCIe switch with both cards below it. It uses the
