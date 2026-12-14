@@ -9,6 +9,14 @@
 
 ## 2026-12-14
 
+- **`which-setup.py` knows the Intel desktop rule.** For two cards on two root ports of an Intel desktop or laptop CPU
+  (Core) it no longer names the patched driver. It says that no driver gives P2P in those slots, and names what is
+  left: VRAMShare's route (not tested on such a CPU yet) or a PCIe switch with both cards below it. It uses the
+  driver's own list of CPU models. A reader showed the gap: their Core i9-10900KF with an RTX 3060 and an RTX 3090 was
+  told "Full CUDA P2P", they built the patched driver, and the driver refused the pair as designed
+  ([issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10)). boards.md and
+  compatibility.md now say that the refusal has run. SETUP-WITH-AI.md has a row for the new answer, and two things
+  the script does not know instead of three.
 - The pages say what the runs showed, after a review of every headline number against its run:
   - **vLLM on two RTX 3090s: one chat 10 % faster, 32 or more chats at once 26 to 36 % faster**, where the pages said
     "26-37 % faster". That figure compared vLLM's own all-reduce with starts in which NCCL ran in its slow state.

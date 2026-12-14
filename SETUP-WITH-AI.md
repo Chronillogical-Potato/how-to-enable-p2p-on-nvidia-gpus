@@ -101,6 +101,7 @@ Read its section **Your setup** and pick the path:
 | the P2P guide's patched driver, built on driver 620 | P2P with the patched driver | [docs/procedure.md](docs/procedure.md), with the boxes it names for the cards (*Turing*, *Two generations*, three or more cards) |
 | NVIDIA's own driver 580 (closed modules) | P2P on NVIDIA's own driver, no patch | [docs/pascal-and-volta.md](docs/pascal-and-volta.md), its section "Set it up" |
 | CUDA P2P is impossible for these cards; VRAMShare + the NCCL fork | not this repository | stop here. Tell the owner, and with their yes clone https://github.com/Cinderella-Man/vramshare and follow its `SETUP-WITH-AI.md` instead of this file |
+| No CUDA P2P in these slots, on any driver (an Intel desktop CPU); VRAMShare + the NCCL fork | not this repository | stop here. Tell the owner that their CPU does not pass reads between its slots, so no driver gives them P2P there ([docs/boards.md](docs/boards.md), "Intel desktop and laptop CPUs"), and that VRAMShare has not run on such a CPU yet. With their yes, clone https://github.com/Cinderella-Man/vramshare and follow its `SETUP-WITH-AI.md` |
 | Plain NCCL through system RAM: no faster route | nothing to install | stop. Tell the owner why, in `which-setup.py`'s words, and what [docs/boards.md](docs/boards.md) says about their slots |
 | NVIDIA's own driver (open modules) for RTX 50 P2P; RTX 40 "opt-in per card"; Maxwell "not tested"; RTX 3050 to 3070 Ti | not tested here | stop. Tell the owner what [docs/compatibility.md](docs/compatibility.md) says for their cards, and do nothing without their explicit choice |
 | NVIDIA's own driver often offers P2P on these cards already (data-centre cards only) | maybe nothing to install | run `which-setup.py --test` first; if every pair passes, there is nothing to do; otherwise ask the owner before the procedure |
@@ -110,14 +111,11 @@ Read its section **Your setup** and pick the path:
 fewer cards, or a card marked `NOT RUNNING` while the NVIDIA driver runs the others, stop and ask before anything
 else.
 
-**What `which-setup.py` does not know yet.** Check these three yourself before you show the plan:
+**What `which-setup.py` does not know yet.** Check these two yourself before you show the plan:
 
 - **No NVIDIA driver installed yet** (a fresh Ubuntu): it marks every card `NOT RUNNING`, and its BAR1 line still says
   `[done]`. That is the normal start of the procedure, not a reason to stop. Go by the `BAR1` size on each card's
   line and by step 1's own check.
-- **An Intel desktop or laptop CPU (Core) with both cards in CPU slots**: it prints `CPU: Intel` and `both on CPU
-  lanes`, and names the patched driver. That driver refuses such a pair: the CPU carries writes between its slots but
-  not reads ([docs/boards.md](docs/boards.md), "Intel desktop and laptop CPUs"). Stop and tell the owner.
 - **RTX 3050, 3060, 3060 Ti, 3070 and 3070 Ti**: it prints the same lines as for RTX 3080 and RTX 3090 cards. They are
   not tested here: take the table's "not tested here" row.
 

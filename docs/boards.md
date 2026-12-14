@@ -74,8 +74,13 @@ the other per second.
   A kernel here is a program running on the GPU, not the Linux kernel. CUDA's peer access needs reads, so such a pair
   should not get P2P. The pinned driver refuses it (`TNS`) since fork commit `e067c4a`
   ([procedure step 9](procedure.md#9-what-the-fork-changes-compared-to-upstream-nothing-to-do)), unless both cards sit
-  below one PCIe switch. That refusal has not run on an Intel desktop board yet, and `which-setup.py` does not know
-  the rule: on such a board it still names the patched driver.
+  below one PCIe switch. On the first Intel desktop board reported, a Core i9-10900KF with an RTX 3060 and an RTX 3090
+  in its two CPU slots, the refusal ran as designed: `TNS` both ways, no errors
+  ([issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10)). No driver can change
+  this: it is how the CPU is built. `which-setup.py` knows the rule and names what is left on such a board:
+  [VRAMShare](https://github.com/Cinderella-Man/vramshare)'s NCCL fork, which sends NCCL's data from card to card
+  without CUDA P2P (it checks every pair first; not tested on an Intel desktop CPU yet), or a PCIe switch with both
+  cards below it.
 - **On every board: the IOMMU in passthrough mode** ([procedure step 4](procedure.md#4-iommu-in-passthrough-mode)),
   or writes into the other card can be lost without any error. The
   [IOMMU](glossary.md#iommu-passthrough-iommupt) is the part of the CPU that checks which device may touch which
