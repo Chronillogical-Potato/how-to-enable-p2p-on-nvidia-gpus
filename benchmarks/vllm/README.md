@@ -4,9 +4,10 @@
 - **What you find here:** vLLM running one model split across two cards, with P2P off and on: what it gave on two
   RTX 3090s and on the test rig's RTX 2060 + GTX 1650 SUPER, the scripts to measure your own pair, and a failure that
   reset the machine.
-- **In short:** on **two RTX 3090s on the CPU's lanes**, P2P made vLLM generate **26-37 % faster** and read prompts
-  12 % faster, through vLLM's own [all-reduce](../../docs/glossary.md#all-reduce) (its exchange between the cards
-  after every layer), which vLLM switches on by itself; leave it on there
+- **In short:** on **two RTX 3090s on the CPU's lanes**, P2P made vLLM generate one chat **10 % faster** and 32 or
+  more chats at once **26 to 36 % faster**, and read prompts 12 % faster. That is with vLLM's own
+  [all-reduce](../../docs/glossary.md#all-reduce) (its exchange between the cards after every layer), which vLLM
+  switches on by itself; leave it on there
   ([the report](#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)). On the test rig's Turing pair, two
   different chips with one in a chipset slot, no meaningful speedup (generation 1 % faster), and vLLM's own
   all-reduce reset the machine: turn it off on a setup like that.
@@ -21,14 +22,16 @@ model. The scripts work on any two-GPU setup from this guide.
 
 ## Short answer
 
-On **two RTX 3090s** on an X570's CPU lanes (PCIe 4.0 x8 each), Qwen2.5-1.5B-Instruct, the median of three starts:
+On **two RTX 3090s** on an X570's CPU lanes (PCIe 4.0 x8 each), Qwen2.5-1.5B-Instruct. The first two columns are the
+start in which NCCL ran at its usual speed; in two of three starts it ran more slowly, and against those P2P looks
+larger than it is ([the correction](#correction-2026-12-14-the-first-two-columns-are-mostly-slow-starts)):
 
 | | P2P off | P2P through NCCL | P2P through vLLM's own all-reduce (vLLM's default) |
 |---|---|---|---|
-| Generating, one chat | 219 tokens/s | 230 (+5 %) | **299 (+37 %)** |
-| Generating, 32 chats at once | 4,405 | 4,894 (+11 %) | **6,046 (+37 %)** |
-| Generating, 256 chats at once | 10,808 | 12,162 (+13 %) | **13,611 (+26 %)** |
-| Reading prompts | 21,166 | 23,677 (+12 %) | 23,738 (+12 %) |
+| Generating, one chat | 272 tokens/s | 282 (+4 %) | **299 (+10 %)** |
+| Generating, 32 chats at once | 4,571 | 5,055 (+11 %) | **6,046 (+32 %)** |
+| Generating, 256 chats at once | 10,782 | 12,197 (+13 %) | **13,611 (+26 %)** |
+| Reading prompts | 21,182 | 23,679 (+12 %) | 23,738 (+12 %) |
 
 Every size and the details: [the report](#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works). The rest of
 this page up to that report is the first pair measured.
@@ -41,7 +44,7 @@ between cards with), two rounds each:
 |---|---|
 | Generating tokens, one user (Qwen3-0.6B fp32 / Qwen3-1.7B fp16) | **+1 %** / **+1 %** |
 | Reading the prompt ([prefill](../../docs/glossary.md#prompt-processing-and-generation)), without the web server | between 4 % slower and 3 % faster, depending on prompt size |
-| Time to first token through the web server | 2-9 % worse |
+| Time to first token through the web server | 1.5 to 10 % worse in eight cases, 0.5 % better in one |
 | NCCL's data exchange on its own, same software | **30-47 % faster** for 0.5-64 MiB |
 | vLLM's own P2P all-reduce (the path behind upstream's +8-31 % in generation) | **reset the machine**, possibly because of the two different chips or the chipset slot, see [below](#vllms-custom-all-reduce-reset-the-machine) |
 | Repeatability: same setting, round 1 vs round 2 | 0.1-0.2 % median difference |
@@ -51,7 +54,8 @@ slower than the RTX 2060, and with tensor parallel the fast card waits for it on
 ([where the time goes](#where-the-time-goes)). A pair of two equal, faster cards, like the RTX 3090s, is the setup
 that can show a real difference.
 
-Everything here was run on the test rig's **Turing pair** on 2026-11-24: the RTX 2060 in the B550 board's
+Everything from here to [the RTX 3090 report](#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works) was
+run on the test rig's **Turing pair** on 2026-11-24: the RTX 2060 in the B550 board's
 [chipset slot](../../docs/glossary.md#cpu-slot-cpu-lanes-chipset-slot), PCIe 3.0 x4, which caps every transfer at
 about 3.3 GB/s each way; the GTX 1650 SUPER in a CPU slot, PCIe 3.0 x16. Upstream is the project the
 [patched driver](../../docs/glossary.md#stock-driver-patched-driver) comes from: its own vLLM numbers are
@@ -381,10 +385,11 @@ cards is done, the advice above stands: `--disable-custom-all-reduce` on a setup
 <a id="two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works"></a>
 ## Two RTX 3090s on an X570, CPU lanes: vLLM's own all-reduce (works)
 
-**In short:** with two identical cards on the CPU's lanes, P2P made vLLM generate 26-37 % faster and read prompts 12 %
-faster. Most of it comes from vLLM's own all-reduce, which vLLM switches on by itself when P2P is there: through NCCL
-alone, P2P gave 5-13 % on generation. vLLM's own all-reduce ran clean in every run, long prompts included, so on cards
-like these leave it on.
+**In short:** with two identical cards on the CPU's lanes, P2P made vLLM generate one chat 10 % faster and 32 or more
+chats at once 26 to 36 % faster, and read prompts 12 % faster. Most of it comes from vLLM's own all-reduce, which vLLM
+switches on by itself when P2P is there: through NCCL alone, P2P gave 4 to 13 % on generation. vLLM's own all-reduce
+ran clean in every run, long prompts included, so on cards like these leave it on. (This paragraph said "26-37 %"
+until 2026-12-14: [the correction](#correction-2026-12-14-the-first-two-columns-are-mostly-slow-starts) says why.)
 
 | | |
 |---|---|
@@ -419,6 +424,28 @@ all-reduce off, `NCCL_P2P_LEVEL=SYS`), `car` is vLLM's default with P2P (its own
 - No [Xid](../../docs/glossary.md#xid) in the kernel log during or after the runs. vLLM's own all-reduce ran here in
   every start with it on, about 30 in all on this pair that day, including prompts of 1,024 tokens: the messages that
   fill its whole grid, which reset the Turing pair.
+
+<a id="correction-2026-12-14-the-first-two-columns-are-mostly-slow-starts"></a>
+**Correction, 2026-12-14: the first two columns are mostly slow starts.** The table above gives the median of three
+starts per setting. With NCCL carrying the exchange (`base` and `nccl`), two of the three starts ran in NCCL's slow
+state at 1 to 32 chats, so those medians are that state's numbers. vLLM's own all-reduce does not go through NCCL
+and has no such state. One chat, tokens per second, start by start: `base` 219 / 272 / 218, `nccl` 229 / 230 / 282,
+`car` 298 / 299 / 299. Against the start in which NCCL ran at its usual speed:
+
+| | `base`, usual speed | `nccl`, usual speed | `car` |
+|---|---|---|---|
+| Generating, 1 chat | 272 | 282 (+4 %) | **299 (+10 %)** |
+| 8 chats | 1,506 | 1,573 (+4 %) | **1,748 (+16 %)** |
+| 32 chats | 4,571 | 5,055 (+11 %) | **6,046 (+32 %)** |
+| 64 chats | 7,195 | 7,739 (+8 %) | **9,791 (+36 %)** |
+| 128 chats | 9,137 | 10,266 (+12 %) | **11,836 (+30 %)** |
+| 256 chats | 10,782 | 12,197 (+13 %) | **13,611 (+26 %)** |
+| Reading prompts | 21,182 | 23,679 (+12 %) | 23,738 (+12 %) |
+
+So for one chat P2P itself is worth 10 %, not 37 %. The rest of the first table's 37 % is what a slow NCCL start
+costs, with P2P or without. From 64 chats up the two readings agree. A later run on the same cards agrees: NCCL
+through system RAM on NVIDIA's stock driver gave 272 / 4,672 / 7,075 tokens per second for 1 / 32 / 64 chats, and
+vLLM's own all-reduce over P2P on the patched driver 299 / 6,059 / 9,815.
 
 **On the way:** nothing failed.
 

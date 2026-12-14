@@ -21,30 +21,45 @@ too, and are marked experimental.
 ## What you get
 
 P2P pays off when one model is split across your cards and they exchange results after every layer: tensor split in
-llama.cpp, tensor parallel in vLLM, training on several cards. How much you gain depends on the slots your cards sit
-in more than on the cards.
+llama.cpp, tensor parallel in vLLM, training on several cards. How much you gain depends on the program, on how many
+cards share the model and on the board. On the machines measured so far, two cards serving one chat gained between
+nothing and 12 %. Three cards reading a prompt, or many chats at once, gained a quarter to a third.
 
-llama.cpp with Qwen3.8-27B across three RTX 3090s, tokens per second for a 2048-token prompt / for generation:
+llama.cpp with Qwen3.8-27B across three RTX 3090s, tokens per second for a 2048-token prompt / for generation,
+measured in November 2026 with the llama.cpp of that time:
 
 | Machine | llama.cpp built without NCCL | built with NCCL, through system RAM | built with NCCL, with P2P |
 |---|---|---|---|
 | A consumer X570 board, one card in a chipset slot (Q8_0) | 348 / 32.5 | 1,366 / 51.2 | **1,695 / 54.7** |
-| A server board, every card in a x16 CPU slot (Q4_K_M, an outside report) | 795 / 41.4 | 860 / 67.5 | **2,742 / 72.3** |
+| A server board, every card in a x16 CPU slot (an outside report: Q4_K_M and a larger batch, `-ub 2048`; not repeated here) | 795 / 41.4 | 860 / 67.5 | **2,742 / 72.3** |
 
-- **Take the first step even if you never patch a driver.** llama.cpp built with NCCL read prompts about 4 times
-  faster on the consumer board, through system RAM, on NVIDIA's stock driver. llama.cpp's own Linux downloads are
-  built without NCCL; [ready-to-run downloads with NCCL](https://github.com/Cinderella-Man/patches/blob/main/ggml-org/llama.cpp/NCCL.md) need no build. (llama.cpp has since gained its own
-  all-reduce for builds without NCCL; on an RTX 3060 + GTX 1070 Ti NCCL still read prompts 46 % faster.)
-- **P2P adds the rest.** On the consumer board that was 24 % on prompts and 7 % on generation. On the board where
-  every card has a fast slot it was 3.2 times on prompts.
+- **Against llama.cpp's default, layer split, the gain is in generation.** The table is tensor split (`-sm tensor`),
+  where every card works on every layer. On the consumer board it generated at about 55 tokens/s against 28.5 with
+  layer split. On the server board: 72.3 against 42.7, at the same prompt speed (2,742 against 2,711). Tensor split's
+  prompts depend on a fast exchange between the cards: on that server board they fell to 860 without P2P. On the
+  consumer board layer split's prompt speed was not measured.
+- **Take the first step even if you never patch a driver: llama.cpp built with NCCL.** It runs on NVIDIA's stock
+  driver, through system RAM. On the consumer board's three cards it read prompts about 4 times faster. The reason:
+  without NCCL, llama.cpp has an all-reduce of its own for exactly two cards, and with three or more it moves the
+  results with generic copies, one after another. So two cards gain much less from NCCL: 4 % on two RTX 3090s, 46 %
+  on an RTX 3060 + GTX 1070 Ti. llama.cpp's own Linux downloads are built without NCCL;
+  [ready-to-run downloads with NCCL](https://github.com/Cinderella-Man/patches/blob/main/ggml-org/llama.cpp/NCCL.md)
+  need no build.
+- **P2P adds to that.** On the consumer board: 24 % on prompts and 7 % on generation. On the server board of the
+  outside report: 3.2 times on prompts. Why that machine gained so much more is not known. NCCL through system RAM
+  gave it only 8 %, where it gave the consumer board about 4 times.
 - **Two cards gain less than three.** Two RTX 3090s on CPU lanes read prompts at 1,729 tokens/s through system RAM
-  and at 1,818 with P2P.
-- **vLLM on two RTX 3090s on CPU lanes: 26-37 % faster generation** and 12 % faster prompts, through vLLM's own
-  all-reduce, which it switches on by itself with P2P ([vLLM](benchmarks/vllm/README.md#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)).
-  On other machines it ranged from slower to 32 % faster, and on a pair of two different chips with one in a chipset
-  slot vLLM's own all-reduce reset the machine.
-- **Some things do not get faster.** llama.cpp's layer split gains nothing: its cards hardly exchange anything. A card
-  in a slow slot caps every route.
+  and at 1,818 with P2P, 5 % more. Generation did not change. Two RTX 50 cards in an outside report gained 7 % on
+  prompts.
+- **vLLM on two RTX 3090s on CPU lanes: one chat 10 % faster, 32 or more chats at once 26 to 36 % faster**, and
+  prompts 12 % faster. That is vLLM's own all-reduce, which it switches on by itself with P2P, against a start in
+  which NCCL ran at its usual speed
+  ([vLLM](benchmarks/vllm/README.md#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)). On other
+  machines vLLM ranged from slower to 32 % faster, and on a pair of two different chips with one in a chipset slot
+  vLLM's own all-reduce reset the machine.
+- **Some things do not get faster, and some get slower.** llama.cpp's layer split gains nothing: its cards hardly
+  exchange anything. A card in a slow slot caps every route. Strata read prompts 9 to 10 % more slowly with NCCL over
+  P2P than through system RAM ([Strata](docs/strata.md)).
 
 The numbers for your kind of cards, and what others measured on their machines:
 [llama.cpp](docs/llama-cpp.md), [results](docs/results/README.md), [outside reports](docs/results/outside-reports.md).
@@ -62,11 +77,11 @@ faster. Every number: [docs/results](docs/results/README.md) and [docs/benchmark
 
 | Your cards | P2P | Follow |
 |---|---|---|
-| RTX 3080, 3080 Ti, 3090, 3090 Ti | **verified** | [the procedure](docs/procedure.md) |
-| RTX 20 series, GTX 16 series | **works**, experimental | [the procedure](docs/procedure.md), with its boxes marked *Turing* |
-| An RTX 20 or GTX 16 card with an RTX 30 card | **works**, experimental | [the procedure](docs/procedure.md), with its boxes marked *Two generations* |
+| RTX 3080, 3080 Ti, 3090, 3090 Ti | **verified** (RTX 3080 and RTX 3090 here; RTX 3080 Ti and RTX 3090 Ti in outside reports) | [the procedure](docs/procedure.md) |
+| RTX 20 series, GTX 16 series | **works**, experimental; run with driver 615.71.09, not yet with 620.73.04 | [the procedure](docs/procedure.md), with its boxes marked *Turing* |
+| An RTX 20 or GTX 16 card with an RTX 30 card | **works**, experimental; run with driver 615.71.09, not yet with 620.73.04 | [the procedure](docs/procedure.md), with its boxes marked *Two generations* |
 | Three or more of the cards above | **works** | [the procedure](docs/procedure.md); what differs: [three cards](docs/three-cards.md) |
-| GTX 10 series, P106 and P104 mining cards, Tesla V100; Tesla P40 in an outside report | **verified** on NVIDIA's own driver 580, with no patch | [pascal-and-volta.md](docs/pascal-and-volta.md) |
+| GTX 10 series, P106 and P104 mining cards, Tesla V100, Tesla P40 | **verified** on two P106-090s and on two Tesla V100s, on NVIDIA's own driver 580, with no patch; Tesla P40s in an outside report; other models not run | [pascal-and-volta.md](docs/pascal-and-volta.md) |
 | RTX 3050 to 3070 Ti, RTX 40 series | not tested | [the procedure](docs/procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) |
 | RTX 50 series | **works** in an outside report (RTX 5070 Ti + RTX 5060 Ti); not tested here | [compatibility](docs/compatibility.md#which-path-in-detail) |
 | A Tesla V100 or a GTX 10 card with a card of another generation | **not possible** with P2P | [VRAMShare](#when-p2p-is-not-possible-vramshare) |
@@ -74,7 +89,8 @@ faster. Every number: [docs/results](docs/results/README.md) and [docs/benchmark
 Every setup tried so far, ours and readers', with its result: [docs/compatibility.md](docs/compatibility.md).
 
 Whatever the cards, the **motherboard** decides whether the traffic gets through and how fast. Both cards in slots
-wired to the CPU is best. One card in a chipset slot works, at that slot's speed. Two cards behind the same chipset,
+wired to the CPU is best, except on an Intel desktop CPU (Core): it carries only writes between its slots, and the
+patched driver refuses that pair. One card in a chipset slot works, at that slot's speed. Two cards behind the same chipset,
 or behind the switches of a mining board, get nothing through. Check yours before you install anything:
 [boards.md](docs/boards.md).
 
@@ -112,9 +128,9 @@ through system RAM where neither works.
 [docs/procedure.md](docs/procedure.md) takes you from a fresh Ubuntu 26.04 install to P2P working and your programs
 using it, with a check after each step. [Its first section](docs/procedure.md#the-procedure-in-short) is the whole
 procedure in nine lines. It covers RTX 30 cards, Turing cards, pairs of two generations and three or
-more cards: where a step differs, a box marked for those cards says so. It ends with llama.cpp built with NCCL, the
-biggest single step for one model across several cards: on three RTX 3090s that took prompts from about 350 to 1,370
-tokens/s through system RAM, and to 1,700 with P2P.
+more cards: where a step differs, a box marked for those cards says so. It ends with llama.cpp built with NCCL. On
+three RTX 3090s that was the biggest single step: prompts went from about 350 to 1,370 tokens/s through system RAM,
+and to 1,700 with P2P. Two cards gain far less from NCCL ([why](#what-you-get)).
 
 Pascal (GTX 10, P106) and Volta (Tesla V100) cards run on NVIDIA's own driver 580, with no patch: follow
 [pascal-and-volta.md](docs/pascal-and-volta.md) instead. If the script or the picture names VRAMShare, see
@@ -135,7 +151,10 @@ through system RAM ([troubleshooting](docs/troubleshooting.md#nccl-goes-via-shm-
 **Does your machine lose data between its cards?** Workstation and Tesla cards have P2P with NVIDIA's stock driver,
 and NCCL uses it wherever the driver offers it, so this matters without any patch too. One command checks every pair
 the driver offers P2P for, on any driver: `python3 which-setup.py --test` copies 64 MiB each way and compares every
-byte. A pair that loses data gets a `WRONG` line and what to do.
+byte. A pair that loses data gets a `WRONG` line and what to do. It checks copies. It does not check the reads and
+writes that programs on the cards make themselves, which is how NCCL moves data: on two boards in
+[the list](docs/compatibility.md#ok-is-not-proof) copies were right while reads were wrong. For those,
+`tools/p2p_patterns` reads in each direction (`r01`, `r10`).
 
 <a id="when-p2p-is-not-possible-hidden-gem"></a>
 
@@ -144,8 +163,10 @@ byte. A pair that loses data gets a `WRONG` line and what to do.
 
 Use P2P whenever your pair has a route above: it works for every CUDA program. Where no route exists or none fits, the
 companion repository **[VRAMShare](https://github.com/Cinderella-Man/vramshare)** shares video memory between the cards
-instead, and that is faster than NCCL through system RAM. It is one opt-in option in `nvidia-drm` on NVIDIA's own
-driver 580, 595 or 615, with no patched driver and no patched `libcuda`. VRAMShare is experimental. It is not P2P:
+instead. On most pairs of two cards that was faster than NCCL through system RAM
+([where it was not](https://github.com/Cinderella-Man/vramshare#where-it-was-not-faster)). It is one opt-in option in
+`nvidia-drm` on NVIDIA's own driver 580, 595, 615 or 620: that one module is rebuilt, the rest of the driver and
+`libcuda` stay as they are. VRAMShare is experimental. It is not P2P:
 Vulkan programs use it directly, and CUDA programs through its NCCL fork, PyTorch and vLLM included.
 
 VRAMShare is for:
@@ -164,10 +185,14 @@ compares with P2P: [results](docs/results/README.md#vramshares-nccl-fork-against
 
 ## Status
 
-- **Verified:** the whole procedure on a fresh Ubuntu 26.04.1 install, followed in order by a reader with only this
-  repository. The integrity test passed on both RTX 30 pairs, 1.4 TiB byte-exact. The boot install brings P2P back
-  after every reboot.
-- **Experimental:** Turing cards, and pairs of two generations.
+- **Verified with driver 615.71.09:** the whole procedure on a fresh Ubuntu 26.04.1 install, followed in order by a
+  reader with only this repository. The integrity test passed on both RTX 30 pairs, 1.4 TiB byte-exact. The boot
+  install brought P2P back after every reboot.
+- **With driver 620.73.04, which the procedure installs now:** three RTX 3090s ran the build, the trial load, the
+  integrity test on all three pairs, the boot install and a reboot. The whole procedure from a fresh install has not
+  been repeated with 620.73.04.
+- **Experimental:** Turing cards, and pairs of two generations. Both ran with 615.71.09 and have not run with
+  620.73.04 yet.
 - **Every setup and outside report**, with its result: [compatibility.md](docs/compatibility.md#status).
 
 ## More documentation
@@ -189,8 +214,8 @@ You do not need this to use it. NVIDIA's stock GeForce driver offers no peer acc
 `GNS`, and `cudaDeviceCanAccessPeer` returns 0. The guide swaps NVIDIA's open kernel modules for a patched build of
 the same version, 620.73.04:
 [Cinderella-Man/geforce-dynbar1-p2p](https://github.com/Cinderella-Man/geforce-dynbar1-p2p). That is a fork of
-[noon-at-cgn/geforce-dynbar1-p2p](https://github.com/noon-at-cgn/geforce-dynbar1-p2p) with the two fixes Ubuntu 26.04
-and Linux 7.0 need, and the fixes made since ([each one](docs/how-it-works.md#what-the-fork-changes-compared-to-upstream)).
+[noon-at-cgn/geforce-dynbar1-p2p](https://github.com/noon-at-cgn/geforce-dynbar1-p2p) with the fixes Ubuntu 26.04
+and Linux 7.0 needed, and the fixes made since ([each one](docs/how-it-works.md#what-the-fork-changes-compared-to-upstream)).
 The user-space driver (`libcuda`, `nvidia-smi`) stays Ubuntu's own package.
 
 It uses Ubuntu 26.04's packaged NVIDIA driver 620 and CUDA 13.5. It was tested on two RTX 3090s, two RTX 3080s, an RTX
@@ -201,7 +226,7 @@ NVIDIA's own driver 580.
 ## Problems and reports
 
 **Tell us how it went on your cards and your board, working or not.** Every report goes into
-[the results](docs/results/outside-reports.md), and a failure saves the next owner of the same board an evening.
+[the results](docs/results/outside-reports.md) or [the list of setups](docs/compatibility.md#status), and a failure saves the next owner of the same board an evening.
 Include the output of `python3 tools/which-setup.py --test --report`: it ends with a report of your machine in the shape
 of the results pages.
 

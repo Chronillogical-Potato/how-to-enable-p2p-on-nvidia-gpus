@@ -4,7 +4,8 @@
 - **What you get:** in llama.cpp, one model split across three RTX 3090s reads prompts at about 1,700 tokens per
   second instead of about 350, and generates at 54.7 instead of 32.5. Most of that comes from building llama.cpp with
   [NCCL](glossary.md#nccl), NVIDIA's library for moving data between cards: about 1,370 through system RAM, with no
-  patched driver. [P2P](glossary.md#p2p-peer-to-peer-peer-access), the cards sending straight to each other, adds
+  patched driver. That step is this large with three or more cards only: for exactly two, llama.cpp has an all-reduce
+  of its own without NCCL. [P2P](glossary.md#p2p-peer-to-peer-peer-access), the cards sending straight to each other, adds
   24 % on prompts and 7 % in generation. Layer split, llama.cpp's default, does not use NCCL and gains nothing from
   that step. [The results](#results) also have the fastest settings and speculative decoding (generation +69 %).
 - **Who it is for:** owners of three or more cards that run on the patched driver. Measured on three RTX 3090s in a
@@ -33,8 +34,11 @@
    ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
    `SYS` checked on this machine ([below](#llamacpp-build-it-with-nccl)), `PHB` on a single-socket EPYC 7302 with
    three RTX 3090s (outside report, [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1): the same speed as `SYS`).
-5. **`NCCL_P2P_READ_ENABLE=1` only for a job on CPU-lane cards.** It has each card read from the others instead of
-   writing, for every pair of the job. Between this machine's two cards on
+5. **`NCCL_P2P_READ_ENABLE=1`: on this machine, only for a job on its two CPU-lane cards.** Two readers who set it
+   with every card on CPU lanes lost 15 % and 45 % on llama.cpp's prompts, so measure it on yours
+   ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
+   It has each card read from the others instead of writing, for every pair of the job. Between this machine's two
+   cards on
    [CPU lanes](glossary.md#cpu-slot-cpu-lanes-chipset-slot) that was faster (large
    [all-reduces](glossary.md#all-reduce) +19 %, vLLM prompts +6.6 %, training +6 %); with the card behind the chipset
    in the job, large all-reduces were 43 % slower. So on all three cards leave it off, and set it for a job on GPUs 1
@@ -57,8 +61,8 @@ on every layer. Tokens per second, 2048-token prompts / generation (each route's
 `via SHM` is NCCL's log line for system RAM, `via P2P/direct` its line for P2P.
 
 - **Build llama.cpp with NCCL.** Without it llama.cpp moves the partial results of three or more cards with generic
-  copies, one after another. With NCCL the same cards read prompts about 4 times faster and generate 58 % faster,
-  even through system RAM on the stock driver. llama.cpp's CMake looks for NCCL by default (`GGML_CUDA_NCCL=ON`), and
+  copies, one after another (its own all-reduce is for exactly two cards). With NCCL the same cards read prompts
+  about 4 times faster and generate 58 % faster, even through system RAM on the stock driver. llama.cpp's CMake looks for NCCL by default (`GGML_CUDA_NCCL=ON`), and
   when none is installed it builds without it, printing only
   `NCCL not found, performance for multiple CUDA GPUs will be suboptimal`. Install NCCL, or build it
   ([NVIDIA/nccl](https://github.com/NVIDIA/nccl), `make src.build`) and pass `-DNCCL_ROOT=<nccl>/build`, before
@@ -110,7 +114,7 @@ llama-server -m Qwen3.8-27B-Q8_0.gguf -ngl 99 -sm tensor -ub 2048 -b 2048 -c 655
   bf16 changes nothing.
 - **The llama.cpp copy's changes add little with P2P.** They were made for cards linked through system RAM, where
   they add 35 %
-  ([README](../README.md#more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental)). Here the split lanes
+  ([llama-cpp.md](llama-cpp.md#more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental)). Here the split lanes
   and the overlap add about 1 % to `-ub 2048` on two cards, and on three the overlap costs 0.7 % (the split lanes
   need exactly two cards). Upstream llama.cpp with `-ub 2048` is the recipe.
 - **As a server** (the command above; two prompts of about 3,000 tokens, 128 tokens each, no prompt cache): 1,553-1,594
@@ -148,8 +152,8 @@ llama-server -m Qwen3.8-Flash-Next-IQ3_S-00001-of-00002.gguf -ngl 99 -sm tensor 
 `NCCL_P2P_LEVEL=SYS` (`via P2P/direct` on every channel), 250 W cap, `llama-bench -sm tensor`, three rounds per
 setting in rotating order (two for the 8,192-token and 16k-context columns), tokens per second. llama.cpp:
 [llama.cpp-vramshare](https://github.com/Cinderella-Man/llama.cpp-vramshare) `74ee0f3`, upstream `0ce7f213` with the
-tensor-parallel changes of the
-[README's llama.cpp section](../README.md#more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental), built
+tensor-parallel changes of
+[llama-cpp.md](llama-cpp.md#more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental), built
 like upstream (CUDA 13.5, sm_86, NCCL). With none of their settings on it measured the same as upstream (1,706 / 55.0
 against 1,704 / 55.0).
 
@@ -238,9 +242,10 @@ trial load without a reboot, then as a boot install.
 | Software | Ubuntu 26.04.1, kernel 7.0.0-43-generic, Ubuntu's 615.71.09 open modules, the fork at `b70b69c`, CUDA 13.5 |
 | Who, when | a second machine of ours; trial load from 2026-11-25, boot install on 2026-11-30 |
 
-Everything on this page was done on 2026-11-25 as a **[trial load](glossary.md#trial-load-boot-install)** (procedure
-step 13): the machine had to stay up, so nothing was installed for boot and it was not rebooted. **On 2026-11-30 it
-took the boot install** ([procedure step 16](procedure.md#16-boot-install-make-it-survive-a-reboot), with VRAMShare's
+The integrity test and the peer-memory test on this page were done on 2026-11-25 as a
+**[trial load](glossary.md#trial-load-boot-install)** (procedure step 13): the machine had to stay up, so nothing was
+installed for boot and it was not rebooted. The llama.cpp results are of 2026-11-26 and 2026-11-27, each section with
+its date. **On 2026-11-30 it took the boot install** ([procedure step 16](procedure.md#16-boot-install-make-it-survive-a-reboot), with VRAMShare's
 `nvidia-drm` change in the same build, [16c](procedure.md#16c-vramshare-too-one-build-one-install)) and one reboot:
 [below](#the-boot-install-2026-11-30).
 
@@ -356,6 +361,11 @@ The same afternoon, a kernel change both ways and two more reboots ([procedure s
 the machine's other kernel (7.0.0-43) booted once with the stock driver, the build was redone and installed for it, it
 booted with the build, then the build went back to 7.0.0-44 by name from 7.0.0-43 and that kernel booted with it again.
 Every boot: the windows resized before the driver, the driver loaded once, 0 Xid.
+
+On 2026-12-11 the machine moved to driver 620.73.04 by
+[procedure step 17](procedure.md#from-61571-09-to-62073-04): the build at `cfcccdc` with VRAMShare's change, the
+trial load, the integrity test `ALL PASS` on all three pairs, the boot install and a reboot. The llama.cpp and NCCL
+numbers on this page were measured with 615.71.09.
 
 ### NCCL and cards that were idle at the start (2026-12-01)
 

@@ -7,6 +7,50 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
+## 2026-12-14
+
+- The pages say what the runs showed, after a review of every headline number against its run:
+  - **vLLM on two RTX 3090s: one chat 10 % faster, 32 or more chats at once 26 to 36 % faster**, where the pages said
+    "26-37 % faster". That figure compared vLLM's own all-reduce with starts in which NCCL ran in its slow state.
+    Against the start at NCCL's usual speed, one chat gains 10 %
+    ([the correction](benchmarks/vllm/README.md#correction-2026-12-14-the-first-two-columns-are-mostly-slow-starts)).
+  - **llama.cpp built with NCCL: about 4 times on three cards, far less on two.** Without NCCL llama.cpp has an
+    all-reduce of its own for exactly two cards and uses generic copies with three or more. NCCL added 4 % on two
+    RTX 3090s and 46 % on an RTX 3060 + GTX 1070 Ti ([llama-cpp.md](docs/llama-cpp.md)). The README's line that
+    llama.cpp "has since gained its own all-reduce" was wrong: two cards had it all along.
+  - **Against llama.cpp's default, layer split, tensor split gains in generation**: about 55 against 28.5 tokens/s
+    on our three RTX 3090s, 72.3 against 42.7 on the outside report's server board. Its prompts need the fast
+    exchange. The README's table had no layer-split figure beside it.
+  - **The "3.2 times" row is one reader's machine**, with another quantisation, batch size and NCCL. The pages no
+    longer say that the slots explain it. That report has its own section now
+    ([outside reports](docs/results/outside-reports.md#outside-report-three-rtx-3090s-on-a-supermicro-h12ssl-i-epyc-7302)).
+  - **`NCCL_P2P_READ_ENABLE=1` is one board's result, not a rule.** It was faster on two RTX 3090s on an AMD X570.
+    Two readers who set it with every card on CPU lanes read prompts 45 % and 15 % more slowly. The procedure, the
+    [troubleshooting entry](docs/troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)
+    and `tools/which-setup.py` now say "time it", and the llama.cpp step says to leave it unset.
+  - **Strata: the prompt gain is NCCL through system RAM**, not P2P. P2P adds about 2 % in generation and costs
+    prompts 1.5 to 1.8 % ([strata.md](docs/strata.md)).
+  - **"Verified" names its driver.** The whole procedure was verified with 615.71.09. With 620.73.04, which the
+    procedure installs since 2026-12-11, three RTX 3090s ran the build, the trial load, the integrity test, the boot
+    install and a reboot. The procedure in order from a fresh install, Turing cards and two-generation pairs have not
+    run with 620.73.04 yet ([what ran at each pin](docs/results/README.md#what-ran-at-each-pin-of-the-fork)).
+  - **What the data checks cover.** `which-setup.py --test` checks copies, not the reads and writes that programs on
+    the cards make themselves. The copy modes of `tools/p2p_patterns` compare once, at the end of a run. The pages
+    say so now, and `which-setup.py` no longer prints "the copy check passed" when one pair of three failed.
+  - **Intel desktop CPUs.** The README and the setup page say that the patched driver refuses two cards in such a
+    CPU's slots. `which-setup.py` does not know that rule yet; SETUP-WITH-AI.md tells the agent to check it.
+- The setup page: driver 620 (it still said 615), RTX 50 as "works in a reader's report", llama.cpp's gains as P2P's
+  own share, and a GTX 10 card or Tesla V100 beside an RTX 50 card no longer sent to VRAMShare (no driver runs both).
+- SETUP-WITH-AI.md: three things `which-setup.py` does not know yet (no driver installed, Intel desktop CPUs, RTX
+  3050 to 3070 Ti), and the temporary sudo rule is named when the agent stops early.
+- Procedure step 11c and its troubleshooting entry show what `p2p-check.sh --pairs` prints at the pinned commit
+  (`verified (on, GA102 + GA102: ...)`). Troubleshooting: Above 4G Decoding as a cause of `No space left on device`;
+  geforce-bar1-resize's `uninstall.sh` as a cause of the `RMForceStaticBar1=0` refusal; the two boot installs in one
+  build ran over a reboot; the slow NCCL start does not happen at every start on idle cards.
+- [pascal-and-volta.md](docs/pascal-and-volta.md) has its own step that gets the repository.
+- The llama.cpp copy (llama.cpp-vramshare) and the Strata fork are not updated any more: the pages that offer them
+  say so.
+
 ## 2026-12-11
 
 - Results: SeedVR2 with two more patches (the model loaded while the VAE encodes; the VAE's tiles shared with the

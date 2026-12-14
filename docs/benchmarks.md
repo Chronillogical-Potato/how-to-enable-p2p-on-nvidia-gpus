@@ -63,8 +63,8 @@ link caps every bandwidth below, with P2P or without; two cards on PCIe 4.0 x8 C
 ([three cards](three-cards.md)). On a board that gives both cards CPU lanes (x8/x8 or x16/x16) the bandwidth numbers
 scale up accordingly. The **relative** gains below carry over; the absolute numbers do not.
 
-All results below are from 2026-11-23, with the [patched driver](glossary.md#stock-driver-patched-driver) installed
-for boot ([procedure.md](procedure.md) step 16), the desktop running, and the GPUs otherwise idle. Every "P2P off"
+All results below are from 2026-11-23, with the [patched driver](glossary.md#stock-driver-patched-driver) of that
+time (615.71.09) installed for boot ([procedure.md](procedure.md) step 16), the desktop running, and the GPUs otherwise idle. Every "P2P off"
 number was measured with the same patched driver, P2P switched off inside the benchmark (`p2pBandwidthLatencyTest`
 does both halves, NCCL takes `NCCL_P2P_DISABLE=1`). With P2P off, data takes the same path as on the stock driver:
 GPU -> system RAM -> GPU.
@@ -219,9 +219,10 @@ git submodule update --init tools/cuda-samples tools/nvbandwidth tools/nccl tool
 Fetch only the ones you need by naming them. Or clone everything at once with
 `git clone --recurse-submodules https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus.git`.
 
-Everything below is compiled for the installed cards (`-arch=native`, `sm_86` on RTX 30 cards). That is required:
-the 615.71.09 driver supports CUDA 13.4 and the toolkit is 13.5 (see
+Everything below is compiled for the installed cards (`-arch=native`, `sm_86` on RTX 30 cards). With driver
+615.71.09 that was required: it supported CUDA 13.4 while the toolkit is 13.5 (see
 [troubleshooting](troubleshooting.md#a-cuda-program-fails-the-provided-ptx-was-compiled-with-an-unsupported-toolchain)).
+Driver 620.73.04 supports CUDA 13.5; native code is still the right choice.
 For other cards use `sm_75` (Turing) or `sm_89` (Ada, the RTX 40 cards) in the NCCL commands. For Turing that is
 `GEN="-gencode=arch=compute_75,code=sm_75"`.
 
@@ -300,7 +301,8 @@ Or everything:
 cd ../..
 ```
 
-It warns that the driver's CUDA 13.4 is below the toolkit's 13.5. That is expected and harmless with native code. The
+With driver 615.71.09 it warned that the driver's CUDA 13.4 is below the toolkit's 13.5: expected, and harmless with
+native code (not run again with 620.73.04, which supports CUDA 13.5). The
 `_tma` tests are skipped on RTX 30 cards (they need Hopper or newer). The output prints the machine's hostname, so
 check before posting it. `SUM` lines add up all GPUs and directions; read the matrices above them for per-direction
 numbers.

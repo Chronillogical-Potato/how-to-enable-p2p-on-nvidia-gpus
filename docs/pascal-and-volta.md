@@ -28,8 +28,8 @@ cards: it is built on NVIDIA's [open kernel modules](glossary.md#closed-driver-o
 GSP, a processor on the card that came with Turing. On the test rig the open driver rejected a GTX 1070 Ti with
 `not supported by open nvidia.ko because it does not include the required GPU System Processor (GSP)`.
 
-Everything here uses that [stock](glossary.md#stock-driver-patched-driver) 580 driver, unpatched, and was done on
-2026-11-23:
+Everything here uses that [stock](glossary.md#stock-driver-patched-driver) 580 driver, unpatched. The P2P tests were
+done on 2026-11-23; the vLLM sections further down carry their own dates:
 
 | | Volta: 2x Tesla V100 PCIe 32 GB | Pascal: 2x P106-090 |
 |---|---|---|
@@ -79,8 +79,9 @@ Ti (GP104, CPU slot) next to an RTX 2060 (chipset slot):
 | Test programs | this repository's `tools/` and `p2pBandwidthLatencyTest`, built with `/usr/bin/nvcc -arch=native` | |
 | PyTorch | 2.14.1, CUDA 12.6 build (`--index-url https://download.pytorch.org/whl/cu126`) | Its architecture list includes `sm_60`, which runs on every Pascal card. The CUDA 13 builds do not |
 
-Install the driver with `sudo apt install nvidia-driver-580` and hold its packages. Coming from this guide's driver
-615: unhold and remove every 615 package first (`apt-mark unhold`, `apt purge`). Take CUDA from Ubuntu's
+Install the driver with `sudo apt install nvidia-driver-580` and hold its packages. Coming from this guide's patched-driver
+setup (driver 620, or 615 on an earlier install): unhold and remove every package of that driver first (`apt-mark
+unhold`, `apt purge`). Take CUDA from Ubuntu's
 `nvidia-cuda-toolkit` package: NVIDIA's own repository for 26.04 has no CUDA 12.
 
 The V100 machine below ran the same driver package on Ubuntu 24.04.5, with CUDA 12.9.
@@ -158,9 +159,18 @@ This is the proof. The [integrity test](glossary.md#integrity-test) copies betwe
 and at many sizes, and compares every byte.
 
 Use CUDA 12 (`/usr/bin/nvcc` from Ubuntu's `nvidia-cuda-toolkit`, or `/usr/local/cuda-12.x/bin/nvcc`). `-arch=sm_61`
-for Pascal (`sm_60` for P100), `sm_70` for Volta, or `-arch=native`. In this repository's checkout, cloned as in
-[procedure.md step 6](procedure.md#6-baseline-p2p-is-off-with-the-stock-driver) and with the `tools/cuda-samples`
-submodule fetched as in [benchmarks.md](benchmarks.md#getting-the-tools):
+for Pascal (`sm_60` for P100), `sm_70` for Volta, or `-arch=native`. Get this repository and the one NVIDIA sample
+the commands use, if you have not yet:
+
+```bash
+git clone https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus.git ~/how-to-enable-p2p-on-nvidia-gpus
+```
+
+```bash
+cd ~/how-to-enable-p2p-on-nvidia-gpus && git submodule update --init tools/cuda-samples
+```
+
+Then, in that checkout:
 
 ```bash
 NV=/usr/bin/nvcc
@@ -173,7 +183,8 @@ $NV -O2 -arch=native -I tools/cuda-samples/Common \
 ```
 
 The byte-exact integrity test comes from the fork; its own `build.sh` only targets Turing and newer, so build it
-directly. One file, pinned to the same commit as [procedure.md](procedure.md) step 8:
+directly. One file, at the fork commit it was run at on these cards (`25c929e`, an earlier one than
+[procedure.md](procedure.md) step 8 pins now):
 
 ```bash
 curl -fLO https://raw.githubusercontent.com/Cinderella-Man/geforce-dynbar1-p2p/25c929e8cfebe69f98fd07267aa28cab52b9a6b8/contrib/integrity/p2p-integrity.cu
@@ -197,10 +208,10 @@ first copy fails with `AER` lines, the board does not carry the traffic, as on t
 ### 5. Your programs
 
 **NCCL over this P2P** (PyTorch, vLLM, llama.cpp built with NCCL) needs no change on AMD; on an Intel board set
-`NCCL_P2P_LEVEL=PHB` ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With
-both cards on CPU lanes also set `NCCL_P2P_READ_ENABLE=1`: each card then reads from the other instead of writing
-into it, about 6 % faster on two RTX 3090s ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1); not
-measured on V100s or Pascal cards, so compare with and without). With a card in a chipset slot, as on both boards
+`NCCL_P2P_LEVEL=PHB` ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). `NCCL_P2P_READ_ENABLE=1`
+(each card reads from the other instead of writing into it) was about 6 % faster on two RTX 3090s on one AMD board and
+slower on two readers' machines ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)). It was not
+measured on V100s or Pascal cards: set it only if your own timing says so. With a card in a chipset slot, as on both boards
 below, leave it off (43 % slower with a chipset card, measured on RTX 3090s). This holds for Tesla V100 and Pascal
 pairs alike.
 

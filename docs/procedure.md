@@ -181,8 +181,8 @@ sudo reboot
 ```
 
 > A fresh 26.04 install and one upgraded from 24.04 differ in one way that matters here: a fresh install builds the
-> initramfs with **dracut**, which copies the NVIDIA driver into it. Step 16a handles that. (The installer's driver is
-> the precompiled 595 package; step 3 replaces it either way.)
+> initramfs with **dracut**, which copies the NVIDIA driver into it. Step 16a handles that. (The installer may have put
+> in a precompiled driver package of another version, 595 on our install; step 3 replaces it either way.)
 
 <a id="3-nvidia-driver-6157109-open-kernel-modules-from-the-ubuntu-archive"></a>
 ## 3. NVIDIA driver 620.73.04 (open kernel modules) from the Ubuntu archive
@@ -262,7 +262,7 @@ dpkg -l | awk '/^ii/ && $2 ~ /620/ {print $2}' | xargs sudo apt-mark hold
 apt-mark showhold
 ```
 
-Expected: about 20 packages (21 on the test rig), every one with `620` in its name. (Undo later with
+Expected: about 20 packages (21 on our three-card machine), every one with `620` in its name. (Undo later with
 `apt-mark unhold`, the same way.) Hold them now even if you only try the driver by hand for a while: the boot install
 (step 16) is when it matters, and a three-card rig that ran the patched driver by hand for days had none held.
 `p2p-install.sh` warns when installed 620 packages are not held (since fork commit `2d07df9`).
@@ -688,8 +688,9 @@ boot, which has not seen the new setting yet, so on a first run it prints:
 
 That is expected here. Do **not** run `p2p-enable.sh`; this guide never needs it. Once a driver has loaded with the
 11b setting (after the trial load in step 13, or after any reboot), the same command prints
-`on by default, untested (GA102 + GA102 ...)`. "Untested" only means that upstream has verified the RTX 3080 20GB
-alone.
+`verified (on, GA102 + GA102: both cards have passing integrity-test reports)` for RTX 3080, 3080 Ti, 3090 and
+3090 Ti cards. A GA102 card that is not on the fork's list prints `on by default, untested (...)`: nobody has sent
+an integrity-test report for that card yet.
 
 ## 12. Prepare the live swap: stop everything that reloads the stock driver
 
@@ -846,7 +847,7 @@ rig, where one card is on a x4 link). That is per pair: with three cards it test
 `/var/lib/geforce-dynbar1-p2p/reports/<time>/report.txt`, and the PASS is recorded in
 `/var/lib/geforce-dynbar1-p2p/integrity-pass`.
 
-Result on the test rig (one card in a B550 chipset slot, PCIe 3.0 x4):
+Result on the test rig (one card in a B550 chipset slot, PCIe 3.0 x4; run with driver 615.71.09):
 
 ```
 cudaDeviceCanAccessPeer: A->B 1, B->A 1; P2P access attribute: A->B 1, B->A 1
@@ -1062,18 +1063,19 @@ data between the cards through NCCL, which now takes P2P (`NCCL_DEBUG=INFO` says
 decide how well, set in the shell or service that starts the program. `python3 tools/which-setup.py` prints the ones
 that fit your machine:
 
-- **Every card on CPU lanes** (no card behind the chipset or a PCIe switch; `pcie_bandwidth` above and
-  `which-setup.py` show where each card sits): `export NCCL_P2P_READ_ENABLE=1`. NCCL then has each card read from the
-  other instead of writing into it. On two RTX 3090s on CPU lanes of an AMD X570 that made vLLM's prompts and GPT
-  training about 6 % faster and large [all-reduces](glossary.md#all-reduce) 19 % faster, every result the same
+- **Two RTX 30 cards in the CPU slots of an AMD desktop board: try `export NCCL_P2P_READ_ENABLE=1`, and measure.**
+  NCCL then has each card read from the other instead of writing into it. On two RTX 3090s on CPU lanes of an AMD
+  X570 that made vLLM's prompts and GPT training about 6 % faster and large [all-reduces](glossary.md#all-reduce)
+  19 % faster, every result the same
   ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
   An all-reduce is the exchange in which the cards add up their partial results after each layer.
+  **It is one board's result, not a rule.** Two readers set it with every card on CPU lanes, and llama.cpp read
+  prompts more slowly on both machines: 45 % on three RTX 3090s on an EPYC server board, 15 % on two RTX 50 cards.
+  So time your own program with it and without it ([how](benchmarks.md#4-nccl-and-nccl-tests)).
   **With a card behind the chipset, leave it off**: it applies to every pair, and through the X570's chipset it made
   large all-reduces 43 % slower. The test rig has GPU0 in the B550's chipset slot, so it stays off there.
-  With RTX 30 cards only, [VRAMShare's NCCL fork](#rtx-30-cards-an-nccl-that-is-faster-over-p2p) sets this by itself
-  and is faster still; `which-setup.py` names it first for such a set.
-  Measured on that one AMD board; on an Intel board compare with and without first
-  ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)).
+  With RTX 30 cards only, [VRAMShare's NCCL fork](#rtx-30-cards-an-nccl-that-is-faster-over-p2p) decides this by
+  itself and is faster still; `which-setup.py` names it first for such a set.
 - **An Intel CPU, or three or more cards on an AMD CPU:** NCCL goes through system RAM despite P2P until
   `NCCL_P2P_LEVEL` allows it: [`PHB`](glossary.md#phb-sys-node-pix-nv2) on Intel, `PHB` or `SYS` with three cards on
   one AMD socket ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
@@ -1093,8 +1095,9 @@ is faster than NVIDIA's NCCL over P2P, with nothing to set. It needs nothing els
   3090s, against NVIDIA's NCCL with this guide's settings: the smallest all-reduces 38-40 % faster, 32-128 KiB 43-46 %,
   512 KiB 22 %; llama.cpp generated 5 % faster and read prompts 1 % faster, GPT training ran 2 % faster.
 - **Three cards: small all-reduces 40-45 % faster**; llama.cpp generation 8 % faster, prompts level.
-- **It sets the read setting for you**, only where every card is on an AMD CPU's lanes. A value you set for
-  `NCCL_P2P_READ_ENABLE` still wins, so the settings above stay right with it.
+- **It chooses reading for you**, only where every pair of cards sits on one host bridge of an AMD CPU at PCIe 4.0
+  x8 or better: two cards in the CPU slots of a desktop board, not the cards of a server board that sit on separate
+  root complexes. A value you set for `NCCL_P2P_READ_ENABLE` still wins, so the settings above stay right with it.
 - **vLLM: keep vLLM's own all-reduce on**, with the fork under it: 2-5 % faster generation at batch 32 to 256 and
   prompts 9 % faster than vLLM as installed.
 
@@ -1122,7 +1125,8 @@ with `VRAMShare fork:`. On two RTX 3090s two of them say `one-shot all-reduce fo
 
 For one model split across several cards (llama.cpp's
 [tensor parallelism](glossary.md#tensor-parallel-tensor-split-layer-split), `-sm tensor`), build llama.cpp with NCCL.
-That is the biggest single step for llama.cpp, with P2P or without:
+The gains measured with P2P in llama.cpp came through NCCL. How much NCCL itself adds over a llama.cpp built without
+it, and why three cards gain far more from it than two: [llama-cpp.md](llama-cpp.md).
 
 1. **NCCL**: with RTX 30 cards, [the fork above](#rtx-30-cards-an-nccl-that-is-faster-over-p2p). Otherwise install
    NVIDIA's packages, or build it ([NVIDIA/nccl](https://github.com/NVIDIA/nccl):
@@ -1133,11 +1137,10 @@ That is the biggest single step for llama.cpp, with P2P or without:
    `NCCL not found, performance for multiple CUDA GPUs will be suboptimal`.
 3. **Run with `-sm tensor`.** On Linux llama.cpp then adds up through NCCL by default (`GGML_CUDA_ALLREDUCE` picks
    another way). With P2P on an AMD CPU and three or more cards, NCCL needs `NCCL_P2P_LEVEL=PHB` (one socket) or `SYS`
-   ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With P2P and every
-   card on CPU lanes (none behind the chipset), also `NCCL_P2P_READ_ENABLE=1`: the cards read from each other instead
-   of writing, about 6 % faster on two RTX 3090s
-   ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1));
-   with a card behind the chipset leave it off (43 % slower there).
+   ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). Leave
+   `NCCL_P2P_READ_ENABLE` unset for llama.cpp unless you have timed it: on two readers' machines with every card on
+   CPU lanes it made prompts 15 % and 45 % slower, and with a card behind the chipset large exchanges were 43 % slower
+   ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
    **Cards with different amounts of memory need `-ts` too**: `-sm tensor` gives every card an equal share of each
    layer (the default layer split divides by free memory instead), so the smaller card fills up first, and llama.cpp's
    automatic fit (`--fit`, on by default in `llama-server`) does not handle `-sm tensor`. Split by memory, in the order
@@ -1169,12 +1172,12 @@ P2P_CHIP_IMPL_MAP=0x160:0x8:0x4 LD_PRELOAD=$HOME/how-to-enable-p2p-on-nvidia-gpu
 Two identical chips need neither of the two variables.
 
 NCCL picks `via P2P/direct` by itself once CUDA offers peer access (on an Intel CPU only with `NCCL_P2P_LEVEL=PHB`:
-[troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). With every card on CPU
-lanes, also set `NCCL_P2P_READ_ENABLE=1`: each card then reads from the other instead of writing into it, about 6 %
-faster on two RTX 3090s
-([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1);
-not measured on Turing cards, so compare with and without). With a card behind the chipset, as GPU0 on this test rig,
-leave it off (43 % slower there).
+[troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)). `NCCL_P2P_READ_ENABLE=1`
+(each card reads from the other instead of writing into it) was about 6 % faster on two RTX 3090s on one AMD board
+and slower on two readers' machines
+([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).
+It was not measured on Turing cards: set it only if your own timing says so. With a card behind the chipset, as GPU0
+on this test rig, leave it off (43 % slower there).
 
 **llama.cpp** uses peer access only with `GGML_CUDA_P2P=1` (checked at llama.cpp `52975342`), or through NCCL when it
 was built with NCCL (CMake prints `NCCL not found` otherwise).
@@ -1186,8 +1189,9 @@ with four RTX 2080 Ti, about 5.3 of 11 GB per card
 From fork commit `b70b69c` on, which the pinned build includes, the driver counts per other card instead, which lifts
 that (checked on three RTX 3090s, [the two builds compared](results/setups.md#peer-memory-old-and-new-build)).
 llama.cpp built with NCCL, without `GGML_CUDA_P2P`, does not run into it with any build. With three or more cards,
-building llama.cpp with NCCL matters more than P2P: about 4 times the prompt speed on three RTX 3090s even through
-system RAM ([three-cards.md](three-cards.md#llamacpp-build-it-with-nccl)).
+build llama.cpp with NCCL first. That gave about 4 times the prompt speed on three RTX 3090s even through system
+RAM: without NCCL llama.cpp has an all-reduce of its own for exactly two cards and falls back to generic copies with
+three or more ([three-cards.md](three-cards.md#llamacpp-build-it-with-nccl)).
 
 <a id="vllm-and-its-own-all-reduce"></a>
 **vLLM: its own all-reduce depends on your slots.** After every layer vLLM adds up the cards' results with a kernel of
@@ -1195,7 +1199,8 @@ its own, its [custom all-reduce](glossary.md#vllms-own-all-reduce-custom-all-red
 CUDA offers P2P. In that kernel both cards read each other's memory at once, and some boards cannot take that.
 
 - **Two identical cards, both on CPU lanes: leave it on.** On two RTX 3090s on an X570's CPU lanes it ran clean in
-  every run and made vLLM generate 26-37 % faster than with P2P off; NCCL's P2P alone gave 5-13 %
+  every run. Against a start in which NCCL ran at its usual speed it made one chat 10 % faster and 32 or more chats
+  at once 26 to 36 % faster; NCCL's P2P alone gave 4 to 13 %
   ([the numbers](../benchmarks/vllm/README.md#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)). Other
   boards are untested: run the [pattern test](troubleshooting.md#the-machine-resets-data-fabric-sync-flood) once
   before you rely on it, with your work saved. On a board that cannot take it, the test resets the machine; if it
@@ -1244,9 +1249,9 @@ PyTorch's separate processes log `via P2P/CUMEM`), the second `via SHM/direct`, 
 On an Intel CPU the first one goes `via SHM` too unless `NCCL_P2P_LEVEL=PHB` is set
 ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
 
-With both cards on CPU lanes, also set `NCCL_P2P_READ_ENABLE=1` (each card reads from the other instead of writing:
-about 6 % faster on two RTX 3090s,
-[troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1);
+`NCCL_P2P_READ_ENABLE=1` (each card reads from the other instead of writing) was about 6 % faster on two RTX 3090s
+on one AMD board and slower on two readers' machines
+([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1);
 not measured on a Turing + Ampere pair, so compare with and without); with a card behind the chipset, as on this test
 rig, leave it off (43 % slower there).
 
@@ -1413,7 +1418,7 @@ sudo systemctl unmask nvidia-persistenced
 sudo reboot
 ```
 
-Verified on the test rig. After this reboot the patched build still loaded at boot, `nvidia-persistenced` ran next to
+Verified on the test rig, with driver 615.71.09. After this reboot the patched build still loaded at boot, `nvidia-persistenced` ran next to
 it, the desktop came up on the patched driver, `p2p-check.sh` had no FAIL line, and the full integrity test ended in
 `ALL PASS`. Redo step 12 before any future live swap.
 

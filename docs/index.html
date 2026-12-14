@@ -144,7 +144,7 @@ const RUNS = [['llama', 'llama.cpp'], ['vllm', 'vLLM'], ['strata', 'Strata'], ['
 // Numbers: README "What you get", docs/turing.md, docs/mixed-generations.md, docs/pascal-and-volta.md, docs/llama-cpp.md.
 const PATCHED_COST = 'Patched driver · about 5 reboots · BIOS settings · a second computer · an evening';
 const PATCHED_LIST = [
-  'Ubuntu 26.04 and NVIDIA\'s driver 615, then a patched build of its kernel part. Your AI builds and installs it.',
+  'Ubuntu 26.04 and NVIDIA\'s driver 620, then a patched build of its kernel part. Your AI builds and installs it.',
   'BIOS settings only you can make (your AI tells you which): Above 4G Decoding on, Secure Boot off.',
   'About five reboots, each after your yes.',
   'A second computer (a laptop is fine): the desktop stops once while the driver is swapped, and so does an AI running on it. Your AI tells you when to reconnect it over SSH.',
@@ -152,7 +152,7 @@ const PATCHED_LIST = [
 ];
 const VRAMSHARE_COST = 'NVIDIA\'s own driver · one part rebuilt · about 3 reboots · a second computer · experimental';
 const VRAMSHARE_LIST = [
-  'NVIDIA\'s own driver 580, 595 or 615, with one opt-in option in its nvidia-drm part, rebuilt by your AI. No patched driver.',
+  'NVIDIA\'s own driver 580, 595, 615 or 620, with one opt-in option in its nvidia-drm part, rebuilt by your AI. The rest of the driver stays as NVIDIA ships it.',
   'BIOS settings only you can make, and one kernel setting, with a reboot.',
   'A second computer: the desktop stops once while the rebuilt part loads. A reboot undoes it until you install it for every boot.',
   'Programs use it through VRAMShare\'s NCCL build (PyTorch and vLLM included). Experimental.',
@@ -160,29 +160,30 @@ const VRAMSHARE_LIST = [
 const CHECK_COST = 'Your AI checks first and changes nothing without your yes';
 const LLAMA_DETAILS = `<p>llama.cpp, one 27B model across RTX 3090s, through system RAM → with P2P:</p><ul>
   <li>Three cards, X570 board, one in a chipset slot: prompts +24 % (1,366 → 1,695 tokens/s), generating +7 %.</li>
-  <li>Three cards, server board, every card in a fast slot (a reader's): prompts 3.2× (860 → 2,742), generating +7 %.</li>
+  <li>Three cards, server board, every card in a fast slot (a reader's, with a larger batch; not repeated here): prompts 3.2× (860 → 2,742), generating +7 %.</li>
   <li>Two cards in fast slots: prompts +5 % (1,729 → 1,818).</li></ul>
-  <p>Both sides built with NCCL, which alone made prompts about 4× faster on the X570 board. llama.cpp's default layer
-  split gains nothing.</p>`;
-const BOARD_NOTE = 'Your motherboard matters as much as your cards: slots wired to the CPU are best, a chipset slot works at its speed, cards behind a mining board\'s switches get nothing through. Your AI checks the slots first.';
+  <p>Both sides built with NCCL, which alone made prompts about 4× faster on the X570 board's three cards. Two cards
+  gain far less from NCCL (4 % on two RTX 3090s, 46 % on an RTX 3060 + GTX 1070 Ti): without it llama.cpp has its own
+  all-reduce for exactly two cards. llama.cpp's default layer split gains nothing.</p>`;
+const BOARD_NOTE = 'Your motherboard matters as much as your cards: slots wired to the CPU are best, a chipset slot works at its speed, cards behind a mining board\'s switches get nothing through. On an Intel desktop CPU (Core) the patched driver refuses two cards in its CPU slots. Your AI checks the slots first.';
 
 const PATHS = {
   ga102: { v: ['Verified', 'v-ok'], repo: P2P, what: 'P2P with this guide\'s patched driver.',
-    head: 'P2P on top of NCCL: llama.cpp prompts up to 3.2× faster on three RTX 3090s (+24 % with one in a chipset slot).',
+    head: 'P2P on top of NCCL: llama.cpp prompts +24 % on three RTX 3090s with one in a chipset slot, +5 % on two; 3.2× on one reader\'s server board.',
     cost: PATCHED_COST, costList: PATCHED_LIST, gainHtml: LLAMA_DETAILS,
-    tested: '2× RTX 3090; RTX 3080 12 GB + 10 GB; 3× RTX 3090; readers: 2× RTX 3090, RTX 3080 Ti + RTX 3090 on X99 boards.',
+    tested: '2× RTX 3090; RTX 3080 12 GB + 10 GB; 3× RTX 3090; readers: 2× RTX 3090, RTX 3080 Ti + RTX 3090 on X99 boards. The whole procedure ran with driver 615; with 620, which it installs now, on the 3× RTX 3090.',
     page: ['the procedure', doc('procedure.md')] },
   turing: { v: ['Works, experimental', 'v-exp'], repo: P2P, what: 'P2P with the patched driver, plus a bigger memory window per card.',
     head: 'llama.cpp: prompts 6 to 56 % faster, generating 8 to 18 %, on four RTX 2080 Ti (a reader\'s).',
     cost: PATCHED_COST, costList: PATCHED_LIST,
     gainHtml: '<p>With the model split inside every layer. llama.cpp\'s default layer split and vLLM got no faster.</p>',
-    tested: 'RTX 2060 + GTX 1650 SUPER; readers: 4× RTX 2080 Ti on X79, 5× RTX 2080 Ti 22 GB on a four-socket server.',
+    tested: 'RTX 2060 + GTX 1650 SUPER; readers: 4× RTX 2080 Ti on X79, 5× RTX 2080 Ti 22 GB on a four-socket server. Run with driver 615; not yet with 620, which the procedure installs now.',
     page: ['Turing cards', doc('turing.md')] },
   twogen: { v: ['Works, experimental', 'v-exp'], repo: P2P, what: 'P2P across two generations: the patched driver and a patched NVIDIA library.',
     head: 'Generating gains little (92.1 against 91.6 tokens/s, a reader\'s RTX 2070 + RTX 3060); prompts not compared.',
     cost: PATCHED_COST, costList: PATCHED_LIST,
     gainHtml: '<p>On our RTX 2060 + RTX 3060 the exchange between the cards rose from 1.83 to 2.72 GB/s.</p>',
-    tested: 'RTX 2060 + RTX 3060; a reader: RTX 2070 + RTX 3060.', page: ['two generations', doc('mixed-generations.md')] },
+    tested: 'RTX 2060 + RTX 3060; a reader: RTX 2070 + RTX 3060. Run with driver 615; not yet with 620, which the procedure installs now.', page: ['two generations', doc('mixed-generations.md')] },
   oldgen: { v: ['Verified, no patch needed', 'v-ok'], repo: P2P, what: 'P2P on NVIDIA\'s own driver 580.',
     head: 'Two Tesla P40s: generating +4 % with P2P, and llama.cpp built with NCCL adds 6 to 9 % more.',
     cost: 'NVIDIA\'s own driver · one kernel setting · a reboot or two',
@@ -193,9 +194,9 @@ const PATHS = {
   untested: { v: ['Not tested yet', 'v-info'], repo: P2P, what: 'Nobody has checked the data on cards like these yet.',
     head: 'Your AI can check what your cards offer, without installing anything.', cost: CHECK_COST, costList: [],
     tested: '', page: ['compatibility', doc('compatibility.md') + '#which-path-in-detail'] },
-  rtx50: { v: ['Not tested yet', 'v-info'], repo: P2P, what: 'NVIDIA\'s own driver offers P2P on RTX 50 cards.',
+  rtx50: { v: ['Works in a reader\'s report; not tested here', 'v-info'], repo: P2P, what: 'NVIDIA\'s own driver offers P2P on RTX 50 cards.',
     head: 'On 16 GB cards it can report P2P while copies lose their data. Your AI checks before anything else.', cost: CHECK_COST, costList: [],
-    tested: 'A reader\'s RTX 5080 + RTX 5060 Ti 16 GB: offered, data not checked yet.', page: ['compatibility', doc('compatibility.md') + '#which-path-in-detail'] },
+    tested: 'A reader\'s RTX 5070 Ti + RTX 5060 Ti 16 GB: works on NVIDIA\'s own driver with three settings, data checked. Another reader\'s RTX 5080 + RTX 5060 Ti 16 GB: offered, data not checked yet.', page: ['compatibility', doc('compatibility.md') + '#which-path-in-detail'] },
   vramshare: { v: ['No P2P: VRAMShare instead', 'v-no'], repo: VRAMSHARE,
     what: 'CUDA will not pair these generations. VRAMShare, our companion project, shares the cards\' memory instead.',
     head: 'llama.cpp on a Tesla V100 + RTX 3090: prompts 647 → 980 tokens/s with NCCL and our llama.cpp.',
@@ -204,7 +205,7 @@ const PATHS = {
     tested: 'Between cards of five generations, a Tesla V100 beside an RTX 3090 among them.', page: ['VRAMShare', VRAMSHARE] },
   mixnew: { v: ['P2P not tested: VRAMShare instead', 'v-info'], repo: VRAMSHARE,
     what: 'This guide paired two generations only as RTX 20/GTX 16 with RTX 30. VRAMShare shares the cards\' memory instead.',
-    head: 'VRAMShare: tested between cards of five generations, faster than going through system RAM.',
+    head: 'VRAMShare: tested between cards of five generations; faster than going through system RAM on most pairs of two cards.',
     cost: VRAMSHARE_COST, costList: VRAMSHARE_LIST, tested: 'VRAMShare: between cards of five generations.', page: ['VRAMShare', VRAMSHARE] },
   one: { v: ['One card', 'v-info'], repo: null, what: 'P2P is between two or more cards: + for more of the same, or another kind of card.',
     head: '', cost: '', costList: [], tested: '', page: null },
@@ -228,12 +229,12 @@ function choiceFor(path) {
     const vs = VS_PATHS.includes(path);
     const stock = { k: 'stock', name: 'Stock llama.cpp, with NCCL', chips: [NOT_MEASURED], sub: '' };
     const ours = { k: 'ours', name: 'Our llama.cpp, with NCCL', chips: [NOT_MEASURED],
-      sub: 'Made for cards without P2P: it splits the exchange between the cards in two and overlaps it with the work.' };
+      sub: 'Made for cards without P2P: it splits the exchange between the cards in two and overlaps it with the work. A copy of llama.cpp from early December 2026, not updated since.' };
     if (path === 'ga102') {
-      stock.tag = 'Recommended'; stock.chips = ['prompts 5.4×', 'generating +69 %'];
-      stock.sub = 'Three RTX 3090s with P2P, against a plain build on the stock driver: prompts 348 → 1,885 tokens/s. Two cards gain much less.';
+      stock.tag = 'Recommended'; stock.chips = ['P2P: prompts +24 %', 'generating +7 %'];
+      stock.sub = 'Three RTX 3090s, one in a chipset slot, both sides built with NCCL: prompts 1,366 → 1,695 tokens/s with P2P. Two cards: +5 %. NCCL itself was the bigger step on three cards (348 → 1,366, no patched driver needed); on two cards it adds 4 to 46 %.';
       ours.chips = [total === 2 ? 'about +1 % more than stock' : '~no gain over stock on three cards'];
-      ours.sub = 'Made for cards without P2P. With P2P it adds about 1 % on two cards; on three its overlap cost 0.7 %.';
+      ours.sub = 'Made for cards without P2P. With P2P it adds about 1 % on two cards; on three its overlap cost 0.7 %. A copy of llama.cpp from early December 2026, not updated since.';
     } else if (path === 'turing') {
       stock.tag = 'Recommended'; stock.chips = ['prompts +6 to 56 %', 'generating +8 to 18 %'];
       stock.sub = 'Four RTX 2080 Ti in a reader\'s machine, with P2P against without.';
@@ -248,11 +249,11 @@ function choiceFor(path) {
     } else if (P2P_PATHS.includes(path) || ['untested', 'rtx50', 'other'].includes(path)) stock.tag = 'Recommended';
     return {
       q: 'Which llama.cpp?',
-      intro: `${NCCL_IS} llama.cpp built with it adds up each layer on all cards together: most of the gain is here, even without P2P.`,
+      intro: `${NCCL_IS} llama.cpp built with it adds up each layer on all cards together. With three or more cards most of the gain is here, even without P2P; with two cards llama.cpp has its own way of doing that, and NCCL adds 4 to 46 %.`,
       options: [stock, ours, { k: 'none', name: 'Leave my llama.cpp as it is', chips: [],
         sub: vs ? 'Without NCCL, llama.cpp does not use VRAMShare.' : 'Without NCCL, most of the measured gain is gone.' }],
       prompt: { stock: 'For llama.cpp: build stock llama.cpp with NCCL and run it with -sm tensor.',
-        ours: 'For llama.cpp: build your fork (llama.cpp-vramshare) with NCCL and its tensor-parallel settings.',
+        ours: 'For llama.cpp: build the guide\'s llama.cpp copy (Cinderella-Man/llama.cpp-vramshare) with NCCL and its tensor-parallel settings.',
         none: 'For llama.cpp: leave my build as it is.' },
       more: `<a href="${doc('llama-cpp.md')}">llama.cpp across several cards</a>, and
         <a href="${doc('llama-cpp.md')}#more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental">our llama.cpp</a>.`,
@@ -265,9 +266,9 @@ function choiceFor(path) {
       options: [
         { k: 'stock', name: 'Strata as released', chips: ['~no gain from this setup'], sub: '' },
         { k: 'ours', name: 'Our Strata engine', tag: 'Recommended', chips: ['prompts about +15 %', 'generating about +2 %'],
-          sub: 'Two changes not in Strata yet (#7380, #7554). Three RTX 3090s, Qwen3.8-Flash-Next on the split engine only, against Strata\'s main.' }],
+          sub: 'Two changes not in Strata yet (#7380, #7554). Three RTX 3090s, Qwen3.8-Flash-Next on the split engine only, against Strata\'s main. The prompt gain is NCCL through system RAM and needs no P2P; P2P adds the 2 % in generating.' }],
       prompt: { stock: 'For Strata: keep Strata as released.',
-        ours: 'For Strata: build its split engine from your fork (NCCL for the prompt, the push between the cards), as the guide\'s docs/strata.md describes.' },
+        ours: 'For Strata: build its split engine from the guide\'s Strata fork (NCCL for the prompt, the push between the cards), as the guide\'s docs/strata.md describes.' },
       more: `The push between the cards changes no answer; NCCL adds in another order, so long answers part from Strata's
         after a while. Strata's own updates will not carry the changes until they are merged. <a href="${doc('strata.md')}">How</a>`,
     };
@@ -283,9 +284,9 @@ function choiceFor(path) {
       intro: `${NCCL_IS} vLLM and PyTorch bring NVIDIA's.`,
       options: [
         { k: 'stock', name: 'NVIDIA\'s NCCL', chips: ['~some starts up to 17 % slower'], sub: 'It plans for slow slots when the cards were idle as it starts.' },
-        { k: 'ours', name: 'Our NCCL', chips: ['no slow starts', 'RTX 30: mid-sized exchanges 22-37 % quicker'], sub: 'Measured on RTX 3090s. Other cards: as fast as NVIDIA\'s.' }],
+        { k: 'ours', name: 'Our NCCL', chips: ['no slow starts', 'RTX 30: small exchanges 38-46 % quicker'], sub: 'Measured on RTX 3090s. Other cards: as fast as NVIDIA\'s.' }],
       prompt: { stock: 'Keep NVIDIA\'s NCCL.',
-        ours: 'For vLLM and PyTorch, use your NCCL build (nccl-vramshare), as the guide\'s procedure describes in "RTX 30 cards: an NCCL that is faster over P2P".' },
+        ours: 'For vLLM and PyTorch, use the guide\'s NCCL build (nccl-vramshare), as the guide\'s procedure describes in "RTX 30 cards: an NCCL that is faster over P2P".' },
       more: `<a href="${doc('procedure.md')}#rtx-30-cards-an-nccl-that-is-faster-over-p2p">What our NCCL does</a> · <a href="${doc('troubleshooting.md')}#nccl-slower-in-some-starts-than-in-others-the-cards-were-idle-when-it-started">Why some starts are slower</a>`,
     };
   }
@@ -294,19 +295,19 @@ function choiceFor(path) {
 
 function headline(path) {  // the gain line for the program the reader runs, and for their choice below
   const r = state.run, pick = state.pick;
-  if (r === 'strata' && path === 'ga102') return pick === 'ours' ? 'Strata, our engine: prompts about +15 %, generating about +2 %.'
+  if (r === 'strata' && path === 'ga102') return pick === 'ours' ? 'Strata, our engine: prompts about +15 % (from NCCL through system RAM, no P2P needed), generating about +2 % with P2P.'
     : pick === 'stock' ? 'Strata as released: no gain from P2P alone.'
-    : 'Strata: no gain from P2P alone. With our engine (below), prompts about +15 %.';
+    : 'Strata: no gain from P2P alone. With our engine (below), prompts about +15 %, most of it without P2P.';
   if (r === 'strata' && SAME_GEN.includes(path)) return 'Strata: no gain from P2P alone. Our engine was measured only on RTX 3090s.';
   if (r === 'strata' && MIXED.includes(path)) return 'Strata: little gain. Its split engine needs cards of one generation.';
   if (r === 'llama' && path === 'vramshare') return pick === 'stock' ? 'llama.cpp on a Tesla V100 + RTX 3090: prompts 647 → 720 tokens/s with NCCL; our llama.cpp would take them to about 980.'
     : pick === 'none' ? 'llama.cpp without NCCL does not use VRAMShare.' : PATHS[path].head;
   if (r === 'llama' && pick === 'none') {
-    if (path === 'ga102') return 'llama.cpp without NCCL: P2P alone was not measured. The gains measured here (up to 3.2× on prompts) need NCCL.';
+    if (path === 'ga102') return 'llama.cpp without NCCL: on three RTX 3090s P2P alone gave prompts +51 % (349 → 525 tokens/s, the llama.cpp of November 2026). The larger gains measured here need NCCL.';
     if (path === 'oldgen') return 'Two Tesla P40s: generating +4 % with P2P alone; NCCL would add 6 to 9 % more.';
   }
-  if (r !== 'llama' && VS_PATHS.includes(path)) return 'VRAMShare: faster than going through system RAM. The numbers for your program are on VRAMShare\'s page.';
-  if (r === 'vllm' && P2P_PATHS.includes(path)) return 'vLLM: from slower to 32 % faster, depending on the machine and the prompt length.';
+  if (r !== 'llama' && VS_PATHS.includes(path)) return 'VRAMShare: faster than going through system RAM on most pairs of two cards. The numbers for your program, and where it was not faster, are on VRAMShare\'s page.';
+  if (r === 'vllm' && P2P_PATHS.includes(path)) return 'vLLM: on two RTX 3090s in CPU slots one chat +10 %, 32 or more chats at once +26 to 36 %; on other machines from slower to 32 % faster.';
   if (r === 'torch' && P2P_PATHS.includes(path)) return 'Training: a faster exchange between the cards. No numbers here yet.';
   return PATHS[path].head;
 }
@@ -327,7 +328,9 @@ function decide(rows) {
     return 'untested';
   }
   if (gens.length === 2 && gens.includes('Turing') && gens.includes('Ampere')) return 'twogen';
-  if (gens.some(g => g === 'Pascal' || g === 'Volta')) return 'vramshare';
+  const oldGen = gens.some(g => g === 'Pascal' || g === 'Volta');
+  if (oldGen && gens.includes('Blackwell')) return 'other';  // no NVIDIA driver runs both: the check on the machine says so
+  if (oldGen) return 'vramshare';
   return 'mixnew';
 }
 

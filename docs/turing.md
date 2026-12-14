@@ -16,7 +16,8 @@
   every boot). This page adds why these cards need more, what the test rig's Turing cards printed at each step (T1,
   T3, T4), the undo and the results.
 
-**Experimental.** Every piece below was verified on one pair, one board and one driver version. Run the
+**Experimental.** Every piece below was verified on one pair, one board and one driver version: 615.71.09. With
+620.73.04, which the procedure installs now, these steps have not been run yet. Run the
 [integrity test](glossary.md#integrity-test), which compares every byte that crosses, on your own pair before
 trusting it, and keep a way to reach the machine if it hangs.
 

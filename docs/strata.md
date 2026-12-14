@@ -1,20 +1,25 @@
 # Strata across several cards: our build of its engine, with P2P (experimental)
 
-- **What you get:** Strata reads prompts about 15 % faster across your cards and generates about 2 % faster. That was
-  measured on three RTX 3090s with P2P and Qwen3.8-Flash-Next, against Strata's main on the same driver. Strata as
-  released gains nothing from P2P by itself: it sends everything between the cards through system RAM.
+- **What you get:** Strata reads prompts 16 to 19 % faster across your cards and generates about 2 % faster. That was
+  measured on three RTX 3090s with Qwen3.8-Flash-Next, against Strata's main on the same driver. The prompt gain comes
+  from [NCCL](glossary.md#nccl) going through system RAM: it does not use P2P. P2P adds the generation gain, and with
+  it prompts were 1.5 to 1.8 % slower. NCCL over P2P read prompts 9 to 10 % more slowly than through system RAM.
+  Strata as released gains nothing from P2P by itself: it sends everything between the cards through system RAM.
 - **Who it is for:** Strata users on Linux with two or more RTX 30 cards of one kind, running Qwen3.8-Flash-Next on
   Strata's split engine (`--split-engine on`), which needs the whole model in the cards' memory. Other models and the
   layer split do not use these changes.
-- **What you need first:** P2P working ([procedure.md](procedure.md) through step 16), CUDA Toolkit 13.5 (step 5), the
-  NCCL that step 15 builds, and Strata itself, installed the usual way and running.
+- **What you need first:** CUDA Toolkit 13.5 ([procedure.md](procedure.md) step 5), the NCCL that step 15 builds, and
+  Strata itself, installed the usual way and running. For the push between the cards, also P2P working (the procedure
+  through step 16). The prompt gain was measured on the patched driver with NCCL going through system RAM; a machine
+  on NVIDIA's stock driver was not measured.
 
 The changes are two pull requests to Strata that are not merged yet:
 [#7380](https://github.com/Niko1221/Strata/pull/7380) adds up the cards' parts of each prompt through
 [NCCL](glossary.md#nccl), and [#7554](https://github.com/Niko1221/Strata/pull/7554) lets each card store its share of
 each generated token straight into the other cards' memory, which needs P2P. Until Strata merges them, you run a build
 of Strata's engine from [Cinderella-Man/Strata](https://github.com/Cinderella-Man/Strata), branch `nccl` (Strata's
-main plus those changes), and Strata's own updates do not carry them.
+main plus those changes), and Strata's own updates do not carry them. That branch is not updated any more: it stays
+at the commit of step 2, which follows Strata's main of early December 2026.
 
 ## 1. Time Strata as it is
 

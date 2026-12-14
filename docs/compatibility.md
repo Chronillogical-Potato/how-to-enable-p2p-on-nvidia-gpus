@@ -15,11 +15,11 @@ yours, see [outside reports](results/outside-reports.md).
 
 | Your two cards | Chip | Driver | Follow | Tested here |
 |---|---|---|---|---|
-| RTX 3080, 3080 Ti, 3090, 3090 Ti | GA102 (Ampere) | the patched open driver, 620.73.04 (615.71.09 before 2026-12-11) | [procedure.md](procedure.md) | **verified**: 2x RTX 3090; RTX 3080 12 GB + 10 GB; 3x RTX 3090 on another machine, trial load ([three cards](three-cards.md)); outside reports: 2x RTX 3090 and RTX 3080 Ti + RTX 3090 on Intel X99 boards ([the reports](results/outside-reports.md#outside-reports-rtx-30-pairs-on-two-huananzhi-x99-boards)); 4x RTX 3090 behind a PCIe switch on an AMD X470 ([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)) |
-| RTX 20 series, GTX 16 series | Turing | the patched driver, plus a bigger memory window at every boot and P2P switched on per card | [procedure.md](procedure.md), then [turing.md](turing.md) | **works, experimental**: RTX 2060 + GTX 1650 SUPER; outside reports: 4x RTX 2080 Ti on an Intel X79 board, 5x RTX 2080 Ti 22 GB on a four-socket server |
+| RTX 3080, 3080 Ti, 3090, 3090 Ti | GA102 (Ampere) | the patched open driver, 620.73.04 (615.71.09 before 2026-12-11) | [procedure.md](procedure.md) | **verified**: 2x RTX 3090 and RTX 3080 12 GB + 10 GB (both with driver 615.71.09); 3x RTX 3090 on another machine, at every boot, with 620.73.04 since 2026-12-11 ([three cards](three-cards.md)); outside reports: 2x RTX 3090 and RTX 3080 Ti + RTX 3090 on Intel X99 boards ([the reports](results/outside-reports.md#outside-reports-rtx-30-pairs-on-two-huananzhi-x99-boards)); 4x RTX 3090 behind a PCIe switch on an AMD X470 ([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)) |
+| RTX 20 series, GTX 16 series | Turing | the patched driver, plus a bigger memory window at every boot and P2P switched on per card | [procedure.md](procedure.md), then [turing.md](turing.md) | **works, experimental**: RTX 2060 + GTX 1650 SUPER (with driver 615.71.09; not run with 620.73.04 yet); outside reports: 4x RTX 2080 Ti on an Intel X79 board, 5x RTX 2080 Ti 22 GB on a four-socket server |
 | GTX 10 series, P106 / P104 mining cards | Pascal | NVIDIA's stock driver 580, no patch | [pascal-and-volta.md](pascal-and-volta.md) | **verified**: 2x P106-090 |
 | Tesla V100 | Volta | NVIDIA's stock driver 580, no patch | [pascal-and-volta.md](pascal-and-volta.md) | **verified**: 2x V100 PCIe 32 GB, on another machine |
-| Two generations: RTX 2060 + RTX 3060 | Turing + Ampere | the patched driver; then a patched copy of `libcuda` (CUDA peer access), or the fork's key for writes through the other card's memory window | [procedure.md](procedure.md) (step 4b for the Turing card's window, with [turing.md](turing.md) T2), then [mixed-generations.md](mixed-generations.md) | **works, experimental**: RTX 2060 + RTX 3060; outside report: RTX 2070 + RTX 3060 (CUDA peer access) |
+| Two generations: RTX 2060 + RTX 3060 | Turing + Ampere | the patched driver; then a patched copy of `libcuda` (CUDA peer access), or the fork's key for writes through the other card's memory window | [procedure.md](procedure.md) (step 4b for the Turing card's window, with [turing.md](turing.md) T2), then [mixed-generations.md](mixed-generations.md) | **works, experimental**: RTX 2060 + RTX 3060 (with driver 615.71.09; not run with 620.73.04 yet); outside report: RTX 2070 + RTX 3060 (CUDA peer access) |
 | RTX 3050 to 3070 Ti, RTX 40 series | other Ampere chips, Ada | the patched driver; P2P opt-in per card upstream | [procedure.md](procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) | not tested |
 | RTX 50 series | Blackwell | upstream leaves these to NVIDIA's own driver, which offers BAR1 P2P (untested upstream too). **16 GB cards** (BAR1 only as large as their memory) need static BAR1 forced first, or P2P shows `OK` while copies lose their data ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)). In both reports with checked data, the BAR1 kind of P2P (`RMPcieP2PType=1`) was set as well, and on driver 620.85.02 the copies were wrong without it. Two **different chips** (an RTX 5070 Ti with an RTX 5060 Ti) also need the chip-ID shim of [procedure step T5](procedure.md#t5-cuda-and-the-integrity-test) | upstream's [README](https://github.com/Cinderella-Man/geforce-dynbar1-p2p) | not tested here; outside reports: **RTX 5070 Ti + RTX 5060 Ti 16 GB works**, data checked with `tools/p2p_patterns`, on NVIDIA's own 620.85.02 with those settings ([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)); RTX 5080 + RTX 5060 Ti 16 GB, `NS` on NVIDIA's 620.73.04, offered (`OK`) with another P2P patch, data not checked yet ([issue #4](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4)) |
 
@@ -40,7 +40,7 @@ So far `OK` was wrong in all of these cases, most of them without any error:
 | copies are lost or blocked | the IOMMU translating addresses instead of passthrough | two Tesla V100s on an AMD B450, four Tesla P40s on an Intel X99 (outside report) ([troubleshooting](troubleshooting.md#peer-copies-faster-than-the-link-allows-or-io_page_fault-from-nvidia)) |
 | every copy is lost, at a speed no link can carry | a 16 GB RTX 50 card without static BAR1, or (on driver 620.85.02) without the BAR1 kind of P2P, `RMPcieP2PType=1` | RTX 5060 Ti 16 GB (outside report); RTX 5070 Ti + RTX 5060 Ti 16 GB (outside report) ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)) |
 | every read returns `0xffffffff`, writes work | one card behind an Intel B460 chipset | 2x RTX 4060 Ti (outside report) ([troubleshooting](troubleshooting.md#peer-reads-return-0xffffffff-writes-work)) |
-| kernel reads of the other card return wrong data; copies and writes are byte-exact | two CPU root ports of an Intel client CPU (Core i7-11700K on a Z590), with the driver forcing reads on | 2x RTX 3090 (outside report, [geforce-dynbar1-p2p#9](https://github.com/noon-at-cgn/geforce-dynbar1-p2p/issues/9)); NVIDIA: Intel client CPUs support only P2P writes ([#1253](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1253)); the pinned driver refuses such pairs since fork commit `e067c4a` |
+| kernel reads of the other card return wrong data; copies and writes are byte-exact | two CPU root ports of an Intel client CPU (Core i7-11700K on a Z590), with the driver forcing reads on | 2x RTX 3090 (outside report, [geforce-dynbar1-p2p#9](https://github.com/noon-at-cgn/geforce-dynbar1-p2p/issues/9)); NVIDIA: Intel client CPUs support only P2P writes ([#1253](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1253)); the pinned driver refuses such pairs since fork commit `e067c4a` (the refusal has not run on such a machine yet) |
 | the first copy loses all its data | cards behind a mining board's PCIe switches, P2P forced on | 9x P106-090 ([pascal-and-volta](pascal-and-volta.md#the-test-on-a-mining-box-the-driver-said-yes-the-hardware-said-no)) |
 | byte-exact, but about 25 times slower than through system RAM | cards on two CPU sockets of a Xeon E7 v4 server | 5x RTX 2080 Ti (outside report) ([troubleshooting](troubleshooting.md#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory)) |
 | CUDA gives no peer access at all | two different Turing chips; two different Blackwell chips; two GPU generations | RTX 2060 + GTX 1650 SUPER, RTX 5070 Ti + RTX 5060 Ti (outside report), RTX 2060 + RTX 3060 ([turing.md T5](procedure.md#t5-cuda-and-the-integrity-test), [mixed-generations](mixed-generations.md#why-cuda-says-no)) |
@@ -50,7 +50,9 @@ What does prove it:
 - **The data, checked.** The integrity test ([procedure step 14](procedure.md#14-integrity-test): `ALL PASS`)
   compares every byte, both directions, many sizes. With another driver or patch,
   [`tools/p2p_patterns.cu`](../tools/p2p_patterns.cu) needs only `nvcc`: `r01` and `r10` (reads), `cewbi` and `cerbi`
-  (copies both ways), each ending with `DATA OK` or `DATA WRONG`.
+  (copies both ways), each ending with `DATA OK` or `DATA WRONG`. The two copy modes send the same data for the whole
+  run and compare once at the end: they catch copies that never arrive, not one that is lost in between.
+  `which-setup.py --test` checks copies only, not reads.
 - **A speed the link can carry.** A copy faster than the slower card's PCIe link allows means the data is not arriving
   (6.6 GB/s into a 2 GB/s link on the V100s, 69-72 GB/s on the RTX 5060 Ti, 51-72 GB/s on an RTX 5070 Ti + RTX 5060 Ti
   at PCIe 5.0 x8).
@@ -66,12 +68,12 @@ Every setup tried so far. Each row links to its section [below](#each-setup-in-d
 | Cards | Result |
 |---|---|
 | [Two RTX 3090s](#the-procedure-itself) | **verified** |
-| [RTX 3080 12 GB + RTX 3080 10 GB](#the-procedure-itself) | **works** |
+| [RTX 3080 12 GB + RTX 3080 10 GB](#the-procedure-itself) | **verified** |
 | [RTX 2060 + GTX 1650 SUPER](#rtx-2060--gtx-1650-super-two-turing-chips) (two Turing chips) | **works, experimental**; vLLM about the same speed; one pattern [resets the machine](#both-cards-reading-each-others-memory-at-once-the-machine-resets) |
-| [Three RTX 3090s, one behind the chipset](#three-rtx-3090s-on-an-x570-one-behind-the-chipset) | **works** |
+| [Three RTX 3090s, one behind the chipset](#three-rtx-3090s-on-an-x570-one-behind-the-chipset) | **verified** |
 | [RTX 2060 + RTX 3060](#rtx-2060--rtx-3060-two-generations) (two generations) | **works, experimental** |
-| [Two Tesla V100s](#two-tesla-v100s-on-nvidias-stock-driver-580) | **works** with the IOMMU in passthrough mode |
-| [Two P106-090s](#two-p106-090s-on-nvidias-stock-driver-580) | **works**; on a mining board it does not |
+| [Two Tesla V100s](#two-tesla-v100s-on-nvidias-stock-driver-580) | **verified** with the IOMMU in passthrough mode |
+| [Two P106-090s](#two-p106-090s-on-nvidias-stock-driver-580) | **verified**; on a mining board it does not |
 
 ### Readers' machines (outside reports)
 
@@ -79,7 +81,7 @@ Every setup tried so far. Each row links to its section [below](#each-setup-in-d
 |---|---|---|
 | [Two RTX 3090s](#two-rtx-3090s-on-a-huananzhi-x99-f8) | Huananzhi X99-F8, no Resizable BAR in the BIOS | **works** |
 | [RTX 3080 Ti + RTX 3090](#rtx-3080-ti--rtx-3090-on-a-huananzhi-x99-qd3) | Huananzhi X99-QD3, one card on an OCuLink cable | **works**, at the x4 link's speed |
-| [Three RTX 3090s](#three-rtx-3090s-on-a-supermicro-h12ssl-i-epyc-7302) | Supermicro H12SSL-i, EPYC 7302 | **works**; llama.cpp prompts 3.2x |
+| [Three RTX 3090s](#three-rtx-3090s-on-a-supermicro-h12ssl-i-epyc-7302) | Supermicro H12SSL-i, EPYC 7302 | **works**; llama.cpp in tensor split: prompts 3.2x against NCCL through system RAM, generation +69 % against layer split |
 | [Four RTX 2080 Ti](#four-rtx-2080-ti-on-an-intel-x79-board) | Intel X79 | **works** |
 | [Five RTX 2080 Ti 22 GB](#five-rtx-2080-ti-22-gb-in-a-four-socket-hp-dl580-gen9) | four-socket HP DL580 Gen9 | **works, but slower than system RAM** between sockets |
 | [RTX 2070 + RTX 3060](#rtx-2070--rtx-3060-on-an-amd-x570-board) | AMD X570 | **works** |
@@ -92,12 +94,13 @@ Every setup tried so far. Each row links to its section [below](#each-setup-in-d
 
 | | |
 |---|---|
-| Whole procedure on a **fresh Ubuntu 26.04.1 install**, followed in order by a reader with only this repository (blind run) | **verified** 2026-11-23, after two fixes that are now in the docs |
-| Whole procedure on the original test rig (24.04 upgraded to 26.04) | **verified** 2026-11-23 |
+| Whole procedure on a **fresh Ubuntu 26.04.1 install**, followed in order by a reader with only this repository (blind run) | **verified** 2026-11-23 with driver 615.71.09, after two fixes that are now in the docs; not repeated with 620.73.04 |
+| Whole procedure on the original test rig (24.04 upgraded to 26.04) | **verified** 2026-11-23 with driver 615.71.09 |
 | Live load + integrity test (264 cases, 1.4 TiB byte-exact, both directions) | **passed** on both RTX 30 pairs |
 | RTX 3080 pair (a 12 GB and a 10 GB card, swapped in for the 3090s) | **works**: P2P on at boot, integrity test passed twice, all benchmarks run twice with the same results, same speeds as the 3090s |
 | Boot install: P2P on at every boot, with Ubuntu's default udev rules and `nvidia-persistenced` | **verified** over two reboots |
 | Boot install with VRAMShare's change in the same build: P2P and VRAMShare at every boot (three RTX 3090, X570) | **verified** over one reboot (2026-11-30) |
+| Driver 620.73.04, the one the procedure installs now: the way up from 615.71.09, the build, the trial load, the integrity test, the boot install and a reboot (three RTX 3090, X570) | **verified** 2026-12-11; the procedure in order from a fresh install has not been run with 620.73.04 |
 | Kernel-update and rollback steps (17-18) | step 17 **verified** for a new kernel (2026-11-30, three RTX 3090s, a second installed kernel standing in; a real kernel update through apt not run); step 18 run with `--live` back to stock (2026-11-28) |
 | Security review of everything in the fork that is not NVIDIA's code | [no malicious code found](security-review.md) |
 | When P2P is not possible: memory sharing with VRAMShare ([vramshare](https://github.com/Cinderella-Man/vramshare)) | **works**, not P2P: Vulkan programs, and NCCL programs through its fork (llama.cpp's CUDA backend, PyTorch DDP, vLLM; vLLM on a V100 through volta-forever): Tesla V100 with an RTX 3090, an RTX 2060 or a GTX 1070 Ti on driver 580; RTX 2060 + RTX 3060 on 580, 595 and 615. Every copy byte-exact, as fast as CUDA P2P in the same slots; results in its repository |
@@ -143,7 +146,8 @@ Both GPUs' kernels reading each other's memory at once (Turing pair,
 ### Three RTX 3090s on an X570, one behind the chipset
 
 Three RTX 3090s on another machine, one behind the chipset at PCIe 4.0 x4, two at PCIe 4.0 x8
-([docs/three-cards.md](three-cards.md)). **Works**, trial load only.
+([docs/three-cards.md](three-cards.md)). **Works**: first as a trial load, at every boot since 2026-11-30, with
+driver 620.73.04 since 2026-12-11.
 
 - Integrity test passed on all three pairs.
 - 6.60 GB/s one way and 12.75 GB/s both ways for the pairs with the chipset card, 13.1 and 16.65 GB/s between the two
@@ -155,7 +159,7 @@ Three RTX 3090s on another machine, one behind the chipset at PCIe 4.0 x4, two a
 ### RTX 2060 + RTX 3060, two generations
 
 Two generations: RTX 2060 + RTX 3060, Turing + Ampere ([docs/mixed-generations.md](mixed-generations.md)). **Works,
-experimental**, trial load only.
+experimental**, trial load only, with driver 615.71.09.
 
 - With a patched copy of `libcuda`: CUDA peer access both ways, integrity test passed (264 cases, 1.4 TiB byte-exact)
   and NCCL `via P2P` (all-reduce 2.72 vs 1.83 GB/s).
@@ -199,11 +203,15 @@ at PCIe 3.0 x4; boot install with Secure Boot on (MOK-signed modules)
 ### Three RTX 3090s on a Supermicro H12SSL-i, EPYC 7302
 
 Outside report: three RTX 3090s on a Supermicro H12SSL-i with an AMD EPYC 7302 (one socket), each card on its own CPU
-root port at PCIe 4.0 x16 ([docs/boards.md](boards.md),
-[geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)). **Works**, trial load.
+root port at PCIe 4.0 x16
+([the report](results/outside-reports.md#outside-report-three-rtx-3090s-on-a-supermicro-h12ssl-i-epyc-7302),
+[geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)). **Works**: a trial load
+first, then at every boot through the reporter's own service.
 
-- llama.cpp built with NCCL: prompts 3.2x and generation +7 % with `NCCL_P2P_LEVEL=PHB` or `SYS`; without it NCCL
-  stayed on system RAM.
+- llama.cpp in tensor split, built with NCCL: prompts 3.2x and generation +7 % with `NCCL_P2P_LEVEL=PHB` or `SYS`,
+  against NCCL through system RAM; without the variable NCCL stayed on system RAM. Against llama.cpp's default layer
+  split: generation +69 %, prompts level.
+- `NCCL_P2P_READ_ENABLE=1` made prompts 45 % slower there.
 - Integrity test passed on all three pairs (4.1 TiB byte-exact), 26.4 GB/s one way and 51.2 GB/s both ways.
 
 ### Four RTX 2080 Ti on an Intel X79 board
@@ -227,7 +235,7 @@ slower than system RAM between sockets.**
 - Byte-exact over NVLink and between two sockets, but between sockets peer writes ran at 0.23 GB/s, about 25 times
   slower than copies through system RAM.
 - NVIDIA's own driver refuses P2P between sockets on these CPUs; the patched driver did not, and from fork commit
-  `acd74cf` it does too
+  `acd74cf` it does too (that refusal has not run on a machine with two sockets yet)
   ([troubleshooting](troubleshooting.md#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory)).
 
 ### RTX 2070 + RTX 3060 on an AMD X570 board
@@ -276,8 +284,8 @@ ways, data not checked yet.**
 Outside report: four RTX 3090s on a Broadcom PEX88096 PCIe 4.0 switch card in the CPU slot of an ASRock X470 Taichi
 Ultimate with a Ryzen 9 3950X; this guide's patched driver
 ([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470),
-[issue #7](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/7)). **Works: P2P on all six
-pairs.**
+[issue #7](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/7)). **Works: P2P offered on all
+six pairs; speed and data checked on the pairs named below.**
 
 - 26.36 GB/s each way and 52.20 GB/s both ways on the pairs measured. That is more than the switch's PCIe 3.0 link to
   the CPU carries: the copies stay inside the switch.

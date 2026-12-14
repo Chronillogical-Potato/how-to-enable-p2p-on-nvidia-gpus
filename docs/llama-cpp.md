@@ -4,8 +4,9 @@
 - **What you get:** llama.cpp runs one model across your cards much faster once it is built with
   [NCCL](glossary.md#nccl), NVIDIA's library for moving data between cards. On three RTX 3090s prompts went from 348
   to 1,366 tokens per second, with no patched driver. [P2P](glossary.md#p2p-peer-to-peer-peer-access), the cards
-  sending straight to each other, took them to 1,695. Generation went from 32.5 to 51.2 and 54.7. Two cards gain less
-  than three. Layer split, llama.cpp's default, gains nothing: it does not use NCCL.
+  sending straight to each other, took them to 1,695. Generation went from 32.5 to 51.2 and 54.7. Two cards gain far
+  less from NCCL (4 % on two RTX 3090s, 46 % on an RTX 3060 + GTX 1070 Ti): without NCCL, llama.cpp has an all-reduce
+  of its own for exactly two cards. Layer split, llama.cpp's default, gains nothing: it does not use NCCL.
 - **Who it is for:** anyone who runs llama.cpp on two or more NVIDIA cards and can rebuild it. It works with P2P and
   without, also for cards that cannot have P2P, such as a Tesla V100 beside an RTX 3090.
 - **What you need first:** the steps to build and run it are in
@@ -15,19 +16,33 @@
 ## llama.cpp: build it with NCCL
 
 For one model split across several cards (llama.cpp's
-[tensor parallelism](glossary.md#tensor-parallel-tensor-split-layer-split), `-sm tensor`), the biggest single step is
-not P2P but **llama.cpp built with NCCL**: the cards then add up each layer's results with NCCL instead of generic
-copies one after another. It needs no patched driver and works through system RAM where P2P is not possible:
+[tensor parallelism](glossary.md#tensor-parallel-tensor-split-layer-split), `-sm tensor`), on three or more cards the
+biggest single step is not P2P but **llama.cpp built with NCCL**: the cards then add up each layer's results with NCCL
+instead of generic copies one after another. With exactly two cards llama.cpp has an all-reduce of its own without
+NCCL, so NCCL adds less there. It needs no patched driver and works through system RAM where P2P is not possible. The
+rows were measured in November 2026:
 
 | Cards, Qwen3.8-27B Q8_0, `-sm tensor` | without NCCL | with NCCL, through system RAM | with NCCL and P2P |
 |---|---|---|---|
 | 3x RTX 3090 (one at PCIe 4.0 x4 behind the chipset, two at PCIe 4.0 x8), prompt 2048 / generation, tokens/s ([three cards](three-cards.md#llamacpp-build-it-with-nccl)) | 348 / 32.5 | 1,366 / 51.2 | 1,695 / 54.7 (`NCCL_P2P_LEVEL=SYS`) |
-| 3x RTX 3090 on an EPYC 7302, each at PCIe 4.0 x16 on CPU lanes, Qwen3.8-27B **Q4_K_M**, `-ub 2048` (outside report, [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)) | 795 / 41.4 | 860 / 67.5 | 2,742 / 72.3 (`NCCL_P2P_LEVEL=PHB` or `SYS`; unset: 848 / 67.2, no P2P) |
+| 3x RTX 3090 on an EPYC 7302, each at PCIe 4.0 x16 on CPU lanes, Qwen3.8-27B **Q4_K_M**, `-ub 2048`, NCCL 2.30.7 from a Python package (outside report, not repeated here, [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)) | 795 / 41.4 | 860 / 67.5 | 2,742 / 72.3 (`NCCL_P2P_LEVEL=PHB` or `SYS`; unset: 848 / 67.2, no P2P) |
 | Tesla V100 (PCIe 3.0 x4, chipset slot) + RTX 3090 (PCIe 4.0 x16) (no P2P possible: two generations) | 647 / 34.7 (llama.cpp's own all-reduce) | 720 / 33.2 | |
 
-How much P2P adds on top depends on the slots: 24 % on prompts with one card behind the chipset (first row), 3.2
-times with every card at x16 on CPU lanes (second row). With two cards (third row) NCCL alone adds less, and
-generation does not gain.
+P2P added 24 % on prompts with one card behind the chipset (first row) and 3.2 times on the outside report's machine
+(second row). Those two rows differ in more than the slots: the quantisation, the batch size (`-ub`) and the NCCL
+version differ too. Why the second machine gained so much more is not known. NCCL through system RAM gave it 8 %,
+where it gave the first machine 3.9 times. With two cards (third row) NCCL alone adds less, and generation does not
+gain.
+
+What NCCL added over llama.cpp built without it, on every machine measured:
+
+| Cards | Without NCCL, llama.cpp uses | NCCL's gain on prompts, through system RAM |
+|---|---|---|
+| 3x RTX 3090, one behind the chipset | generic copies, one after another | 3.9 times (348 -> 1,366) |
+| 3x RTX 3090 on an EPYC 7302 (outside report) | generic copies | 8 % (795 -> 860) |
+| 2x RTX 3090 on CPU lanes | its own two-card all-reduce | 4 % (1,668 -> 1,729) |
+| RTX 3060 + GTX 1070 Ti | its own two-card all-reduce | 46 % |
+| Tesla V100 + RTX 3090 | its own two-card all-reduce | 11 % (647 -> 720) |
 
 How to build and run it, with the NCCL settings for your machine:
 [procedure.md step 15](procedure.md#llamacpp-build-it-with-nccl).
@@ -38,7 +53,8 @@ For cards linked through system RAM, a copy of llama.cpp goes further: on a Tesl
 prompts from 715 to 977-984 tokens per second. With P2P they add little.
 
 [Cinderella-Man/llama.cpp-vramshare](https://github.com/Cinderella-Man/llama.cpp-vramshare), branch
-`vk-allreduce-shared-vram`, carries four changes for links through system RAM, measured on the Tesla V100 + RTX 3090
+`vk-allreduce-shared-vram`, is a copy of llama.cpp from early December 2026 that is not updated any more. It carries
+four changes for links through system RAM, measured on the Tesla V100 + RTX 3090
 (V100 in a PCIe 3.0 x4 chipset slot, RTX 3090 at PCIe 4.0 x16) with stock NCCL, every perplexity chunk identical:
 
 | llama.cpp, prompt 2048 / generation, tokens/s | V100 + RTX 3090 |

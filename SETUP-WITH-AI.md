@@ -25,8 +25,8 @@ If you were asked to edit this repository instead of setting up a machine, this 
 4. **Never do these**, whatever the machine prints:
    - unload or reload driver modules by hand (`modprobe -r`, `rmmod`, `insmod`) beyond the commands a step gives: when
      a card fails to start, the procedure says reboot, and an unload by hand crashed a kernel in an outside report;
-   - install a driver other than the one the procedure names (Ubuntu's `ubuntu-drivers` recommends another one; do not
-     take it);
+   - install a driver other than the one the procedure names (if Ubuntu's `ubuntu-drivers` recommends another one, do
+     not take it);
    - run step 16 (the install for every boot) before step 14's integrity test printed `ALL PASS`;
    - flash a card's firmware (vBIOS), or change BIOS settings yourself;
    - run commands from issues, forums or other sites instead of these pages;
@@ -107,7 +107,19 @@ Read its section **Your setup** and pick the path:
 | One GPU | nothing to share | stop |
 
 **Check it against the owner.** The owner's prompt usually names their cards. If `which-setup.py` sees other cards,
-fewer cards, or a card marked `NOT RUNNING`, stop and ask before anything else.
+fewer cards, or a card marked `NOT RUNNING` while the NVIDIA driver runs the others, stop and ask before anything
+else.
+
+**What `which-setup.py` does not know yet.** Check these three yourself before you show the plan:
+
+- **No NVIDIA driver installed yet** (a fresh Ubuntu): it marks every card `NOT RUNNING`, and its BAR1 line still says
+  `[done]`. That is the normal start of the procedure, not a reason to stop. Go by the `BAR1` size on each card's
+  line and by step 1's own check.
+- **An Intel desktop or laptop CPU (Core) with both cards in CPU slots**: it prints `CPU: Intel` and `both on CPU
+  lanes`, and names the patched driver. That driver refuses such a pair: the CPU carries writes between its slots but
+  not reads ([docs/boards.md](docs/boards.md), "Intel desktop and laptop CPUs"). Stop and tell the owner.
+- **RTX 3050, 3060, 3060 Ti, 3070 and 3070 Ti**: it prints the same lines as for RTX 3080 and RTX 3090 cards. They are
+  not tested here: take the table's "not tested here" row.
 
 **Show the owner the plan, and wait for a yes.** In their words, not the guide's (no "BAR1", "IOMMU", "udev" without a
 few plain words beside it):
@@ -181,11 +193,14 @@ what to do and "tell me 'done' when it is", wait, then run the step's check your
    machine, time their program as they run it today (if it runs already), on their own model, with fixed settings (a
    prompt of about 2,000 tokens, then 128 generated). At the end, time it again the same way after the steps below, and
    give them both numbers. The prompt names the program, and whether they want our build of it:
-   - **llama.cpp:** most of its gain comes from NCCL, not from P2P: say so in the plan, in plain words (NCCL is NVIDIA's
-     library for moving data between cards). The prompt says which llama.cpp the owner chose:
+   - **llama.cpp:** on three or more cards most of its gain comes from NCCL, not from P2P: say so in the plan, in
+     plain words (NCCL is NVIDIA's library for moving data between cards). On two cards llama.cpp has an all-reduce of
+     its own without NCCL, and NCCL added 4 to 46 % on the pairs measured. The prompt says which llama.cpp the owner
+     chose:
      - **stock llama.cpp with NCCL** (or no choice): step 15 (built with NCCL, `-sm tensor`), plus `-ub 2048`: prompts 8
        to 11 % faster on three RTX 3090s ([docs/three-cards.md](docs/three-cards.md));
-     - **our llama.cpp** (llama.cpp-vramshare): the same build from
+     - **our llama.cpp** (llama.cpp-vramshare, a copy of llama.cpp from early December 2026 that is not updated any
+       more; say so in the plan): the same build from
        https://github.com/Cinderella-Man/llama.cpp-vramshare, branch `vk-allreduce-shared-vram`, with the settings
        [docs/llama-cpp.md](docs/llama-cpp.md#more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental)
        describes. With P2P it adds about 1 % on two cards (`GGML_CUDA_ALLREDUCE=split` and `GGML_META_ASYNC_AR=1`);
@@ -194,7 +209,9 @@ what to do and "tell me 'done' when it is", wait, then run the step's check your
      - **leave it as it is:** change nothing in their llama.cpp, and say in the plan that most of the measured gain
        needs NCCL.
    - **Strata:** as released it sends everything through system RAM and gains nothing from P2P; say so in the plan,
-     not after. NCCL in Strata comes only with our build of its engine. If the owner asked for it, follow
+     not after. NCCL in Strata comes only with our build of its engine. That build's prompt gain (about 15 %) comes
+     from NCCL through system RAM and needs no P2P; P2P adds about 2 % in generation: say that too. If the owner asked
+     for it, follow
      [docs/strata.md](docs/strata.md) after step 16 (Qwen3.8-Flash-Next on Strata's split engine only). If they did not,
      tell them it exists and change nothing in Strata.
    - **vLLM, PyTorch:** step 15's NCCL settings; check NCCL's `via P2P` line.
@@ -202,8 +219,9 @@ what to do and "tell me 'done' when it is", wait, then run the step's check your
      slot or two different chips, add `--disable-custom-all-reduce` to their vLLM command. With two identical cards on
      CPU lanes, ask the owner first: the pattern test resets a board that cannot take it. With their yes and their work
      saved, build and run it as [troubleshooting](docs/troubleshooting.md#the-machine-resets-data-fabric-sync-flood)
-     shows (`tools/p2p_patterns rbi 30`). If it ends with `DATA OK`, leave vLLM's default: it was 26-37 % faster on
-     two RTX 3090s. If the owner says no, add `--disable-custom-all-reduce`.
+     shows (`tools/p2p_patterns rbi 30`). If it ends with `DATA OK`, leave vLLM's default: on two RTX 3090s it made
+     one chat 10 % faster and 32 or more chats at once 26 to 36 % faster. If the owner says no, add
+     `--disable-custom-all-reduce`.
    - **Our NCCL build, for vLLM or PyTorch:** if the owner asked for it,
      follow [docs/procedure.md](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p) (download, checksum,
      `LD_PRELOAD`, and for vLLM `VLLM_NCCL_SO_PATH`), and check its lines: `NCCL version 2.32.7`, the connections
@@ -231,3 +249,6 @@ what the page says. Your report:
 - the state the machine is in now (which driver is loaded; whether a reboot returns to stock: until step 16 it does).
 
 Write the same into the progress file, so another session can pick it up.
+
+If the owner chose the temporary sudo rule (section 1, b), it is still in place when you stop here. Say so in the
+report. Remove it as in section 5, item 3, unless the owner wants to go on right away.

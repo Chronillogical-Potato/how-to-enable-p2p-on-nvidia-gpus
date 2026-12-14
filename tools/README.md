@@ -7,7 +7,8 @@
 **Ask your machine which setup fits**
 
 - [`which-setup.py`](which-setup.py): which setup fits the cards in this machine. It asks the questions of the
-  README's picture as one command, and with `--test` checks P2P byte for byte.
+  README's picture as one command, and with `--test` checks a copy between each pair byte for byte (copies only: not
+  the reads and writes programs on the cards make, for which `p2p_patterns` has `r01` and `r10`).
 
 **Check that P2P works, and how fast**
 
@@ -17,7 +18,8 @@ Seven small CUDA programs:
 - [`p2p_bandwidth.cu`](p2p_bandwidth.cu): P2P bandwidth.
 - [`pcie_bandwidth.cu`](pcie_bandwidth.cu): host-GPU bandwidth.
 - [`p2p_patterns.cu`](p2p_patterns.cu): peer access patterns with the data checked, which find traffic a pair cannot
-  carry.
+  carry. Its read modes compare every word read. Its copy modes send the same data for the whole run and compare once
+  at the end, so they catch copies that never arrive, not one lost in between.
 - [`p2p_iomem.cu`](p2p_iomem.cu): P2P through I/O memory, for pairs CUDA will not pair.
 - [`staged_baseline.cu`](staged_baseline.cu): a copy through system memory, the baseline.
 - [`p2p_peermap.cu`](p2p_peermap.cu): how much each card can allocate with every other card mapping it.

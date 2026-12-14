@@ -137,7 +137,8 @@ problems were found, so use the index or the search to reach yours.
 
 **What it means:** the driver source does not fit the CXL code of your kernel. Either you are building NVIDIA's plain
 source instead of this guide's fork of the [patched driver](glossary.md#stock-driver-patched-driver), or the tree still
-holds build results from another kernel.
+holds build results from another kernel. This is an error of the 615.71.09 sources: NVIDIA's 620.73.04 code, which the
+pinned build is made from, carries the fix itself, so the check below is for a 615.71.09 tree.
 
 **What to do:** check that the fix is in your tree:
 
@@ -338,7 +339,9 @@ next `p2p-load.sh` (19:29:30) loaded the patched build, it stayed loaded, and th
 BAR1](glossary.md#static-and-dynamic-bar1), the way the patched driver uses each card's memory window
 ([BAR1](glossary.md#bar1-the-memory-window)). The [geforce-bar1-resize](glossary.md#geforce-bar1-resize) tool would
 normally write it, but a stock-ReBAR RTX 3090 does not need that tool: it already gets its full window from [Resizable
-BAR](glossary.md#resizable-bar-above-4g-decoding).
+BAR](glossary.md#resizable-bar-above-4g-decoding). The line is also gone after geforce-bar1-resize's `uninstall.sh`,
+which removes every `RMForceStaticBar1=0` it wrote ([turing.md, Undo](turing.md#undo)): run `p2p-fallback.sh` before
+`uninstall.sh`.
 
 ## `p2p-fallback.sh` fails its verification: modules `MISSING` / `WANT stock`
 
@@ -430,7 +433,8 @@ is still loaded. On this guide's earlier 615.71.09 build, the same happens when 
 
 **What to do:** nothing to fix, and do not run `p2p-enable.sh`. Check that 11b's file is what modprobe reads (`sudo
 modprobe -c | grep NVreg_RegistryDwordsPerDevice`) and carry on. After the trial load (step 13) or any reboot, `--pairs`
-prints `on by default, untested (GA102 + GA102 ...)`.
+prints `verified (on, GA102 + GA102: both cards have passing integrity-test reports)` for RTX 3080, 3080 Ti, 3090 and
+3090 Ti cards, or `on by default, untested (...)` for a GA102 card nobody has sent a report for yet.
 
 **Why it happens:** the check judges the options of the **running** driver (the first line of its output says so). That
 is still the stock driver loaded at boot, before 11b wrote its file:
@@ -526,10 +530,8 @@ To have both at every boot, VRAMShare's change goes into this guide's build, und
 **Why it happens:** VRAMShare's `scripts/vramshare-boot install` loads VRAMShare's own `nvidia-drm` at every boot
 ([memory sharing](glossary.md#memory-sharing-vramshare) through a [dma-buf](glossary.md#dma-buf) for Vulkan and its
 [NCCL fork](glossary.md#nccl-fork), not CUDA P2P), through that override line, in a file named to be read after
-`p2p.conf`. Both installs would then own `nvidia-drm`. The two together were tested only by hand, loaded live
-(VRAMShare's
-[nccl.md](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)),
-never as boot installs, so each tool refuses the other. `vramshare-boot install` refuses when this guide's boot install
+`p2p.conf`. Both installs would then own `nvidia-drm`. As two separate boot installs side by side they were never tested, so each
+tool refuses the other. Both in one build and one install is step 16c, which ran over a reboot. `vramshare-boot install` refuses when this guide's boot install
 owns the driver. The `p2p-check.sh` FAIL comes only from installing VRAMShare's anyway (its `--with-p2p` option).
 
 ## Turing: `geforce-bar1-resize` logs `resize failed (No space left on device)`
@@ -540,7 +542,9 @@ switch above it?)`, and BAR1 stays at 256 MB. On the test rig this happened in t
 chipset.
 
 **What it means:** the card's memory window could not be enlarged. The card's own USB-C controller sits in the same
-address range and is in the way.
+address range and is in the way. On any card the same line also comes from **Above 4G Decoding** being off in the
+BIOS: without it the firmware leaves no room for a larger window ([procedure step 1](procedure.md#1-bios)). Check
+that setting first.
 
 **What to do:** remove the card's USB-C controller and its UCSI function before the resize: [step T2 of the
 procedure](procedure.md#t2-add-the-usb-c-pre-step). Do not try the remove-and-rescan of the whole [root
@@ -1286,16 +1290,27 @@ from older builds.
 ([report](results/outside-reports.md#outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server)); explained from the
 driver's source.
 
-## NCCL over P2P: on AMD CPU lanes, faster when the cards read (`NCCL_P2P_READ_ENABLE=1`)
+<a id="nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1"></a>
+## NCCL over P2P: reading instead of writing (`NCCL_P2P_READ_ENABLE=1`) was faster on one board, slower on two others
 
 **You see:** P2P works and NCCL goes `via P2P/CUMEM` (or `via P2P/direct pointer` in one process), but large all-reduces
 between two cards on CPU lanes run no faster than the cards can write into each other: 8.9 GB/s (busbw) on two RTX 3090s
 at PCIe 4.0 x8, where reading across measured about 25 % faster than writing.
 
 **What it means:** this is not a fault. It is a setting that was worth having on one board: with it NCCL has each card
-read from the other, which was faster there than writing.
+read from the other, which was faster there than writing. It is not a rule for every machine with its cards on CPU
+lanes. Two readers set it on such machines and llama.cpp read prompts more slowly on both:
 
-**What to do**, for cards on CPU lanes only (no chipset or PCIe switch between a card and the CPU):
+| Machine | Without | With `NCCL_P2P_READ_ENABLE=1` |
+|---|---|---|
+| Three RTX 3090s on an EPYC 7302, every card at x16 on CPU lanes, over two of the CPU's root complexes ([report](results/outside-reports.md#outside-report-three-rtx-3090s-on-a-supermicro-h12ssl-i-epyc-7302)) | 2,795 tokens/s | 1,546 (45 % slower) |
+| RTX 5070 Ti + RTX 5060 Ti, both at PCIe 5.0 x8 on CPU lanes ([report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)) | 2,323 tokens/s | 1,970 (15 % slower) |
+
+On the first machine, programs on one card read the other card's memory 5.4 times more slowly than they write to it
+wherever the two cards sit on different root complexes.
+
+**What to do**, only as a trial, for two cards in the CPU slots of one board (no chipset or PCIe switch between a
+card and the CPU), with your own program timed with it and without it:
 
 ```bash
 export NCCL_P2P_READ_ENABLE=1
@@ -1325,15 +1340,16 @@ board reads between two CPU root ports were faster than writes; through the X570
 
 **Where it was found:** on the three RTX 3090s on an AMD X570 board ([three-cards.md](three-cards.md)), 2026-11-29, NCCL
 2.32.6 with the patched driver, [one process per card](glossary.md#one-process-for-all-cards-or-one-process-per-card).
-Tested on this one board only (Ryzen 9 5900X); an Intel board or another AMD chipset may behave differently. VRAMShare's
-NCCL fork reaches the same on such a pair by choosing to read by itself, only where its check measured reading faster
+Faster on this one board only (Ryzen 9 5900X); the two readers' results came in December 2026. VRAMShare's
+NCCL fork reaches the same on such a pair by choosing to read by itself, only where every pair sits on one host bridge
+of an AMD CPU at PCIe 4.0 x8 or better
 ([its
 nccl.md](https://github.com/Cinderella-Man/vramshare/blob/main/docs/nccl.md#with-real-cuda-p2p-too-p2p-for-small-calls-read-mode-for-large-ones)).
 
 ## NCCL slower in some starts than in others: the cards were idle when it started
 
 **You see:** the same vLLM or PyTorch run is fast one time and slower the next, with nothing changed. Or NCCL's
-all-reduces of 2 KB to 128 KB take two to three times longer than in another run: on two RTX 3090s over P2P,
+all-reduces of 2 KB to 128 KB take up to 2.4 times longer than in another run: on two RTX 3090s over P2P,
 18.5 µs at 2 KB instead of 7.9, and 27.9 µs at 32 KB instead of 14.1. Right before such a start,
 `nvidia-smi --query-gpu=pcie.link.gen.gpucurrent --format=csv` shows `1` for the cards.
 
@@ -1341,7 +1357,8 @@ all-reduces of 2 KB to 128 KB take two to three times longer than in another run
 slot runs at that moment. A GeForce card that has nothing to do runs its slot at the lowest speed, PCIe 1.0, to save
 power, and speeds up as soon as data moves. NCCL does not read it again: it plans every later call for the slow
 speed, for as long as the program runs. Calls of 2 KB to 128 KB then take a slower path. This is NVIDIA's NCCL as it
-is (2.32.6 and 2.32.7 alike), over P2P and through system RAM.
+is (2.32.6 and 2.32.7 alike), over P2P and through system RAM. It does not happen at every start on idle cards: in a
+later test, 54 starts on idle cards all planned for the full speed. What else decides it is not known.
 
 Who is hit: vLLM and PyTorch start NCCL early, often while the cards are still idle. In vLLM through system RAM, one
 of two starts generated a single stream 17 % slower (211 against 256 tokens/s). llama.cpp starts NCCL after loading the
@@ -1527,7 +1544,8 @@ idle RTX 3090 drew 100 W with its memory clock at the top (9751 MHz) against 10 
 kept full speed at 73 W (`P3`). Locking only the graphics clock (`-lgc`) is not enough: the card goes to `P5` and
 generation 2. A driver reload or a reboot drops the lock.
 
-**Where it was found:** three RTX 3090s on PCIe 4.0 x8 slots with this guide's patched driver 620, 2026-12-11:
+**Where it was found:** RTX 3090s on PCIe 4.0 x8 slots (the two CPU-lane cards of the three-card machine) with this
+guide's patched driver 620, 2026-12-11:
 `cudaMemcpyPeer` into a card idle for 30 seconds at 1.68 GB/s each way (`P8`, generation 1), 13.2 with that card's
 memory clock locked at 5001 MHz; into a card idle for only 5 seconds 13.2 (its CUDA context still held it up). Every
 byte right in every run.
