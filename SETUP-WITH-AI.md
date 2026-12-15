@@ -37,6 +37,12 @@ If you were asked to edit this repository instead of setting up a machine, this 
 
 ## 1. Before anything: where you run, and how root commands run
 
+**Linux, first.** This setup changes NVIDIA's Linux driver, so it runs on Linux only. Before anything else run
+`uname -s; cat /proc/version`. Stop here if `uname -s` is not `Linux` (Windows, macOS), or if `/proc/version` names
+`microsoft` or `WSL`: that is Linux under Windows (WSL2), where Windows' own driver keeps the cards and nothing of this
+can be installed. Tell the owner so, and that what works is Ubuntu 26.04 installed beside Windows (dual boot; a second
+SSD is the simplest), with you started again on that Linux. `which-setup.py` says the same (`Linux only: ...`).
+
 **Where you run.** Step 12 of the procedure stops the desktop, and every program started from it. If you run in a
 terminal on this machine's desktop, that ends you mid-step. You need to run inside `tmux`, in a login that is not the
 desktop's:
@@ -106,6 +112,7 @@ Read its section **Your setup** and pick the path:
 | NVIDIA's own driver (open modules) for RTX 50 P2P; RTX 40 "opt-in per card"; Maxwell "not tested"; RTX 3050 to 3070 Ti | not tested here | stop. Tell the owner what [docs/compatibility.md](docs/compatibility.md) says for their cards, and do nothing without their explicit choice |
 | NVIDIA's own driver often offers P2P on these cards already (data-centre cards only) | maybe nothing to install | run `which-setup.py --test` first; if every pair passes, there is nothing to do; otherwise ask the owner before the procedure |
 | One GPU | nothing to share | stop |
+| `Linux only: ...` (Windows, macOS, or Linux under Windows: WSL2) | nothing can be installed here | stop. Tell the owner, in `which-setup.py`'s words, that it needs Linux: Ubuntu 26.04 beside Windows (dual boot), then start again there |
 
 **Check it against the owner.** The owner's prompt usually names their cards. If `which-setup.py` sees other cards,
 fewer cards, or a card marked `NOT RUNNING` while the NVIDIA driver runs the others, stop and ask before anything

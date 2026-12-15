@@ -12,6 +12,11 @@ Is your problem not here? [Report it](../README.md#problems-and-reports). Where 
 [results](results/README.md#where-each-troubleshooting-entry-came-from). The entries below stand in the order the
 problems were found, so use the index or the search to reach yours.
 
+**Before anything**
+
+- [Windows, or Linux under Windows (WSL2): nothing to install, no `nvidia`
+  module](#windows-or-linux-under-windows-wsl2-nothing-to-install-no-nvidia-module)
+
 **While building** (the driver, or a CUDA program)
 
 - [The build stops with errors around `struct nv_cxl`, or at `field 'cxlds' has incomplete
@@ -746,6 +751,20 @@ back as `0xffffffff`**, with no error and no hang ([next entry](#peer-reads-retu
 boards, reads through the chipset are the weak spot; they just fail differently. The Intel chipset does not forward them
 at all. The B550 forwards them, and they work at light load, but heavy reads in both directions at once reset the
 machine.
+
+## Windows, or Linux under Windows (WSL2): nothing to install, no `nvidia` module
+
+**You see:** on Windows the procedure's commands do not exist. In WSL2 (Ubuntu under Windows) `nvidia-smi` lists your
+cards, but `lsmod` shows no `nvidia` module, `modprobe nvidia` fails, there is no `/usr/src/nvidia-*` to build, and
+`tools/which-setup.py` prints `Linux only: this is Linux under Windows (WSL2)`.
+
+**What it means:** this guide patches NVIDIA's Linux driver. On Windows, and in WSL2, Windows' own closed NVIDIA
+driver keeps the cards: WSL reaches them through a virtual device (`/dev/dxg`) and never loads NVIDIA's Linux kernel
+modules.
+
+**What to do:** install Ubuntu 26.04 beside Windows (dual boot; a second SSD is the simplest, and Windows stays as it
+is), boot into it, and follow [the procedure](procedure.md) there. Your models, the cards and their memory are the
+same; only the system that runs them changes.
 
 ## `TNS` between two cards on an Intel Core CPU
 

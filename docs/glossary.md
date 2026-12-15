@@ -218,6 +218,13 @@ is not, so Secure Boot is switched off, or the module is signed with your own ke
 
 ## The driver
 
+### Linux only, WSL2, dual boot
+
+Both projects change NVIDIA's Linux driver, so they run on Linux only (tested on Ubuntu 26.04). **WSL2** is Linux
+running inside Windows: there Windows' own NVIDIA driver keeps the cards, and NVIDIA's Linux kernel modules are never
+loaded, so nothing of either project can be installed in it. **Dual boot** means Linux installed beside Windows, often
+on a second SSD: you pick the system when the PC starts, and Windows stays as it is.
+
 <a id="driver-580-595-615"></a>
 ### Driver 580, 595, 615, 620
 

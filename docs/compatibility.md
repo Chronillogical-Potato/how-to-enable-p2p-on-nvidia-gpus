@@ -26,6 +26,10 @@ yours, see [outside reports](results/outside-reports.md).
 A card with a card of another generation that has no row here, such as a Tesla V100 beside an RTX 3090: see
 [When P2P is not possible](#when-p2p-is-not-possible-what-vramshare-tested).
 
+**Every row is Linux.** The guide patches NVIDIA's Linux driver. On Windows nothing of it can be installed, and Linux
+under Windows (WSL2) does not help either: Windows' own driver keeps the cards there, and WSL never loads NVIDIA's Linux
+kernel modules. On a Windows PC: Ubuntu 26.04 beside Windows (dual boot).
+
 ## `OK` is not proof
 
 `nvidia-smi topo -p2p r` showing `OK` (and `cudaDeviceCanAccessPeer` = 1) means only that the driver offers P2P for

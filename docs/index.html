@@ -75,6 +75,7 @@ footer { color: var(--muted); font-size: .88rem; margin-top: 24px; text-align: c
 <main>
   <h1>P2P for your NVIDIA cards</h1>
   <p class="lede">Pick your cards. Get the answer, and one message for your AI that sets it all up.</p>
+  <p class="muted"><strong>Linux only</strong> (Ubuntu 26.04): both routes change NVIDIA's Linux driver. Not Windows, and not WSL2 under Windows, where Windows' own driver keeps the cards. On a Windows PC, install Ubuntu beside it (dual boot) first.</p>
 
   <section aria-labelledby="q-cards">
     <h2 id="q-cards">Your cards</h2>
@@ -99,7 +100,7 @@ footer { color: var(--muted); font-size: .88rem; margin-top: 24px; text-align: c
     <p class="muted" id="prompt-missing" hidden></p>
     <pre id="prompt"></pre>
     <button class="copy" id="copy" type="button">Copy</button><span class="copied" id="copied" role="status"></span>
-    <p class="muted" style="margin-top:10px">Claude Code, Codex or a similar agent, on the machine with the cards.</p>
+    <p class="muted" style="margin-top:10px">Claude Code, Codex or a similar agent, on the machine with the cards, running Linux.</p>
   </section>
 
   <footer>

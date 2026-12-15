@@ -1,4 +1,5 @@
-# How to enable P2P on NVIDIA GeForce GPUs (Ubuntu 26.04)
+<a id="how-to-enable-p2p-on-nvidia-geforce-gpus-ubuntu-2604"></a>
+# How to enable P2P on NVIDIA GeForce GPUs (Linux: Ubuntu 26.04)
 
 You have two or more GeForce cards and run one model across them. Today everything one card sends the other takes a
 detour through system RAM, because NVIDIA's driver switches the direct route off for GeForce cards.
@@ -7,6 +8,10 @@ This guide switches it on: GPU-to-GPU peer-to-peer (P2P) over PCIe, on Ubuntu 26
 straight into the other's memory instead of through system RAM. CUDA, NCCL, PyTorch and vLLM then use it with no
 change. It was tested and works on two RTX 3090s and on two RTX 3080s. Turing cards and pairs of two generations work
 too, and are marked experimental.
+
+**Linux only.** The guide patches NVIDIA's Linux driver. There is no Windows version, and [WSL2](docs/glossary.md#linux-only-wsl2-dual-boot) does not help:
+there Windows' own driver keeps the cards. On a Windows PC, install Ubuntu 26.04 beside Windows (dual boot; a second SSD is
+the simplest) and run your models from Linux.
 
 - **Cards of different generations that CUDA will not pair**, such as a Tesla V100 beside an RTX 3090? See
   [VRAMShare](#when-p2p-is-not-possible-vramshare).
@@ -114,7 +119,8 @@ through system RAM where neither works.
 
 ## What it takes
 
-- **Ubuntu 26.04 with NVIDIA's driver 620.73.04, and a second machine to work from over SSH.** The procedure stops the
+- **Linux: Ubuntu 26.04 with NVIDIA's driver 620.73.04, and a second machine to work from over SSH.** Not Windows,
+  not WSL2. The procedure stops the
   desktop while the driver is swapped.
 - **A patched kernel driver.** The guide replaces NVIDIA's open kernel modules with a patched build of the same
   version. `libcuda` and `nvidia-smi` stay Ubuntu's own packages. Read the [disclaimer](#disclaimer); what is in the
