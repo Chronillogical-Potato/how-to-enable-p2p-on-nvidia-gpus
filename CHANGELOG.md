@@ -7,6 +7,20 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
+## 2026-12-15
+
+- **Intel Core CPUs: why there is no P2P, and what works instead.** A reader lent their Core i9-10900KF with an RTX
+  3060 and an RTX 3090 in its CPU slots, and every test ran on it. Writes between the cards crossed at 6.6 GB/s, every
+  word right; every word read across came back as `0xffffffff`, without an error. The patched driver refused the pair
+  (`TNS`), as designed. Forced to allow writes only, the driver said yes, but CUDA gave no peer access. VRAMShare,
+  which writes only on such a CPU, made llama.cpp's prompts 11-13 % faster and NCCL 1.5 times as fast as through
+  system RAM. New page: [docs/intel.md](docs/intel.md). New: the reader's report, a compatibility entry, a
+  troubleshooting entry (`TNS` on an Intel Core CPU), the README's card table and its VRAMShare list, boards.md, the
+  glossary, `SETUP-WITH-AI.md`.
+- `tools/which-setup.py` (the same file as VRAMShare's): on an Intel Core CPU it names VRAMShare's write-only route,
+  the measured numbers, and the NCCL fork from commit `2be69edb` on.
+- `docs/procedure.md` checks VRAMShare's option with `sudo cat` (root-only in modules built before 2026-12-15).
+
 ## 2026-12-14
 
 - boards.md: on AMD's AM5 chipset (B650, X670, X870), copies into the chipset card ran at about 2.3 GB/s, a third of

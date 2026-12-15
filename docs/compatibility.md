@@ -89,6 +89,7 @@ Every setup tried so far. Each row links to its section [below](#each-setup-in-d
 | [RTX 5080 + RTX 5060 Ti 16 GB](#rtx-5080--rtx-5060-ti-16-gb-on-an-asus-x670e) | ASUS X670E | **offered, data not checked yet** |
 | [Four RTX 3090s behind a PCIe switch](#four-rtx-3090s-behind-a-pex88096-switch-on-an-asrock-x470) | ASRock X470 Taichi Ultimate, a PEX88096 switch card | **works**; 26.36 GB/s each way |
 | [RTX 5070 Ti + RTX 5060 Ti 16 GB](#rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850) | ASUS ProArt B850-CREATOR | **works** on NVIDIA's own driver, data checked; llama.cpp prompts 7 % faster |
+| [RTX 3060 + RTX 3090](#rtx-3060--rtx-3090-on-an-intel-core-i9-10900kf) | Alienware, Intel Core i9-10900KF, both cards in CPU slots | **not possible** on any driver: the CPU passes writes between its slots, not reads; the patched driver refuses the pair (`TNS`), as designed. VRAMShare works there ([intel.md](intel.md)) |
 
 ### The procedure itself
 
@@ -309,6 +310,21 @@ PCIe 5.0 x8, on an ASUS ProArt B850-CREATOR with a Ryzen 5 9600X; NVIDIA's own d
 - llama.cpp in tensor split: prompts 7 % faster with P2P, generation the same.
 - This guide's integrity test was not run: it needs the guide's patched driver.
 
+### RTX 3060 + RTX 3090 on an Intel Core i9-10900KF
+
+A reader's machine ([issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10)), run by
+us over SSH: an RTX 3060 12 GB and an RTX 3090 24 GB, each in a CPU slot of a Core i9-10900KF at PCIe 3.0 x8, this
+guide's patched driver 620.73.04 ([the report](results/outside-reports.md#outside-report-rtx-3060--rtx-3090-on-an-intel-core-i9-10900kf)).
+**P2P: not possible, on any driver.**
+
+- Writes from one card into the other crossed at 6.6 GB/s, every word right; every word read across came back as
+  `0xffffffff`, with no error. CUDA's peer access needs both.
+- The patched driver refused the pair (`TNS` both ways), as designed, with no error in the kernel log.
+- Forced to allow writes only (`ForceP2P=0x10`), the driver said `OK` for writes, but CUDA still gave no peer access
+  and NCCL went through system RAM.
+- VRAMShare, which writes only on such a CPU: NCCL 1.5 times as fast as through system RAM, llama.cpp's tensor split
+  11-13 % faster on prompts of a dense 27B model, every result right ([intel.md](intel.md)).
+
 <a id="when-p2p-is-not-possible-what-drmshare-tested"></a>
 ## When P2P is not possible: what VRAMShare tested
 
@@ -319,6 +335,7 @@ The cases the [README](../README.md#when-p2p-is-not-possible-vramshare) sends to
 | A Tesla V100 with a GeForce card | the V100 runs only on NVIDIA's closed driver 580 (this guide's patched driver cannot run it), and CUDA refuses peer access between two architectures | V100 + RTX 3090, V100 + RTX 3080, V100 + RTX 2060, V100 + GTX 1070 Ti, on 580 |
 | A Pascal card (GTX 10, P106) with a card of another generation | the same: Pascal runs only on 580, and CUDA refuses peer access between two architectures | Volta + Pascal (V100 + GTX 1070 Ti); Ampere + Pascal (RTX 3060 + GTX 1070 Ti: llama.cpp's prompts on the RTX 3060 through VRAMShare's CUDA layer); Pascal with Turing not tested |
 | Two generations of Turing or newer (for example RTX 2060 + RTX 3060), on NVIDIA's stock driver | the routes of [mixed-generations.md](mixed-generations.md) need this guide's patched driver, plus a patched copy of `libcuda` or root | RTX 2060 + RTX 3060 on 580, 595 and 615 |
+| Any cards in two slots of an Intel Core CPU (desktop or laptop) | the CPU passes writes between its slots but not reads, and CUDA's peer access needs both: no driver gives P2P there ([intel.md](intel.md)) | RTX 3060 + RTX 3090 on a Core i9-10900KF, writes only: NCCL 1.5x, llama.cpp's tensor split +7 to +13 % on prompts, PyTorch training +6.5 %, every result right |
 | Your program uses Vulkan, not CUDA (llama.cpp's Vulkan backend) | P2P only reaches CUDA programs | llama.cpp tensor parallel with the all-reduce through shared video memory: same results; faster on V100 + RTX 3090 (prompts +18 %), not on RTX 2060 + RTX 3060. Together with this guide's patched driver: tested, in one build ([procedure step 16c](procedure.md#16c-vramshare-too-one-build-one-install)) |
 
 VRAMShare does not get around the board: where the board does not carry peer traffic (the switches of mining boards),

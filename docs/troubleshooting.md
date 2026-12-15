@@ -46,6 +46,8 @@ problems were found, so use the index or the search to reach yours.
 **After a reboot** (the BAR1 resize, the boot install)
 
 - [`nvidia-smi` shows `GNS` again](#nvidia-smi-shows-gns-again-after-a-reboot)
+- [An Intel Core CPU: `nvidia-smi topo -p2p r` shows `TNS` between the cards, with a clean install and no error in the
+  kernel log](#tns-between-two-cards-on-an-intel-core-cpu)
 - [`p2p-install.sh` stops with `ABORT: the initramfs carries an nvidia
   module`](#p2p-installsh-refuses-abort-the-initramfs-carries-an-nvidia-module)
 - [`p2p-install.sh` stops with `other modprobe.d lines set the options this install owns, or hook
@@ -745,6 +747,24 @@ boards, reads through the chipset are the weak spot; they just fail differently.
 at all. The B550 forwards them, and they work at light load, but heavy reads in both directions at once reset the
 machine.
 
+## `TNS` between two cards on an Intel Core CPU
+
+**You see:** on a PC with an Intel Core CPU (desktop or laptop), both cards in CPU slots, the patched driver loads
+cleanly, the memory windows are large enough, the kernel log has no error, and `p2p-check.sh` says `SETUP OK`. But
+`nvidia-smi topo -p2p r` shows `TNS` between the cards, and CUDA gives no peer access.
+
+**What it means:** the driver refuses the pair on purpose. Intel's desktop and laptop CPUs pass writes between their
+slots but not reads, and CUDA's peer access needs both. Nothing is wrong with your install, and no setting changes it:
+P2P is impossible in these slots, on any driver, whatever the cards.
+
+**What to do:** do not force it (`ForceP2P` with reads on gives wrong data with no error). What works instead, with
+measured numbers: [intel.md](intel.md). In short: VRAMShare, which needs only the writes, or llama.cpp's default layer
+split, which needs no P2P.
+
+**Where it was found:** a reader's Core i9-10900KF with an RTX 3060 + RTX 3090
+([the report](results/outside-reports.md#outside-report-rtx-3060--rtx-3090-on-an-intel-core-i9-10900kf),
+[issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10)).
+
 ## Peer reads return `0xffffffff`, writes work
 
 **You see:** writes into the other card's memory arrive byte-exact in both directions, but everything read from the
@@ -752,7 +772,8 @@ other card comes back as `0xffffffff`, in both directions. No error, no hang, no
 integrity test's read transfers (`load` and `pull`) and `tools/p2p_patterns r01` / `r10` to fail.
 
 **What it means:** one card sits behind the board's chipset, and this chipset lets writes between the cards through but
-not reads.
+not reads. Between two CPU slots of an Intel Core CPU the same happens, and there the driver refuses the pair
+(`TNS`): [intel.md](intel.md).
 
 **What to do:** there is no fix in software. Either put both cards on CPU lanes (a board that splits them x8/x8), or use
 only software that writes into the other card. NCCL shows its mode at the end of each `via P2P/...` line with

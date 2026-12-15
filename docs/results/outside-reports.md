@@ -5,10 +5,11 @@
   what failed, and each number they measured. All of them are about
   [P2P](../glossary.md#p2p-peer-to-peer-peer-access): the cards send data straight to each other instead of through
   [system RAM](../glossary.md#system-ram).
-- **In short:** nine machines with a full report so far; shorter reports have a row in
+- **In short:** ten machines with a full report so far; shorter reports have a row in
   [compatibility.md](../compatibility.md#readers-machines-outside-reports) and in
   [boards.md](../boards.md#what-is-known-board-by-board). On every one, the copies that were checked arrived byte for
-  byte once the machine was set up right. Not every pair was checked on every machine: each report says what was. What that bought depended on the program. llama.cpp with one model in
+  byte once the machine was set up right. One machine, on an Intel desktop CPU, cannot have P2P at all: its CPU passes
+  writes between the cards but not reads ([intel.md](../intel.md)). Not every pair was checked on every machine: each report says what was. What that bought depended on the program. llama.cpp with one model in
   [tensor split](../glossary.md#tensor-parallel-tensor-split-layer-split) gained most:
   [prompts](../glossary.md#prompt-processing-and-generation) 6 to 56 % faster and generation 8 to 18 % faster on
   four RTX 2080 Ti, prompts 7 % faster on an RTX 5070 Ti + RTX 5060 Ti. Layer split gained nothing, and vLLM and
@@ -38,6 +39,7 @@ One row per report, in the order of the sections below. New reports are added at
 | [Four RTX 3090s](#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470), behind a PCIe switch | ASRock X470 Taichi Ultimate, Ryzen 9 3950X; a Broadcom PEX88096 PCIe 4.0 switch card in the CPU slot | **works**: all six pairs, 26.36 GB/s each way, three pairs checked byte for byte; vLLM 21 -> 96 tokens/s for one user, with the switch and P2P arriving together | [#7](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/7), 2026-12-02 |
 | [RTX 5070 Ti + RTX 5060 Ti 16 GB](#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850), two different RTX 50 chips | ASUS ProArt B850-CREATOR, Ryzen 5 9600X; NVIDIA's own driver 620.85.02, no patch | **works**: every copy checked with `p2p_patterns` once three settings were in, 18-21 GB/s; llama.cpp prompts 7 % faster, generation the same | [#8](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/8), 2026-12-03 |
 | [Three RTX 3090s](#outside-report-three-rtx-3090s-on-a-supermicro-h12ssl-i-epyc-7302), every card at x16 on CPU lanes | Supermicro H12SSL-i, EPYC 7302, one socket | **works**: every byte checked on all three pairs, 26.4 GB/s each way; llama.cpp in tensor split generates 69 % faster than layer split, at the same prompt speed | [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1) |
+| [RTX 3060 + RTX 3090](#outside-report-rtx-3060--rtx-3090-on-an-intel-core-i9-10900kf), both in CPU slots | Alienware, Intel Core i9-10900KF; this guide's patched driver 620.73.04 | **does not work, on any driver**: the CPU passes writes between its slots, not reads; the driver refuses the pair, as designed. VRAMShare works there | [issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10), 2026-12-14/15 |
 
 <a id="outside-reports-rtx-30-pairs-on-two-huananzhi-x99-boards"></a>
 <a id="outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8"></a>
@@ -637,6 +639,47 @@ kernel 7.0.0-44:
 
 **Not tested:** the driver's 620.73.04 version in these runs (the reporter ported the fork to it afterwards; the
 numbers here are 615.71.09), two cards only, vLLM, and what holds this machine's route through system RAM back.
+
+<a id="outside-report-rtx-3060--rtx-3090-on-an-intel-core-i9-10900kf"></a>
+## RTX 3060 + RTX 3090 on an Intel Core i9-10900KF, both in CPU slots (does not work)
+
+**In short:** the first Intel desktop CPU reported here. Its two CPU slots pass one card's writes into the other card's
+memory but not its reads, so CUDA's peer access, which needs both, is impossible on any driver. This guide's patched
+driver refused the pair, as designed. Forced to allow writes only, the driver said yes, but CUDA still gave no peer
+access. What worked instead was [VRAMShare](https://github.com/Cinderella-Man/vramshare), which writes only on such a
+CPU: llama.cpp's prompts 11-13 % faster and NCCL 1.5 times as fast as through system RAM. Why, and what to do on such
+a machine: [intel.md](../intel.md).
+
+| | |
+|---|---|
+| Cards | RTX 3060 12 GB (GA106) and RTX 3090 24 GB (GA102), each in a CPU slot at PCIe 3.0 x8 (root ports `00:01.0` and `00:01.1`) |
+| Board | Alienware, Intel Core i9-10900KF (Comet Lake, 10th generation); IOMMU in passthrough (`intel_iommu=on iommu=pt`) |
+| Software | Ubuntu 26.04, kernel 7.0; this guide's patched driver 620.73.04, built and installed by the reader with the procedure |
+| Who, when | [issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10), 2026-12-14; the reader then lent the machine and we ran the tests over SSH, 2026-12-15 |
+
+**Result:**
+
+- **The install was clean.** Both memory windows large enough, zero errors in the kernel log, `p2p-check.sh`
+  `SETUP OK`. `nvidia-smi topo -p2p r` said `TNS` both ways: the driver's refusal for this CPU, as designed.
+- **Writes cross, reads do not.** With VRAMShare's copy test, each card wrote 64 MiB into the other at 6.6 GB/s, every
+  word right. Every word read across came back as `0xffffffff` (1,048,576 of 1,048,576), at an impossible 10 GB/s, with
+  no line in the kernel log and no PCIe error report.
+- **No P2P with writes only.** Loaded with `NVreg_RegistryDwords=ForceP2P=0x10` (writes forced on, reads not),
+  `nvidia-smi topo -p2p w` said `OK`, but `cudaDeviceCanAccessPeer` stayed 0 both ways, and NVIDIA's NCCL logged that
+  P2P is disabled. The driver was put back without it. Reads forced on too was not run: every read would be wrong.
+- **VRAMShare** (its `nvidia-drm` built from the same patched tree, its NCCL fork from commit `2be69edb`), against
+  NVIDIA's NCCL through system RAM: NCCL's all-reduce 6.0 against 4.0 GB/s; llama.cpp's tensor split with Qwen3.8-27B
+  Q4_K_M 1,140-1,190 against 1,025-1,060 prompt tokens/s (+11-13 %) and 40.0 against 38.6 generated; Qwen4-35B-A3B
+  +7 % on prompts, +5 % generated; PyTorch training a GPT model of 350M parameters +6.5 %. Every result was checked: 0
+  wrong. VRAMShare's report has every number:
+  [its results](https://github.com/Cinderella-Man/vramshare/blob/main/docs/results/nccl.md#rtx-3060--rtx-3090-on-the-two-cpu-slots-of-a-core-i9-10900kf-works-writes-only).
+- llama.cpp's default layer split needs no P2P: it read 8K-token prompts fastest of all here (1,660 tokens/s) and was
+  the fastest at everything on the mixture-of-experts model.
+
+**On the way:** the reader's first copy test was a modified one that asked for a CPU mapping of the other card's
+memory; the driver refuses that on any machine. The repository's own test, unmodified, gave the result above.
+
+**Not tested:** NVLink, a PCIe switch card, a card behind the chipset, three or more cards, other Intel generations.
 
 ## Add your report
 

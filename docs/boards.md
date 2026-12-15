@@ -82,8 +82,10 @@ the other per second.
   ([issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10)). No driver can change
   this: it is how the CPU is built. `which-setup.py` knows the rule and names what is left on such a board:
   [VRAMShare](https://github.com/Cinderella-Man/vramshare)'s NCCL fork, which sends NCCL's data from card to card
-  without CUDA P2P (it checks every pair first; not tested on an Intel desktop CPU yet), or a PCIe switch with both
-  cards below it.
+  without CUDA P2P, or a PCIe switch with both cards below it. On that Core i9-10900KF VRAMShare's writes crossed at
+  6.6 GB/s, every word right, while every read came back as `0xffffffff`; its NCCL fork, which writes only on such a
+  CPU, made llama.cpp's prompts 11-13 % faster and NCCL 1.5 times as fast as through system RAM. Why, what you would
+  see, and what works instead: [intel.md](intel.md).
 - **On every board: the IOMMU in passthrough mode** ([procedure step 4](procedure.md#4-iommu-in-passthrough-mode)),
   or writes into the other card can be lost without any error. The
   [IOMMU](glossary.md#iommu-passthrough-iommupt) is the part of the CPU that checks which device may touch which

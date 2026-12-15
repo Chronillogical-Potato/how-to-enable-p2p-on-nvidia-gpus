@@ -165,7 +165,7 @@ const LLAMA_DETAILS = `<p>llama.cpp, one 27B model across RTX 3090s, through sys
   <p>Both sides built with NCCL, which alone made prompts about 4× faster on the X570 board's three cards. Two cards
   gain far less from NCCL (4 % on two RTX 3090s, 46 % on an RTX 3060 + GTX 1070 Ti): without it llama.cpp has its own
   all-reduce for exactly two cards. llama.cpp's default layer split gains nothing.</p>`;
-const BOARD_NOTE = 'Your motherboard matters as much as your cards: slots wired to the CPU are best, a chipset slot works at its speed, cards behind a mining board\'s switches get nothing through. On an Intel desktop CPU (Core) the patched driver refuses two cards in its CPU slots. Your AI checks the slots first.';
+const BOARD_NOTE = 'Your motherboard matters as much as your cards: slots wired to the CPU are best, a chipset slot works at its speed, cards behind a mining board\'s switches get nothing through. On an Intel desktop CPU (Core) no driver gives P2P between two cards in its CPU slots, whatever the cards: it passes writes between them, not reads. VRAMShare works there (llama.cpp prompts +11-13 %, NCCL 1.5x): docs/intel.md. Your AI checks the slots first.';
 
 const PATHS = {
   ga102: { v: ['Verified', 'v-ok'], repo: P2P, what: 'P2P with this guide\'s patched driver.',

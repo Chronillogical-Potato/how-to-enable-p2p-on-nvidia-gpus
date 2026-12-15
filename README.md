@@ -85,12 +85,13 @@ faster. Every number: [docs/results](docs/results/README.md) and [docs/benchmark
 | RTX 3050 to 3070 Ti, RTX 40 series | not tested | [the procedure](docs/procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) |
 | RTX 50 series | **works** in an outside report (RTX 5070 Ti + RTX 5060 Ti); not tested here | [compatibility](docs/compatibility.md#which-path-in-detail) |
 | A Tesla V100 or a GTX 10 card with a card of another generation | **not possible** with P2P | [VRAMShare](#when-p2p-is-not-possible-vramshare) |
+| Any cards in two slots of an Intel Core CPU (desktop or laptop), two RTX 3090s too | **not possible** on any driver: the CPU passes writes between its slots, not reads | [intel.md](docs/intel.md): why, and what works instead |
 
 Every setup tried so far, ours and readers', with its result: [docs/compatibility.md](docs/compatibility.md).
 
 Whatever the cards, the **motherboard** decides whether the traffic gets through and how fast. Both cards in slots
 wired to the CPU is best, except on an Intel desktop CPU (Core): it carries only writes between its slots, and the
-patched driver refuses that pair. One card in a chipset slot works, at that slot's speed. Two cards behind the same chipset,
+patched driver refuses that pair ([intel.md](docs/intel.md)). One card in a chipset slot works, at that slot's speed. Two cards behind the same chipset,
 or behind the switches of a mining board, get nothing through. Check yours before you install anything:
 [boards.md](docs/boards.md).
 
@@ -178,6 +179,9 @@ VRAMShare is for:
 - **programs that use Vulkan rather than CUDA**, such as llama.cpp's Vulkan backend.
 - **an NVIDIA card beside an AMD Radeon card.** CUDA P2P cannot exist between two vendors; VRAMShare shares memory
   between them ([its AMD page](https://github.com/Cinderella-Man/vramshare/blob/main/docs/amd.md)).
+- **any cards on an Intel Core CPU** (desktop or laptop). It passes writes between its slots but not reads, so no
+  driver gives P2P there. VRAMShare needs only the writes: on an RTX 3060 + RTX 3090 llama.cpp read prompts 11-13 %
+  faster and NCCL ran 1.5 times as fast as through system RAM ([intel.md](docs/intel.md)).
 
 VRAMShare does not get around the board: where the board drops peer traffic, nothing arrives either way. What VRAMShare
 tested: [compatibility.md](docs/compatibility.md#when-p2p-is-not-possible-what-vramshare-tested). How its NCCL fork
