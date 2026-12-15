@@ -7,7 +7,7 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
-## Release .6 of VRAMShare's NCCL fork (date of publishing)
+## 2026-12-15: release .6 of VRAMShare's NCCL fork
 
 - The NCCL fork's download in [procedure step 15](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p) and the
   idle-link troubleshooting entry move to release `.6` (`v2.32.7-vramshare.6`, commit `2be69edb`): release `.5` plus the
