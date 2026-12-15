@@ -1475,7 +1475,7 @@ both override `nvidia-drm` for the kernel, and each refuses the other.
    off during the trial; the boot's `modprobe` reads it. After the reboot, besides 16b's checks:
 
    ```bash
-   cat /sys/module/nvidia_drm/parameters/peer_vidmem_dmabuf
+   sudo cat /sys/module/nvidia_drm/parameters/peer_vidmem_dmabuf
    ```
 
    It must print `Y`.
