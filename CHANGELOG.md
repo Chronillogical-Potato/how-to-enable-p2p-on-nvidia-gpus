@@ -10,13 +10,12 @@
 ## 2026-12-15: release .7 of VRAMShare's NCCL fork
 
 - The NCCL fork's download in [procedure step 15](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p) and the
-  idle-link troubleshooting entry move to release `.7` (`v2.32.7-vramshare.7`, commit `fff67876`). Over CUDA P2P it is
-  the same as `.6`, also with VRAMShare's option in the patched driver: cards that all have CUDA P2P keep NCCL's P2P by
-  themselves (on two RTX 3090s P2P alone was 3-10 % faster from 2 MiB than with VRAMShare's transport added). Where a
-  card is not reached over P2P (three cards on an AMD CPU without `NCCL_P2P_LEVEL`), VRAMShare's option now turns
-  memory sharing on by itself, without a setting. With `NCCL_P2P_LEVEL=SYS`, this guide's setting for three cards,
-  every pair stays on P2P, which was faster on three RTX 3090s (6.3 against 6.1 GB/s at 128 MiB, 3.4 against 1.3
-  GB/s at 32 KiB).
+  idle-link troubleshooting entry move to release `.7` (`v2.32.7-vramshare.7`, commit `78f9a014`). Over CUDA P2P it
+  keeps cards that all have P2P on NCCL's P2P, also with VRAMShare's option in the patched driver (on two RTX 3090s P2P
+  alone was 3-10 % faster from 2 MiB than with VRAMShare's transport added), and on an AMD CPU it now uses P2P among
+  three or more cards without `NCCL_P2P_LEVEL` ([three cards](docs/three-cards.md), [troubleshooting](docs/troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)):
+  three RTX 3090s, llama.cpp's prompts 1,690-1,710 against 1,354-1,363 tokens/s without the setting, generation 63-64
+  against 56.
 - `tools/which-setup.py` and `tools/vllm-volta`: the same files as VRAMShare's (release `.7`: nothing to set).
 
 ## 2026-12-15: release .6 of VRAMShare's NCCL fork

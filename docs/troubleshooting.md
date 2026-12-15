@@ -823,7 +823,9 @@ export NCCL_P2P_LEVEL=PHB
 ```
 
 Then check the `via` line again ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)). The NCCL inside PyTorch and vLLM
-reads the same variable. Upstream's README gives the same advice. (`SYS` would also allow pairs on two different CPU
+reads the same variable. VRAMShare's NCCL fork from release `.7` on needs no setting for three or more cards on an AMD
+CPU: it allows P2P up to the CPU by itself wherever the driver offers it ([procedure step
+15](procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p)). Upstream's README gives the same advice. (`SYS` would also allow pairs on two different CPU
 sockets. On Intel's Xeon E5/E7 up to v4 the driver offers no P2P between those, and elsewhere it can be slower than
 system RAM: [two CPU sockets](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-system-ram).)
 
@@ -1413,7 +1415,7 @@ experimental.
 
 ```bash
 R=https://github.com/Cinderella-Man/nccl-vramshare/releases/download/v2.32.7-vramshare.7
-A=nccl-vramshare-2.32.7-fff6787-cuda13.5-x86_64    # Turing and newer, driver 580+; older cards: ...-cuda12.9-x86_64
+A=nccl-vramshare-2.32.7-78f9a01-cuda13.5-x86_64    # Turing and newer, driver 580+; older cards: ...-cuda12.9-x86_64
 wget $R/$A.tar.xz $R/SHA256SUMS
 sha256sum -c --ignore-missing SHA256SUMS
 tar xf $A.tar.xz

@@ -34,6 +34,10 @@
    ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
    `SYS` checked on this machine ([below](#llamacpp-build-it-with-nccl)), `PHB` on a single-socket EPYC 7302 with
    three RTX 3090s (outside report, [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1): the same speed as `SYS`).
+   VRAMShare's NCCL fork from release `.7` on ([procedure step 15](procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p))
+   needs no setting for this: it allows P2P up to the CPU by itself wherever the driver offers it. On three RTX 3090s
+   (X570, one behind the chipset) llama.cpp's prompts 1,690-1,710 against 1,354-1,363 tokens/s without the setting,
+   generation 63-64 against 56 (2026-12-15).
 5. **`NCCL_P2P_READ_ENABLE=1`: on this machine, only for a job on its two CPU-lane cards.** Two readers who set it
    with every card on CPU lanes lost 15 % and 45 % on llama.cpp's prompts, so measure it on yours
    ([troubleshooting](troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)).

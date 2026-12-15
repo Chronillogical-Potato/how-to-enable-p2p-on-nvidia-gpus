@@ -1094,7 +1094,10 @@ is faster than NVIDIA's NCCL over P2P, with nothing to set. It needs nothing els
   card writes its part straight into the other card's memory, and no card waits for a separate signal. On two RTX
   3090s, against NVIDIA's NCCL with this guide's settings: the smallest all-reduces 38-40 % faster, 32-128 KiB 43-46 %,
   512 KiB 22 %; llama.cpp generated 5 % faster and read prompts 1 % faster, GPT training ran 2 % faster.
-- **Three cards: small all-reduces 40-45 % faster**; llama.cpp generation 8 % faster, prompts level.
+- **Three cards: small all-reduces 40-45 % faster**; llama.cpp generation 8 % faster, prompts level. On an AMD CPU,
+  from release `.7` on, it also uses P2P among three or more cards without `NCCL_P2P_LEVEL`, which NVIDIA's NCCL
+  needs for that ([three cards](three-cards.md)): llama.cpp's prompts 1,690-1,710 against 1,354-1,363 tokens/s on three
+  RTX 3090s without the setting.
 - **It chooses reading for you**, only where every pair of cards sits on one host bridge of an AMD CPU at PCIe 4.0
   x8 or better: two cards in the CPU slots of a desktop board, not the cards of a server board that sit on separate
   root complexes. A value you set for `NCCL_P2P_READ_ENABLE` still wins, so the settings above stay right with it.
@@ -1107,7 +1110,7 @@ guide, it is experimental.
 
 ```bash
 R=https://github.com/Cinderella-Man/nccl-vramshare/releases/download/v2.32.7-vramshare.7
-A=nccl-vramshare-2.32.7-fff6787-cuda13.5-x86_64    # the CUDA 13 build: driver 580 or newer
+A=nccl-vramshare-2.32.7-78f9a01-cuda13.5-x86_64    # the CUDA 13 build: driver 580 or newer
 wget $R/$A.tar.xz $R/SHA256SUMS
 sha256sum -c --ignore-missing SHA256SUMS
 tar xf $A.tar.xz
