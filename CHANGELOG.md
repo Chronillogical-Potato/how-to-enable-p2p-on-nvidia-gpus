@@ -14,7 +14,9 @@
   the same as `.6`, also with VRAMShare's option in the patched driver: cards that all have CUDA P2P keep NCCL's P2P by
   themselves (on two RTX 3090s P2P alone was 3-10 % faster from 2 MiB than with VRAMShare's transport added). Where a
   card is not reached over P2P (three cards on an AMD CPU without `NCCL_P2P_LEVEL`), VRAMShare's option now turns
-  memory sharing on by itself, without a setting.
+  memory sharing on by itself, without a setting. With `NCCL_P2P_LEVEL=SYS`, this guide's setting for three cards,
+  every pair stays on P2P, which was faster on three RTX 3090s (6.3 against 6.1 GB/s at 128 MiB, 3.4 against 1.3
+  GB/s at 32 KiB).
 - `tools/which-setup.py` and `tools/vllm-volta`: the same files as VRAMShare's (release `.7`: nothing to set).
 
 ## 2026-12-15: release .6 of VRAMShare's NCCL fork
