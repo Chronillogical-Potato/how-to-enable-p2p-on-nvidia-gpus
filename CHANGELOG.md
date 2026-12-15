@@ -7,6 +7,14 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
+## Release .6 of VRAMShare's NCCL fork (date of publishing)
+
+- The NCCL fork's download in [procedure step 15](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p) and the
+  idle-link troubleshooting entry move to release `.6` (`v2.32.7-vramshare.6`, commit `2be69edb`): release `.5` plus the
+  Intel Core CPU change, the same over CUDA P2P. [docs/intel.md](docs/intel.md) names the download instead of a build
+  from the fork's branch.
+- `tools/which-setup.py`: the same file as VRAMShare's (release `.6`).
+
 ## 2026-12-15
 
 - **Linux only, said up front.** The README's title and first screen, its "What it takes", the compatibility page, the

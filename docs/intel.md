@@ -122,8 +122,8 @@ Every result was checked: 0 wrong. A 20-minute stress run was clean. Strata's sp
 streams most of a large model from system RAM in every prompt, through the same slots.
 
 What it needs, in short: VRAMShare's change in `nvidia-drm` (one module of NVIDIA's driver, rebuilt; it can go into the
-patched driver's build too), and its NCCL fork from commit `2be69edb` on, which knows these CPUs. Its release `.5`
-download sends such a pair through system RAM. The steps, with a check after each, are VRAMShare's own page for these
+patched driver's build too), and its NCCL fork's release `.6` or newer, a download that knows these CPUs. Older
+releases send such a pair through system RAM. The steps, with a check after each, are VRAMShare's own page for these
 machines: [docs/intel.md](https://github.com/Cinderella-Man/vramshare/blob/main/docs/intel.md).
 
 ## Not tested yet
