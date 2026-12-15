@@ -7,6 +7,16 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
+## 2026-12-15: release .7 of VRAMShare's NCCL fork
+
+- The NCCL fork's download in [procedure step 15](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p) and the
+  idle-link troubleshooting entry move to release `.7` (`v2.32.7-vramshare.7`, commit `fff67876`). Over CUDA P2P it is
+  the same as `.6`, also with VRAMShare's option in the patched driver: cards that all have CUDA P2P keep NCCL's P2P by
+  themselves (on two RTX 3090s P2P alone was 3-10 % faster from 2 MiB than with VRAMShare's transport added). Where a
+  card is not reached over P2P (three cards on an AMD CPU without `NCCL_P2P_LEVEL`), VRAMShare's option now turns
+  memory sharing on by itself, without a setting.
+- `tools/which-setup.py` and `tools/vllm-volta`: the same files as VRAMShare's (release `.7`: nothing to set).
+
 ## 2026-12-15: release .6 of VRAMShare's NCCL fork
 
 - The NCCL fork's download in [procedure step 15](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p) and the
