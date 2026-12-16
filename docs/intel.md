@@ -67,8 +67,8 @@ A chipset slot goes through a second chip on the board instead of straight to th
   ([troubleshooting](troubleshooting.md#peer-reads-return-0xffffffff-writes-work)). On a Z390 board three RTX A2000
   cards had P2P between the CPU-slot card and each chipset card, on NVIDIA's own driver
   ([compatibility](compatibility.md#three-rtx-a2000-12gb-on-an-intel-z390)).
-- **Two cards behind the same chipset:** nothing arrives at all, on Intel and AMD boards alike. Keep at most one card
-  there ([boards.md](boards.md)).
+- **Two cards behind the same chipset:** nothing arrived at all on an Intel Z390, nor on an AMD B550 (an AMD X570
+  passed, in a reader's report). Keep at most one card there ([boards.md](boards.md)).
 
 ## Do not force it
 

@@ -19,6 +19,15 @@
   the options were read.
 - `tools/staged_baseline.cu` no longer prints `CUDA peer access` where CUDA only offers it. The tool never turns
   peer access on, so its copies always go through system RAM. The same file as VRAMShare's.
+- **Three readers' reports with RTX 3060s**, the opt-in chips, on this guide's patched driver
+  ([geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3), [#5](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/5)): three GA106 cards behind a PCIe switch,
+  two GA104 cards with one in a B550 chipset slot, and a GA106 with two GA104 on an X570 through the chip shim
+  (`P2P_CHIP_IMPL_MAP=0x170:0x6:0x4`, the first two different Ampere chips). The integrity test passed on every pair
+  CUDA allowed ([reports](docs/results/outside-reports.md#outside-report-four-rtx-3060s-behind-a-pex8749-switch-on-an-asus-b650)).
+  The README and compatibility rows for RTX 3050 to 3070 Ti say so; procedure step T5 has the Ampere values, and the
+  list of paths at the start of the procedure names the opt-in.
+- **Two cards behind one chipset**: on an AMD X570 they passed the integrity test, in that third report. The pages
+  that said such a pair never works now name the boards where it failed (an Intel Z390, an AMD B550).
 
 ## 2026-12-15: release .7 of VRAMShare's NCCL fork
 

@@ -153,8 +153,8 @@ Speeds measured in these two repositories, one way:
 
 A slot is wired either straight to the CPU or to the motherboard's chipset, a second chip that shares one narrow
 link to the CPU among several devices. On a consumer board the first long slot is usually a CPU slot and the lower
-ones chipset slots. It matters twice: a chipset slot is slower, and **two cards behind the same chipset cannot reach
-each other at all**.
+ones chipset slots. It matters twice: a chipset slot is slower, and **two cards behind the same chipset could not reach
+each other at all** on an Intel Z390 and an AMD B550 (an AMD X570 passed, in a reader's report).
 
 ### Root port, host bridge, socket
 
@@ -257,7 +257,8 @@ and driver updates.
 ### The shim, the patched copy of `libcuda`
 
 CUDA refuses peer access between two different chips even when the driver offers it. The P2P guide has two
-workarounds: for two different Turing chips, a small library loaded before the program (the shim); for two
+workarounds: for two different chips of one generation (two Turing, two Ampere or two Blackwell chips so far), a
+small library loaded before the program (the shim); for two
 generations, a copy of NVIDIA's `libcuda` with four bytes changed. Both are loaded per program. The installed driver
 files stay as they are.
 

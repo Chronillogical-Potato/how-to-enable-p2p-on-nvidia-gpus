@@ -33,7 +33,8 @@ the other per second.
   [VRAMShare](https://github.com/Cinderella-Man/vramshare/blob/main/docs/results/nccl.md#rtx-4090--rtx-3060-behind-the-chipset-of-a-b650-board-works-slower-than-system-ram)
   on a B650, where the route through system RAM was faster. Some traffic patterns break, and how depends on the chipset. On the B550, heavy reads in both
   directions at once reset the machine. On an Intel B460 (outside report), reads do not work at all.
-- **Does not work: two cards behind the same chipset**, AMD or Intel. Every byte between them is lost, with no error,
+- **Did not work on two of three boards: two cards behind the same chipset.** On an Intel Z390 and an AMD B550 every
+  byte between them was lost, with no error,
   while `nvidia-smi topo -p2p r` says `OK`. `OK` means only that the driver
   [offers](glossary.md#offered-and-verified) P2P for the pair. Each of the two works with a card on CPU lanes. Seen
   twice on 2026-11-27. Once on an Intel Z390 with three RTX A2000s, with CUDA P2P on NVIDIA's
@@ -42,7 +43,9 @@ the other per second.
   AMD B550 with VRAMShare's [memory sharing](glossary.md#memory-sharing-vramshare), where the chipset's own ports
   answer the traffic with "Unsupported Request"
   ([VRAMShare's troubleshooting](https://github.com/Cinderella-Man/vramshare/blob/main/docs/troubleshooting.md#two-cards-behind-one-amd-chipset-the-copy-finishes-nothing-arrives)).
-  Keep at most one card that uses P2P behind the chipset.
+  Keep at most one card that uses P2P behind the chipset. The exception so far is an AMD X570, in an outside report:
+  two RTX 3060s behind its chipset passed the integrity test both ways, at 6.45 GB/s
+  ([the report](results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud)). On another board, run the integrity test on that pair.
 - **More cards than CPU slots: a splitter in the CPU slot.** Cards beyond the one behind the chipset need CPU lanes,
   for example through a [bifurcation splitter](glossary.md#riser-oculink-bifurcation-splitter) in the CPU slot: the
   BIOS divides one x16 slot into several narrower ones. On the test rig a x16 -> 4 x x4 Gen 3 splitter fixed it: the
@@ -153,6 +156,9 @@ prints for a path: [the route](#the-route).
 | Supermicro H12SSL-i, AMD EPYC 7302, one socket. Outside report, not verified here ([geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)) | **works** | each card on its own CPU root port, PCIe 4.0 x16, over two of the CPU's root complexes, no switch; `iommu=pt` | 3x RTX 3090 24 GB (patched driver, trial load) | llama.cpp built with NCCL (`-sm tensor`, Qwen3.8-27B Q4_K_M): prompts 3.2x and generation +7 % with `NCCL_P2P_LEVEL=PHB` or `SYS`, no gain without it; with `NCCL_P2P_READ_ENABLE=1` prompts 45 % slower ([the report](results/outside-reports.md#outside-report-three-rtx-3090s-on-a-supermicro-h12ssl-i-epyc-7302)). Integrity test passed on all three pairs (4.1 TiB byte-exact), 26.4 GB/s one way and 51.2 GB/s both ways on every pair |
 | ASRock X470 Taichi Ultimate, Ryzen 9 3950X. Outside report, not verified here ([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)) | **works** | four cards on a Broadcom PEX88096 **switch** card (PCIe 4.0 x16 to each card) in the CPU slot, PCIe 3.0 x16 to the CPU; no IOMMU on this board | 4x RTX 3090 (patched driver) | 26.36 GB/s each way and 52.20 both ways on every pair measured; integrity test passed on three of the six pairs; vLLM tensor parallel over four cards 4.5x faster for one user (the switch also replaced two x1 links) |
 | ASUS Pro WS TRX50-SAGE WIFI, AMD Threadripper 9960X. Outside report, not verified here ([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)) | **works** | each card on its own CPU root port (`NODE`), PCIe 5.0 x16 and x8, no switch; `iommu=pt` | 2x RTX 5090 32 GB (NVIDIA's own driver 615.71.09, no patch) | `p2p_patterns` `DATA OK` in every test, 25-28 GB/s each way, both cards reading each other at once included; vLLM tensor parallel 21-24 % more tokens/s for many users at once |
+| ASUS PRIME B650-PLUS, Ryzen 5 9600. Outside report, not verified here ([the report](results/outside-reports.md#outside-report-four-rtx-3060s-behind-a-pex8749-switch-on-an-asus-b650)) | **works** | four cards behind a PEX8749 PCIe 3.0 **switch** card (x8 to each card) in the CPU's x16 slot; `iommu=pt` | 4x RTX 3060 12 GB, three GA106 + one GA104 (patched driver 615.71.09, opt-in) | integrity test passed on the three GA106 pairs, 6.59 GB/s each way and 12.4 both ways; the GA104 pairs got no CUDA peer access (two different chips; the shim not tried) |
+| MSI B550-A PRO, Ryzen 5 3600. Outside report, not verified here ([the report](results/outside-reports.md#outside-report-two-rtx-3060s-ga104-on-an-msi-b550-a-pro)) | **works** | card A in a **chipset slot** (PCIe 3.0 x4), card B in the CPU slot (PCIe 4.0 x16); `iommu=pt` | 2x RTX 3060 12 GB, GA104 (patched driver 620.73.04, opt-in) | integrity test passed; 3.28 / 2.70 GB/s one way, 5.21 both ways; HyperQwen tensor parallel +20 % with 96 clients |
+| Gigabyte X570 UD, Ryzen 5 3600. Outside report, not verified here ([the report](results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud)) | **works, two cards behind the chipset included** | GPU 0 and GPU 1 in **chipset slots** (PCIe 4.0 x4 each), GPU 2 in the CPU slot (PCIe 4.0 x16); `iommu=pt` | 3x RTX 3060 12 GB, one GA106 + two GA104 (patched driver 620.73.04, opt-in, the chip shim) | integrity test passed on all three pairs; 6.45 GB/s one way between the two chipset cards and 6.45 in all both ways, 6.59 / 12.73 with the CPU-slot card; NCCL all-reduce 22 % faster at 16 MiB with the shim and `NCCL_P2P_LEVEL=PHB` |
 
 ## What the board decides
 
@@ -198,10 +204,13 @@ A **write** into the other card needs no answer, and every board above that carr
 | CPU lanes, AMD TRX50 (outside report, two RTX 5090s at x16 and x8) | yes | yes (`p2p_patterns`) | **yes**: `rbi` clean up to 680 blocks x 256 threads, the machine did not reset |
 | X570 chipset slot (three RTX 3090s) | yes | yes, byte-exact (integrity test) | not tested |
 | B550 chipset slot (test rig) | yes | yes, byte-exact | **resets the machine** (CUDA kernels on two different Turing chips; once with Vulkan copy engines on an RTX 3090 + RTX 2060; identical cards not tested) |
+| B550 chipset slot (outside report, two RTX 3060s, PCIe 3.0 x4) | yes | yes, byte-exact (integrity test) | not tested |
 | B460 chipset slot (outside report) | yes | **no**: `0xffffffff` | no |
 | Two CPU root ports of an Intel client CPU, Z590 (outside report) | yes | **no**: wrong data | no |
 | X870 chipset slot (outside report) | yes, but slow into the chipset card | yes (integrity test) | not tested |
 | Two chipset slots, card to card: B550 (test rig, memory sharing), Z390 (outside report, CUDA P2P) | **no** | no | no |
+| Two chipset slots, card to card: X570 (outside report, two RTX 3060s, CUDA P2P) | yes | yes, byte-exact (integrity test) | not tested |
+| Behind a PEX8749 PCIe 3.0 switch card on an AM5 board (outside report, three RTX 3060s) | yes | yes, byte-exact (integrity test) | not tested |
 | ASM1184e switch (mining board) | **no** | no | no |
 
 What that means for your programs:

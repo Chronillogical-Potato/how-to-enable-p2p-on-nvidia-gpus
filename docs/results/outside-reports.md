@@ -5,7 +5,7 @@
   what failed, and each number they measured. All of them are about
   [P2P](../glossary.md#p2p-peer-to-peer-peer-access): the cards send data straight to each other instead of through
   [system RAM](../glossary.md#system-ram).
-- **In short:** eleven machines with a full report so far; shorter reports have a row in
+- **In short:** fourteen machines with a full report so far; shorter reports have a row in
   [compatibility.md](../compatibility.md#readers-machines-outside-reports) and in
   [boards.md](../boards.md#what-is-known-board-by-board). On every one, the copies that were checked arrived byte for
   byte once the machine was set up right. One machine, on an Intel desktop CPU, cannot have P2P at all: its CPU passes
@@ -42,6 +42,9 @@ One row per report, in the order of the sections below. New reports are added at
 | [Three RTX 3090s](#outside-report-three-rtx-3090s-on-a-supermicro-h12ssl-i-epyc-7302), every card at x16 on CPU lanes | Supermicro H12SSL-i, EPYC 7302, one socket | **works**: every byte checked on all three pairs, 26.4 GB/s each way; llama.cpp in tensor split generates 69 % faster than layer split, at the same prompt speed | [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1) |
 | [RTX 3060 + RTX 3090](#outside-report-rtx-3060--rtx-3090-on-an-intel-core-i9-10900kf), both in CPU slots | Alienware, Intel Core i9-10900KF; this guide's patched driver 620.73.04 | **does not work, on any driver**: the CPU passes writes between its slots, not reads; the driver refuses the pair, as designed. VRAMShare works there | [issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10), 2026-12-14/15 |
 | [Two RTX 5090s](#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi), 32 GB each | ASUS Pro WS TRX50-SAGE WIFI, Threadripper 9960X; NVIDIA's own driver 615.71.09, no patch; Secure Boot on | **works**: every copy checked with `p2p_patterns`, 25-28 GB/s; vLLM 21-24 % more tokens/s for many users at once, first token 13-21 % sooner | [issue 11](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/11), 2026-12-15 |
+| [Four RTX 3060s](#outside-report-four-rtx-3060s-behind-a-pex8749-switch-on-an-asus-b650), three GA106 and one GA104 | ASUS PRIME B650-PLUS, Ryzen 5 9600; all four behind a PEX8749 PCIe 3.0 switch card | **works with limits**: the three GA106 pairs passed the integrity test at 6.59 GB/s each way; CUDA refused the GA104 with the others (the shim not tried) | [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3), 2026-12-06 |
+| [Two RTX 3060s](#outside-report-two-rtx-3060s-ga104-on-an-msi-b550-a-pro), both GA104 | MSI B550-A PRO, Ryzen 5 3600; one card in the chipset slot | **works**: integrity test passed, at the chipset slot's 3 GB/s; HyperQwen +20 % with 96 clients | [geforce-dynbar1-p2p#5](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/5), 2026-12-14 |
+| [Three RTX 3060s](#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud), one GA106 and two GA104, with the chip shim | Gigabyte X570 UD, Ryzen 5 3600; two cards behind the chipset | **works**: integrity test passed on every pair, the two chipset cards included; NCCL 22 % faster at 16 MiB with the shim and `NCCL_P2P_LEVEL=PHB` | [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3#issuecomment-7739457931), 2026-12-15 |
 
 <a id="outside-reports-rtx-30-pairs-on-two-huananzhi-x99-boards"></a>
 <a id="outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8"></a>
@@ -780,6 +783,112 @@ options nvidia NVreg_RegistryDwordsPerDevice="pci=0000:21:00.0;RMForceStaticBar1
 
 **Not tested:** which of the settings are needed on their own; this guide's integrity test (it needs the guide's
 patched driver); `NCCL_P2P_READ_ENABLE=1`; driver 620; llama.cpp; more than two cards.
+
+<a id="outside-report-four-rtx-3060s-behind-a-pex8749-switch-on-an-asus-b650"></a>
+## Four RTX 3060s behind a PEX8749 switch on an ASUS B650, three of one chip (works with limits)
+
+**In short:** three RTX 3060s on the GA106 chip passed this guide's integrity test on every pair, behind a PCIe 3.0
+switch card. The fourth RTX 3060 is a GA104, a different chip: CUDA gave it no peer access with the others, before
+the driver was even asked. The chip shim, which made such a pair work on another reader's machine
+([below](#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud)), was not tried here. On the patched driver the RTX 3060 is opt-in: each card needs
+`RMDynBar1P2PEnable=1`.
+
+| | |
+|---|---|
+| Cards | 4x RTX 3060 12 GB: three GA106 (`10de:2504`, LHR; Gigabyte, Peladn, NVIDIA reference), one GA104 (`10de:2487`, NVIDIA reference); each at PCIe 3.0 x8 behind the switch; BAR1 16384 MiB each, from geforce-bar1-resize |
+| Board | ASUS PRIME B650-PLUS, Ryzen 5 9600, 128 GB RAM; a PEX8749 PCIe 3.0 switch card (one x16 link to the CPU slot shared by four cards) in the CPU's x16 slot, x8 to each card |
+| Software | Arch Linux, kernel 6.18.66-1-lts; this guide's patched driver 615.71.09 (the fork at `13533a2e`), built as a DKMS package; per card `RMForceStaticBar1=0;RMDynBar1P2PEnable=1` at every boot; kernel options `amd_iommu=on iommu=pt pcie_aspm=off pci=realloc`; Secure Boot off |
+| Who, when | [ffr31mr](https://github.com/ffr31mr), [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3), 2026-12-06; not reproduced here |
+
+**Result:**
+
+- **The three GA106 pairs:** the integrity test passed on each, 264 cases and 1,403.6 GiB byte-exact both ways.
+  6.59 GB/s each way and 12.4 GB/s both ways at once, what PCIe 3.0 x8 carries. No Xid, AER or DMAR lines.
+- **The three pairs with the GA104:** `nvidia-smi topo -p2p r` said `OK`, and the driver logged no refusal, but
+  `cudaDeviceCanAccessPeer` was 0 both ways. CUDA refuses two different chips of one generation, so the test did not
+  run them.
+- llama.cpp in layer split on all four cards generated 61.3-61.6 tokens/s with a 35B Q8 model. Nothing was run with
+  P2P off, so that number says nothing about P2P.
+
+**On the way:** `p2p-check.sh` printed two `FAIL` lines for `.ko` files that an earlier manual build had left in the
+build folder. The modules loaded were the DKMS ones, and they were right.
+
+**Not tested:** the chip shim on the GA104 pairs; anything with P2P off for comparison; NCCL.
+
+<a id="outside-report-two-rtx-3060s-ga104-on-an-msi-b550-a-pro"></a>
+## Two RTX 3060s (GA104) on an MSI B550-A PRO, one in the chipset slot (works)
+
+**In short:** two RTX 3060s on the GA104 chip passed this guide's integrity test, one card in the chipset slot and
+one in the CPU slot, at the chipset slot's speed of about 3 GB/s. It is the first report for the GA104. In the
+reader's HyperQwen server with the model split across both cards, P2P gave 20 % more tokens per second with 96
+clients at once.
+
+| | |
+|---|---|
+| Cards | 2x ZOTAC RTX 3060 12 GB, GA104 (`10de:2487`, subsystem `19da:b617`, vBIOS 94.04.71.00.AD); BAR1 16384 MiB on both as they came. Card A in the chipset slot at PCIe 3.0 x4, card B in the CPU slot at PCIe 4.0 x16; `PHB` |
+| Board | MSI B550-A PRO (MS-7C56), Ryzen 5 3600 |
+| Software | Gentoo, kernel 7.3.8; this guide's patched driver 620.73.04 (the fork at `cfcccdc`), trial load with `P2P_ENABLE=1`, then installed for every boot; CUDA 13.0; `iommu=pt`; Secure Boot off |
+| Who, when | [EmilienIT](https://github.com/EmilienIT), [geforce-dynbar1-p2p#5](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/5), 2026-12-14; not reproduced here |
+
+**Result:**
+
+- **Integrity test** on the trial load: 264 of 264 cases, 1,403.6 GiB byte-exact both ways. After the install and a
+  reboot, a shorter run (256 MiB at most): 192 of 192. No Xid, AER or DMAR lines.
+- **Copies** (256 MiB x 20, checked): 3.28 GB/s from A to B, 2.70 GB/s from B to A, 5.21 GB/s both ways at once. The
+  chipset slot's PCIe 3.0 x4 link sets the speed.
+- NCCL 2.30.7 chose P2P (`P2P/CUMEM`) both ways by itself after the reboot.
+- **HyperQwen**, two cards in tensor parallel, NCCL at `NCCL_P2P_LEVEL=PHB`, P2P off against on: 96 clients with short
+  prompts and 512 tokens out each, 1,157 -> 1,384 tokens/s (+20 %); Vision at 8 clients, 381 -> 438 tokens/s
+  (+15 %, retries counted). The reader's numbers:
+  [syv-ai/HyperQwen#575](https://github.com/syv-ai/HyperQwen/issues/575).
+
+**On the way:** on this kernel the build needed `-mfunction-return=thunk-extern` for the main NVIDIA module.
+
+**Not tested:** llama.cpp; more than two cards.
+
+<a id="outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud"></a>
+## Three RTX 3060s, two different chips, on a Gigabyte X570 UD, with the chip shim (works)
+
+**In short:** an RTX 3060 on the GA106 chip and two on the GA104 got P2P on every pair, with this guide's chip-ID
+[shim](../glossary.md#the-shim-the-patched-copy-of-libcuda) for CUDA. Every pair passed the integrity test, both
+mixed pairs included. Two of the cards sit behind the X570's chipset, and that pair passed as well: on the Intel Z390
+and the AMD B550 tried before, two cards behind one chipset got nothing through. NCCL needed the shim and
+`NCCL_P2P_LEVEL=PHB` together to use P2P between all three cards; a 16 MiB all-reduce then took 22 % less time.
+
+| | |
+|---|---|
+| Cards | 3x RTX 3060 12 GB: GPU 0 GA106 (`10de:2504`) and GPU 1 GA104 (`10de:2487`) in chipset slots at PCIe 4.0 x4, GPU 2 GA104 in the CPU slot at PCIe 4.0 x16; BAR1 16 GiB each |
+| Board | Gigabyte X570 UD, Ryzen 5 3600 |
+| Software | Gentoo, kernel 7.3.8; this guide's patched driver 620.73.04 (the fork at `cfcccdc`), per card `RMDynBar1P2PEnable=1`; CUDA 13.0; `iommu=pt`; the shim with `P2P_CHIP_IMPL_MAP=0x170:0x6:0x4` |
+| Who, when | [EmilienIT](https://github.com/EmilienIT), [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3#issuecomment-7739457931), 2026-12-15, trying the shim at our suggestion; not reproduced here |
+
+**Result:**
+
+- **CUDA:** without the shim it paired only the two GA104 cards (2 of 6 directions). The shim reports the GA106
+  (implementation `0x6`) as a GA104 (`0x4`) under Ampere (architecture `0x170`): 6 of 6.
+- **Integrity test** (the fork's `p2p-integrity` binary, 4 GiB at most): 264 of 264 cases, 1,403.6 GiB byte-exact both
+  ways, on all three pairs. The driver's refusal and BAR1 gate counters stayed at 0, and so did the PCIe error
+  counters. The kernel log was not checked.
+
+| Pair | Chips | Slots | One way | Both ways at once |
+|---|---|---|---:|---:|
+| GPU 0 + GPU 1 | GA106 + GA104 | both behind the chipset | 6.45 GB/s | 6.45 GB/s in all |
+| GPU 0 + GPU 2 | GA106 + GA104 | chipset + CPU | 6.59 GB/s | 12.73 GB/s in all |
+| GPU 1 + GPU 2 | GA104 + GA104 | chipset + CPU | 6.59 GB/s | 12.73 GB/s in all |
+
+**NCCL** 2.30.7 from PyTorch 2.14, three processes, a BF16 all-reduce, the medians of three launches:
+
+| Shim | `NCCL_P2P_LEVEL` | Route between the cards | 2 MiB | 16 MiB | 64 MiB |
+|---|---|---|---:|---:|---:|
+| off | default | system RAM | 1.26 ms | 9.71 ms | 38.5 ms |
+| off | `PHB` | P2P on one of the three links | 1.25 ms | 9.66 ms | 38.3 ms |
+| on | default | P2P on one of the three links | 1.16 ms | 9.29 ms | 36.8 ms |
+| **on** | **`PHB`** | **P2P on all three** | **1.00 ms** | **7.59 ms** | **30.3 ms** |
+
+- The shim alone put the GA106 + GA104 link on P2P, `PHB` alone the link through the CPU; only both did all three.
+  Every result was checked on every card. The shim was loaded into each process.
+
+**Not tested:** a model, for inference or training, with the shim; the kernel log during the runs.
 
 ## Add your report
 

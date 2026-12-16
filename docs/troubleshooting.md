@@ -975,21 +975,23 @@ fails, with nothing in the kernel log: no Xid, no [AER](glossary.md#aer), no IOM
 shows it only as a latency of about 49 ms for that pair (its flag never lands); llama.cpp with `GGML_CUDA_P2P=1` across
 those cards prints `0000...`. Every pair that includes a card on the CPU's lanes is byte-exact.
 
-**What it means:** both of those cards sit in slots wired through the board's chipset, and the two cannot reach each
-other there. `OK` only says that P2P is offered.
+**What it means:** both of those cards sit in slots wired through the board's chipset, and on this board the two
+cannot reach each other there. `OK` only says that P2P is offered.
 
 **What to do:** find where each card hangs (`lspci -tv`; [boards.md](boards.md#the-route)) and keep at most one card
 that uses P2P behind the chipset, the others on CPU lanes; or leave P2P off for that pair. Run the integrity test
 ([procedure step 14](procedure.md#14-integrity-test)) on every pair: `OK` from `topo` is not proof.
 
-**Why it happens:** both cards sit behind the board's chipset. The chipset does not pass traffic from one of its slots
-to another; the IOMMU is not involved. On the B550 its ports answer it with "Unsupported Request", which the copying
+**Why it happens:** both cards sit behind the board's chipset. These chipsets do not pass traffic from one of their
+slots to another; the IOMMU is not involved. On the B550 its ports answer it with "Unsupported Request", which the copying
 card logs in its error registers (`lspci -vvv`, `UESta`). On the Z390 nothing is recorded anywhere, not even in the raw
 registers (its firmware also keeps AER from Linux): the writes just vanish.
 
 **Where it was found:** an outside report
 ([issue #5](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/5)): three RTX A2000s on an Intel
-Z390, NVIDIA's stock driver 580; and on the test rig's AMD B550 with VRAMShare.
+Z390, NVIDIA's stock driver 580; and on the test rig's AMD B550 with VRAMShare. Not every chipset does it: on an AMD
+X570 two RTX 3060s behind the chipset passed the integrity test, in another outside report
+([the report](results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud)).
 
 ## RTX 50 with 16 GB: `OK` and peer access, but copies lose their data
 

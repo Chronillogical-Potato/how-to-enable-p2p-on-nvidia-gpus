@@ -92,7 +92,10 @@ cards, two generations and three or more cards follow the same steps, with the b
   - **Three or more cards**: the commands below take every card. Step 15 has the one setting they need for
     [NCCL](glossary.md#nccl), NVIDIA's library for moving data between cards. Results:
     [three-cards.md](three-cards.md).
-  - Other Ampere chips (the other RTX 30 cards) and RTX 40 cards are opt-in upstream; see its README.
+  - Other Ampere chips (the other RTX 30 cards) and RTX 40 cards are opt-in upstream; see its README. The RTX 3060
+    passed in readers' reports on both of its chips (GA106, GA104), and a GA106 with a GA104 through the shim of
+    [step T5](#t5-cuda-and-the-integrity-test) ([compatibility](compatibility.md#which-path-in-detail)). The opt-in
+    is `RMDynBar1P2PEnable=1` for each card: `P2P_ENABLE=1` in step 13 writes it for the trial load.
   - GTX 10 (Pascal), Tesla V100 (Volta) and older cards cannot use the patched driver: the open
     [kernel modules](glossary.md#kernel-module-nvidia-drm), the pieces of the driver that the kernel loads, do not run
     on them. What works for them with NVIDIA's stock driver: [pascal-and-volta.md](pascal-and-volta.md).
@@ -686,7 +689,8 @@ boot, which has not seen the new setting yet, so on a first run it prints:
 0000:04:00.0 <-> 0000:2b:00.0: untested (GA102 + GA102): run p2p-check.sh --integrity on a trial load ..., then enable with: p2p-enable.sh --yes ...; static BAR1 on 0000:04:00.0 0000:2b:00.0 (no RMForceStaticBar1=0 ...)
 ```
 
-That is expected here. Do **not** run `p2p-enable.sh`; this guide never needs it. Once a driver has loaded with the
+That is expected here. Do **not** run `p2p-enable.sh` for GA102 cards; they never need it (other RTX 30 chips are
+opt-in: see the list at the start of this page). Once a driver has loaded with the
 11b setting (after the trial load in step 13, or after any reboot), the same command prints
 `verified (on, GA102 + GA102: both cards have passing integrity-test reports)` for RTX 3080, 3080 Ti, 3090 and
 3090 Ti cards. A GA102 card that is not on the fork's list prints `on by default, untested (...)`: nobody has sent
@@ -907,6 +911,13 @@ With `P2P_CHIP_IMPL_MAP=0x1b0:0x6:0x3` `p2p_access` printed `YES` both ways, and
 copy right. That pair ran NVIDIA's own driver 620.85.02, so the integrity test below, which needs this guide's patched
 driver, was not run there
 ([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)).
+
+**Two different RTX 30 chips needed it too**, in an outside report: an RTX 3060 on the GA106 chip and two on the
+GA104. Without the shim CUDA paired only the two GA104 cards. The reported values: architecture `0x170` (Ampere),
+implementation `0x6` for the GA106 and `0x4` for the GA104. With `P2P_CHIP_IMPL_MAP=0x170:0x6:0x4` CUDA paired every
+card, and the integrity test passed on all three pairs, both mixed ones included, on this guide's patched driver
+620.73.04 ([the report](results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud)). A program with one process per card, such as PyTorch
+with NCCL, needs the shim loaded into each process.
 
 **`which-setup.py` does not load the shim.** For a pair of two different chips its line `CUDA P2P now` says `no`
 even when the shim gives CUDA peer access. Check such a pair with `p2p_access` and the shim, as above.

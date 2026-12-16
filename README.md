@@ -87,7 +87,7 @@ faster. Every number: [docs/results](docs/results/README.md) and [docs/benchmark
 | An RTX 20 or GTX 16 card with an RTX 30 card | **works**, experimental; run with driver 615.71.09, not yet with 620.73.04 | [the procedure](docs/procedure.md), with its boxes marked *Two generations* |
 | Three or more of the cards above | **works** | [the procedure](docs/procedure.md); what differs: [three cards](docs/three-cards.md) |
 | GTX 10 series, P106 and P104 mining cards, Tesla V100, Tesla P40 | **verified** on two P106-090s and on two Tesla V100s, on NVIDIA's own driver 580, with no patch; Tesla P40s in an outside report; other models not run | [pascal-and-volta.md](docs/pascal-and-volta.md) |
-| RTX 3050 to 3070 Ti, RTX 40 series | not tested | [the procedure](docs/procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) |
+| RTX 3050 to 3070 Ti, RTX 40 series | **works** on RTX 3060s in readers' reports (both of its chips, and the two mixed with the chip shim); other models and RTX 40 not tested | [the procedure](docs/procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) |
 | RTX 50 series | **works** in outside reports (two RTX 5090s; RTX 5070 Ti + RTX 5060 Ti); not tested here | [compatibility](docs/compatibility.md#which-path-in-detail) |
 | A Tesla V100 or a GTX 10 card with a card of another generation | **not possible** with P2P | [VRAMShare](#when-p2p-is-not-possible-vramshare) |
 | Any cards in two slots of an Intel Core CPU (desktop or laptop), two RTX 3090s too | **not possible** on any driver: the CPU passes writes between its slots, not reads | [intel.md](docs/intel.md): why, and what works instead |
@@ -96,8 +96,9 @@ Every setup tried so far, ours and readers', with its result: [docs/compatibilit
 
 Whatever the cards, the **motherboard** decides whether the traffic gets through and how fast. Both cards in slots
 wired to the CPU is best, except on an Intel desktop CPU (Core): it carries only writes between its slots, and the
-patched driver refuses that pair ([intel.md](docs/intel.md)). One card in a chipset slot works, at that slot's speed. Two cards behind the same chipset,
-or behind the switches of a mining board, get nothing through. Check yours before you install anything:
+patched driver refuses that pair ([intel.md](docs/intel.md)). One card in a chipset slot works, at that slot's speed. Two cards behind the same chipset
+got nothing through on an Intel Z390 and an AMD B550 (on an AMD X570 they passed, in a reader's report), and cards
+behind the switches of a mining board get nothing through. Check yours before you install anything:
 [boards.md](docs/boards.md).
 
 ### Ask your machine
