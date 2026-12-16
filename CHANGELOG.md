@@ -90,7 +90,7 @@
     RTX 3090s and 46 % on an RTX 3060 + GTX 1070 Ti ([llama-cpp.md](docs/llama-cpp.md)). The README's line that
     llama.cpp "has since gained its own all-reduce" was wrong: two cards had it all along.
   - **Against llama.cpp's default, layer split, tensor split gains in generation**: about 55 against 28.5 tokens/s
-    on our three RTX 3090s, 72.3 against 42.7 on the outside report's server board. Its prompts need the fast
+    on my three RTX 3090s, 72.3 against 42.7 on the outside report's server board. Its prompts need the fast
     exchange. The README's table had no layer-split figure beside it.
   - **The "3.2 times" row is one reader's machine**, with another quantisation, batch size and NCCL. The pages no
     longer say that the slots explain it. That report has its own section now
@@ -223,7 +223,7 @@
   how to set P2P up on your machine with this guide: it checks your cards first, shows you the plan and waits for your
   yes, stops for the BIOS and every reboot, and times your own model before and after. [The setup page](https://cinderella-man.github.io/how-to-enable-p2p-on-nvidia-gpus/) picks the
   setup from your cards and gives you the message to paste. `AGENTS.md` and `CLAUDE.md` send agents to the file.
-- **Strata:** [docs/strata.md](docs/strata.md), our build of Strata's split engine (two pull requests not merged yet)
+- **Strata:** [docs/strata.md](docs/strata.md), my build of Strata's split engine (two pull requests not merged yet)
   with P2P: prompts about 15 % faster and generating about 2 % on three RTX 3090s, against Strata's main.
 
 ## 2026-12-01
@@ -247,7 +247,7 @@
   `tools/which-setup.py` recognizes a boot install made under either name, and settings named `NCCL_DRMSHARE_*` are
   still read.
 - **vLLM on a Tesla V100 beside a newer card, in one process, with volta-forever's `main`**
-  ([pascal-and-volta.md](docs/pascal-and-volta.md)): volta-forever fixed on its `main` (since `c37caa2`) the bug we
+  ([pascal-and-volta.md](docs/pascal-and-volta.md)): volta-forever fixed on its `main` (since `c37caa2`) the bug I
   reported, [nbald/volta-forever#27](https://github.com/nbald/volta-forever/issues/27) (v0.1.6 broke cuBLAS on the
   newer card), so vLLM's own start runs every card through `vf`, with the NCCL given by `VF_AUDIT_MAP`. Tested at
   `2cd5e9b` on a V100 + RTX 3090 with stock NCCL through system RAM: the same answers as one process per card, prefill
@@ -288,7 +288,7 @@
   checks that the next boot loads it, and shows the values a failed transfer read. Run at this pin on three RTX 3090s,
   everything but the reboot.
 - Step 4b run on a Zotac RTX 3080 12 GB and an RTX 4080 SUPER with Resizable BAR off.
-- The guide points to our forks of noon-at-cgn's tools, `geforce-bar1-resize` included.
+- The guide points to my forks of noon-at-cgn's tools, `geforce-bar1-resize` included.
 
 ## 2026-11-25
 

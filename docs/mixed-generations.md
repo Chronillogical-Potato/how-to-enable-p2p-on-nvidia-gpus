@@ -212,7 +212,7 @@ boot is not tested for this pair.
 | | GPU1 `2b:00.0`: MSI GeForce RTX 3060 VENTUS 2X 12G OC (LHR), chip GA106 (`10de:2504`), Ampere, 12 GB, CPU slot, PCIe 4.0 x16. Memory window (BAR1) 16 GB, from the firmware's Resizable BAR |
 | Board | a B550 board, GPU0 behind its chipset |
 | Software | Ubuntu 26.04.1, kernel 7.0.0-44-generic, driver 615.71.09 with the fork at `25c929e`, CUDA 13.5, aikitoria's repository at `efed674` |
-| Who, when | our test rig, 2026-11-24 |
+| Who, when | my test rig, 2026-11-24 |
 
 **Result:** each route's numbers are in [the table of the two routes](#the-two-routes), route 2's in detail under
 [M6](#m6-build-and-run), and both beside the copies through system RAM in

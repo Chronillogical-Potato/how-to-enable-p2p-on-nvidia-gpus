@@ -1,6 +1,6 @@
 # What was done on the test rig (2026-11-22)
 
-- **What you find here:** the log of how this guide's procedure was worked out on our test rig: what was done, in
+- **What you find here:** the log of how this guide's procedure was worked out on my test rig: what was done, in
   the order it happened, with the times and the dead ends.
 - **In short:** two RTX 3090s passed their first [integrity test](../glossary.md#integrity-test), which compares
   every byte that crosses between the cards, at 19:30 on the first day: 264 cases, 1403.6 GiB. Before that, the

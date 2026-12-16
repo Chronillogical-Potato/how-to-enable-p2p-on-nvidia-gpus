@@ -1233,7 +1233,7 @@ report](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-sock
 driver. The patched driver forces P2P on for its cards, and up to `b70b69c` that skipped this check along with the
 chipset checks it has to skip for GeForce cards, so CUDA was offered the slow path.
 
-How the numbers fit, as our reading and not measured here: 0.23 GB/s is one 64-byte write every 280 ns, about one round
+How the numbers fit, as my reading and not measured here: 0.23 GB/s is one 64-byte write every 280 ns, about one round
 trip between two sockets, as if each write waited for the one before. Reads can have several requests in flight and got
 five times as far.
 

@@ -92,7 +92,7 @@ faster. Every number: [docs/results](docs/results/README.md) and [docs/benchmark
 | A Tesla V100 or a GTX 10 card with a card of another generation | **not possible** with P2P | [VRAMShare](#when-p2p-is-not-possible-vramshare) |
 | Any cards in two slots of an Intel Core CPU (desktop or laptop), two RTX 3090s too | **not possible** on any driver: the CPU passes writes between its slots, not reads | [intel.md](docs/intel.md): why, and what works instead |
 
-Every setup tried so far, ours and readers', with its result: [docs/compatibility.md](docs/compatibility.md).
+Every setup tried so far, mine and readers', with its result: [docs/compatibility.md](docs/compatibility.md).
 
 Whatever the cards, the **motherboard** decides whether the traffic gets through and how fast. Both cards in slots
 wired to the CPU is best, except on an Intel desktop CPU (Core): it carries only writes between its slots, and the
@@ -236,7 +236,7 @@ NVIDIA's own driver 580.
 
 ## Problems and reports
 
-**Tell us how it went on your cards and your board, working or not.** Every report goes into
+**Tell me how it went on your cards and your board, working or not.** Every report goes into
 [the results](docs/results/outside-reports.md) or [the list of setups](docs/compatibility.md#status), and a failure saves the next owner of the same board an evening.
 Include the output of `python3 tools/which-setup.py --test --report`: it ends with a report of your machine in the shape
 of the results pages.

@@ -1,7 +1,7 @@
 <a id="how-the-patched-driver-works"></a>
 # How the patched driver works, for the curious
 
-- **What you get:** what the patched driver does differently from NVIDIA's own, and every change our fork adds on
+- **What you get:** what the patched driver does differently from NVIDIA's own, and every change my fork adds on
   top of it, commit by commit, each with its reason.
 - **Who it is for:** the curious, and anyone who wants to know what the code does before loading it. **Nobody needs
   this page to use the guide:** [procedure.md](procedure.md) has every step.
@@ -17,7 +17,7 @@ NVIDIA's [stock driver](glossary.md#stock-driver-patched-driver) offers GeForce 
 NVIDIA's [open kernel modules](glossary.md#closed-driver-open-kernel-modules) for a patched build of the same
 version, 620.73.04. The rest of the driver (`libcuda`, `nvidia-smi`) stays Ubuntu's own package.
 
-The patched build is [Cinderella-Man/geforce-dynbar1-p2p](https://github.com/Cinderella-Man/geforce-dynbar1-p2p), our
+The patched build is [Cinderella-Man/geforce-dynbar1-p2p](https://github.com/Cinderella-Man/geforce-dynbar1-p2p), my
 fork of [noon-at-cgn/geforce-dynbar1-p2p](https://github.com/noon-at-cgn/geforce-dynbar1-p2p). With it, one card
 reaches the other's video memory through that card's [memory window](glossary.md#bar1-the-memory-window) (BAR1).
 The driver maps pieces of the window as programs ask for them

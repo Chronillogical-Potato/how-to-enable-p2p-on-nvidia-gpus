@@ -3,7 +3,7 @@
 - **What you find here:** every measurement behind the guides, with the machine and the date. Successes and failures
   both.
 - **In short:** with one model split across the cards, llama.cpp read prompts 5 to 24 % faster with P2P than through
-  system RAM on our machines, and 3.2 times faster on one reader's server board. Generation gained less: up to 7 % on
+  system RAM on my machines, and 3.2 times faster on one reader's server board. Generation gained less: up to 7 % on
   RTX 3090s. vLLM on two RTX 3090s gained 10 % for one chat and 26 to 36 % for 32 or more chats at once; on other
   machines it ranged from slower to 32 % faster. Layer split gained nothing, and Strata read prompts more slowly over
   P2P. The integrity test compares every byte, and it passed on every setup marked verified.
@@ -15,7 +15,7 @@
 | You want | Page |
 |---|---|
 | A machine like yours, measured by a reader | [outside-reports.md](outside-reports.md): what readers measured on their own machines |
-| Our own machines, by kind of cards | [setups.md](setups.md): the Turing pair, two generations, three RTX 3090s |
+| My own machines, by kind of cards | [setups.md](setups.md): the Turing pair, two generations, three RTX 3090s |
 | llama.cpp across several cards | [llama-cpp.md](../llama-cpp.md) and [three-cards.md](../three-cards.md#results) |
 | The data exchange itself, P2P off against on | [benchmarks.md](../benchmarks.md) and [benchmarks/vllm](../../benchmarks/vllm/README.md): NVIDIA's tools and vLLM, P2P off against on |
 | What was done on the test rig, in order | [test-rig-session.md](test-rig-session.md): what was done on the test rig, in order |
@@ -87,7 +87,7 @@ ran at it:
   reboot: steps 8-14 (the trial load, `topo -p2p r` `OK` on all three pairs, 0 pairs refused, the integrity test `ALL
   PASS` on all three pairs, 264 cases each), then step 16b (`/etc/depmod.d/p2p.conf` with the anchored kernel field,
   every module resolving to `updates/p2p`, `p2p-check.sh`'s new check passing), every module unloaded and loaded again by
-  `modprobe` from the install (our build, with its options; `ALL PASS` again), and step 18 with `--live` back to stock.
+  `modprobe` from the install (my build, with its options; `ALL PASS` again), and step 18 with `--live` back to stock.
   The whole procedure has not been re-run with this pin. **On 2026-11-30 the same machine took this build for good**,
   with VRAMShare's `nvidia-drm` change in it ([16c](../procedure.md#16c-vramshare-too-one-build-one-install)): the
   integrity test `ALL PASS` on all three pairs, the boot install and a reboot (geforce-bar1-resize at boot, the build

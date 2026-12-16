@@ -1,5 +1,5 @@
 <a id="results-per-setup"></a>
-# What we measured on our own machines, setup by setup
+# What I measured on my own machines, setup by setup
 
 - **What you find here:** the exact numbers behind [turing.md](../turing.md),
   [mixed-generations.md](../mixed-generations.md) and [three-cards.md](../three-cards.md): two RTX 20 / GTX 16
@@ -39,7 +39,7 @@ RTX 3080s in the same slots, and 1.3 TB of test copies arrived without an error.
 | Cards | RTX 2060 (GPU0) and GTX 1650 SUPER (GPU1, the 4 GB card): two different Turing chips |
 | Board | the test rig, same two slots as the RTX 3080 pair in [benchmarks.md](../benchmarks.md): GPU0 in the B550 [chipset slot](../glossary.md#cpu-slot-cpu-lanes-chipset-slot), PCIe 3.0 x4, which caps every transfer; GPU1 in a CPU slot |
 | Software | set up with [turing.md](../turing.md); every CUDA program ran with the [shim](../glossary.md#the-shim-the-patched-copy-of-libcuda), a small library loaded before the program |
-| Who, when | our test rig, 2026-11-23 ([the log](test-rig-session.md#turing-pair-rtx-2060--gtx-1650-super-2026-11-23)) |
+| Who, when | my test rig, 2026-11-23 ([the log](test-rig-session.md#turing-pair-rtx-2060--gtx-1650-super-2026-11-23)) |
 
 **Result:** without P2P (through system RAM) -> **with P2P**:
 
@@ -105,7 +105,7 @@ it.
 | Cards | RTX 2060 and RTX 3060 |
 | Board | the test rig; the PCIe 3.0 x4 chipset slot sets the pace |
 | Software | route 1: CUDA peer access through a patched copy of `libcuda`; route 2: I/O memory; PyTorch's NCCL 2.30.7, and NCCL 2.32.6 for `nccl-tests` |
-| Who, when | our test rig, 2026-11-24 ([mixed-generations.md](../mixed-generations.md), which has the machine's table) |
+| Who, when | my test rig, 2026-11-24 ([mixed-generations.md](../mixed-generations.md), which has the machine's table) |
 
 **Result:** both routes are as fast as P2P between two cards of the same generation in these slots
 ([benchmarks.md](../benchmarks.md)): the PCIe 3.0 x4 chipset slot sets the pace. Copies and 4-byte copies are medians
@@ -135,7 +135,7 @@ way, and a pair with the card behind the chipset 6.60 GB/s. With the build at `b
 | Cards | three RTX 3090s, 24 GB each, with 32 GiB memory windows |
 | Board | another machine: GPU0 behind the chipset on an x4 link, GPU1 and GPU2 on CPU lanes at x8 |
 | Software | the build at `b70b69c`; the old build at `25c929e` for the comparison |
-| Who, when | another machine of ours, 2026-11-25 ([three-cards.md](../three-cards.md), which has the machine's table) |
+| Who, when | another machine of mine, 2026-11-25 ([three-cards.md](../three-cards.md), which has the machine's table) |
 
 ### Integrity test
 
@@ -195,7 +195,7 @@ card was barely better than system RAM. Every output video was the same, bit for
 | Cards | two RTX 3090s, 24 GB each, on CPU lanes at x8 (GPU1 and GPU2 of the three-card machine above), 32 GiB memory windows: one does the work, the other holds the model's blocks |
 | Board | the machine of [three-cards.md](../three-cards.md); each card capped at 250 W |
 | Software | this guide's patched driver on Ubuntu's `nvidia-driver-620-open` 620.73.04; ComfyUI 0.48.0 with the SeedVR2 node ([numz/ComfyUI-SeedVR2_VideoUpscaler](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler) `f736211`), PyTorch 2.14.1 |
-| Who, when | another machine of ours, 2026-12-11 |
+| Who, when | another machine of mine, 2026-12-11 |
 
 **Result.** SeedVR2's 7B model (fp16, 15 GB) with all 36 of its blocks parked, upscaling a 480x272 clip, 33 frames per
 batch, through SeedVR2's own command line (the code its ComfyUI node runs). Seconds for the upscaling, the phase that

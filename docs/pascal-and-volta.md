@@ -6,7 +6,7 @@
   patch. In [an outside report](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99) two
   Tesla P40s then generated 21.6 tokens/s in llama.cpp against 20.8, and [NCCL](glossary.md#nccl), NVIDIA's library
   for moving data between cards, added another 6-9 % in generation and 14-23 % on prompts. Layer split gained
-  nothing. On our own pairs, copies in both directions at once got 36 to 37 % faster; one direction alone stays at
+  nothing. On my own pairs, copies in both directions at once got 36 to 37 % faster; one direction alone stays at
   the slower slot's limit.
 - **Who it is for:** owners of two or more cards of one older [generation](glossary.md#card-generations): GTX 10
   series, P106 and P104 mining cards and Tesla P40 (Pascal), or Tesla V100 (Volta). Tested: Tesla V100, P106-090, and
@@ -342,7 +342,7 @@ byte arrived. With any two cards on driver 580, set passthrough mode and run the
 | | GPU0: B450 chipset slot, **PCIe 2.0 x4** (B450's chipset lanes are Gen2). GPU1: CPU slot, PCIe 3.0 x16 |
 | Board | ASUS TUF GAMING B450-PLUS II, Ryzen 7 5700X, 32 GB RAM |
 | Software | Ubuntu 24.04.5, kernel 7.0.0-43, `nvidia-driver-580` 580.178.04, CUDA 12.9 |
-| Who, when | another machine of ours, 2026-11-23 |
+| Who, when | another machine of mine, 2026-11-23 |
 
 V100s are data-center cards, so NVIDIA's driver offers them P2P without any patch: `nvidia-smi topo -p2p r` showed `OK`
 and CUDA reported peer access both ways, out of the box.
@@ -410,7 +410,7 @@ The cards themselves cap the speed at about 0.84 GB/s each way, in any slot.
 | | Slots: the test rig's usual two, B550 chipset slot and CPU slot. Both cards link at **PCIe 1.0 x4**, the most a P106-090 supports (`lspci`: `LnkCap ... 2.5GT/s, Width x4`) |
 | Board | the test rig's B550 board, Ryzen 9 3900X |
 | Software | Ubuntu 26.04.1, kernel 7.0.0-44, `nvidia-driver-580` 580.178.04, CUDA 12.4, `iommu=pt` ([procedure.md step 4](procedure.md#4-iommu-in-passthrough-mode)). No `ForceP2P`, `RegistryDwords` empty |
-| Who, when | our test rig, 2026-11-23 |
+| Who, when | my test rig, 2026-11-23 |
 
 **Result:** `nvidia-smi topo -p2p r` showed `OK` straight away and CUDA reported peer access both ways. The integrity
 test, built for `sm_61` ([step 4](#building-the-test-programs-for-pascal-and-volta)):
@@ -458,7 +458,7 @@ PCIe switches get no P2P, whatever the driver says.
 | Cards | 9x P106-090 (`10de:1c09`, GP106, 6 GB), every one on a **PCIe 1.0 x1** link |
 | Board | mining board with a Celeron 3865U (Intel Sunrise Point-LP chipset), 3 GB RAM. Two ASMedia ASM1184e switches with four GPUs each, one GPU straight on a chipset root port |
 | Software | Ubuntu 24.04.5, kernel 7.0.0-42, `nvidia-driver-580` 580.178.04, CUDA 12.9 |
-| Who, when | a mining box of ours, 2026-11-23 |
+| Who, when | a mining box of mine, 2026-11-23 |
 
 **Result:** with `ForceP2P=0x11` and `iommu=pt`, the driver reported `OK` and CUDA peer access for all 72 pairs. The
 integrity test on two GPUs behind the **same** switch then failed on its first copy: none of the 512 words arrived.

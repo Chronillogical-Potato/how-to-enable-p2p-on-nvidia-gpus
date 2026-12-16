@@ -197,14 +197,14 @@ what to do and "tell me 'done' when it is", wait, then run the step's check your
 2. **Their program, timed before and after.** This is the number the owner came for. Before the first change to the
    machine, time their program as they run it today (if it runs already), on their own model, with fixed settings (a
    prompt of about 2,000 tokens, then 128 generated). At the end, time it again the same way after the steps below, and
-   give them both numbers. The prompt names the program, and whether they want our build of it:
+   give them both numbers. The prompt names the program, and whether they want my build of it:
    - **llama.cpp:** on three or more cards most of its gain comes from NCCL, not from P2P: say so in the plan, in
      plain words (NCCL is NVIDIA's library for moving data between cards). On two cards llama.cpp has an all-reduce of
      its own without NCCL, and NCCL added 4 to 46 % on the pairs measured. The prompt says which llama.cpp the owner
      chose:
      - **stock llama.cpp with NCCL** (or no choice): step 15 (built with NCCL, `-sm tensor`), plus `-ub 2048`: prompts 8
        to 11 % faster on three RTX 3090s ([docs/three-cards.md](docs/three-cards.md));
-     - **our llama.cpp** (llama.cpp-vramshare, a copy of llama.cpp from early December 2026 that is not updated any
+     - **my llama.cpp** (llama.cpp-vramshare, a copy of llama.cpp from early December 2026 that is not updated any
        more; say so in the plan): the same build from
        https://github.com/Cinderella-Man/llama.cpp-vramshare, branch `vk-allreduce-shared-vram`, with the settings
        [docs/llama-cpp.md](docs/llama-cpp.md#more-speed-tensor-parallel-changes-in-a-llamacpp-copy-experimental)
@@ -214,7 +214,7 @@ what to do and "tell me 'done' when it is", wait, then run the step's check your
      - **leave it as it is:** change nothing in their llama.cpp, and say in the plan that most of the measured gain
        needs NCCL.
    - **Strata:** as released it sends everything through system RAM and gains nothing from P2P; say so in the plan,
-     not after. NCCL in Strata comes only with our build of its engine. That build's prompt gain (about 15 %) comes
+     not after. NCCL in Strata comes only with my build of its engine. That build's prompt gain (about 15 %) comes
      from NCCL through system RAM and needs no P2P; P2P adds about 2 % in generation: say that too. If the owner asked
      for it, follow
      [docs/strata.md](docs/strata.md) after step 16 (Qwen3.8-Flash-Next on Strata's split engine only). If they did not,
@@ -227,7 +227,7 @@ what to do and "tell me 'done' when it is", wait, then run the step's check your
      shows (`tools/p2p_patterns rbi 30`). If it ends with `DATA OK`, leave vLLM's default: on two RTX 3090s it made
      one chat 10 % faster and 32 or more chats at once 26 to 36 % faster. If the owner says no, add
      `--disable-custom-all-reduce`.
-   - **Our NCCL build, for vLLM or PyTorch:** if the owner asked for it,
+   - **My NCCL build, for vLLM or PyTorch:** if the owner asked for it,
      follow [docs/procedure.md](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p) (download, checksum,
      `LD_PRELOAD`, and for vLLM `VLLM_NCCL_SO_PATH`), and check its lines: `NCCL version 2.32.7`, the connections
      `via P2P`, and with RTX 30 cards lines that start with `VRAMShare fork:`. With RTX 30 cards only it is faster than

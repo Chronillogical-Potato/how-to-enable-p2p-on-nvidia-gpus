@@ -185,7 +185,7 @@ sudo reboot
 
 > A fresh 26.04 install and one upgraded from 24.04 differ in one way that matters here: a fresh install builds the
 > initramfs with **dracut**, which copies the NVIDIA driver into it. Step 16a handles that. (The installer may have put
-> in a precompiled driver package of another version, 595 on our install; step 3 replaces it either way.)
+> in a precompiled driver package of another version, 595 on my install; step 3 replaces it either way.)
 
 <a id="3-nvidia-driver-6157109-open-kernel-modules-from-the-ubuntu-archive"></a>
 ## 3. NVIDIA driver 620.73.04 (open kernel modules) from the Ubuntu archive
@@ -265,7 +265,7 @@ dpkg -l | awk '/^ii/ && $2 ~ /620/ {print $2}' | xargs sudo apt-mark hold
 apt-mark showhold
 ```
 
-Expected: about 20 packages (21 on our three-card machine), every one with `620` in its name. (Undo later with
+Expected: about 20 packages (21 on my three-card machine), every one with `620` in its name. (Undo later with
 `apt-mark unhold`, the same way.) Hold them now even if you only try the driver by hand for a while: the boot install
 (step 16) is when it matters, and a three-card rig that ran the patched driver by hand for days had none held.
 `p2p-install.sh` warns when installed 620 packages are not held (since fork commit `2d07df9`).
@@ -352,7 +352,7 @@ option, where two RTX 3090s of the same model took different routes (an outside 
 [the report](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)), and 8 GB and 4 GB to the
 Turing cards of the test rig ([turing.md](turing.md)).
 
-We reviewed its code (no network access, no writes outside its documented files; its optional "layout" kernel module
+I reviewed its code (no network access, no writes outside its documented files; its optional "layout" kernel module
 stays unused here). Pin the reviewed commit. If `git` is missing, install it first with the `apt` line of step 6:
 
 ```bash
@@ -363,7 +363,7 @@ git checkout 5033f430c9d0a9728e24386eb310d51e1f1ee8fd
 ```
 
 geforce-bar1-resize is a fork of [noon-at-cgn's](https://github.com/noon-at-cgn/geforce-bar1-resize), by the author
-of the patched driver. The fork is upstream's `5346660` plus our own fixes.
+of the patched driver. The fork is upstream's `5346660` plus my own fixes.
 
 Now ask the tool what it would do. This check is read-only. Run it for one card at a time, with its memory size (`24G`
 for an RTX 3090, `10G` or `12G` for an RTX 3080, `8G`, `6G`, `4G` for the Turing cards):

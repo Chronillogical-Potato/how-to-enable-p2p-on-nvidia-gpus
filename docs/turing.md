@@ -171,7 +171,7 @@ the switch to driver 580.
 | Five RTX 2080 Ti 22 GB | four-socket server | copied byte-exact too, but between sockets slower than through system RAM | [outside report](results/outside-reports.md#outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server) |
 | RTX 2070 (TU106) + RTX 3060, a card of the next generation | X570 board | the RTX 2070 reached the RTX 3060 through [mixed-generations.md](mixed-generations.md) | [third outside report](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570) |
 
-As far as we could find, the test rig's pair is the first integrity-verified P2P between two different Turing chips.
+As far as I could find, the test rig's pair is the first integrity-verified P2P between two different Turing chips.
 Same-chip Turing P2P (RTX 2080 Ti with CMP 50HX cards, all TU102) was reported earlier with other patches:
 [cmp50hx-unlock](https://github.com/xrip/cmp50hx-unlock/blob/master/docs/P2P.md).
 
@@ -185,7 +185,7 @@ arrived. Two different Turing chips can be paired, with one more workaround than
 | Cards | GPU0 `04:00.0`: EVGA GeForce RTX 2060, chip TU104 (`10de:1e89`), 6 GB, B550 chipset slot, PCIe 3.0 x4 |
 | | GPU1 `2b:00.0`: MSI GeForce GTX 1650 SUPER, chip TU116 (`10de:2187`), 4 GB, CPU slot, PCIe 3.0 x16 |
 | Board | a B550 board, GPU0 behind its chipset |
-| Who, when | our test rig, 2026-11-23 |
+| Who, when | my test rig, 2026-11-23 |
 
 **Result:** P2P on at every boot. The integrity test passed twice, with 240 cases and 636 GiB of byte-exact copies
 each time. The benchmarks match the RTX 3090 and 3080 pairs in the same slots
@@ -201,7 +201,7 @@ each time. The benchmarks match the RTX 3090 and 3080 pairs in the same slots
 - On the way back to driver 580, `p2p-fallback.sh` refused until the `RMForceStaticBar1=0` option was back
   ([Undo](#undo)).
 
-**Not tested:** a second Turing pair, another board or another driver version on our side.
+**Not tested:** a second Turing pair, another board or another driver version on my side.
 
 ## Steps moved to the procedure
 

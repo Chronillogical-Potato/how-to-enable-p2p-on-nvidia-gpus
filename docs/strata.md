@@ -1,4 +1,4 @@
-# Strata across several cards: our build of its engine, with P2P (experimental)
+# Strata across several cards: my build of its engine, with P2P (experimental)
 
 - **What you get:** Strata reads prompts 16 to 19 % faster across your cards and generates about 2 % faster. That was
   measured on three RTX 3090s with Qwen3.8-Flash-Next, against Strata's main on the same driver. The prompt gain comes
@@ -84,8 +84,8 @@ before.
   than NCCL's own choice through system RAM.
 - Always pair the push with `FNX_PF_NCCL=1`. With Strata's own exchange for the prompt, turning P2P on made prompts 10
   to 12 % slower (not explained yet).
-- Our runs started the engine directly, not through `strata launch`. If the launcher does not pass the two settings
-  on, or does not pick the build up, the first lines above are missing: tell us in an issue.
+- My runs started the engine directly, not through `strata launch`. If the launcher does not pass the two settings
+  on, or does not pick the build up, the first lines above are missing: tell me in an issue.
 
 ## 4. Time it again, and check the answers
 

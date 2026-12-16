@@ -22,7 +22,7 @@
 - **Who it is for:** you, before you start: look for your cards or your board in the table below. And you again once
   you have a result, working or not: [add your report](#add-your-report).
 
-Thank you to everyone who sent one. Our own machines are in [setups.md](setups.md), and every machine tried so far
+Thank you to everyone who sent one. My own machines are in [setups.md](setups.md), and every machine tried so far
 has a row in [compatibility.md](../compatibility.md). A word you do not know is in the [glossary](../glossary.md).
 
 ## Find a machine like yours
@@ -625,7 +625,7 @@ kernel 7.0.0-44:
   (2,711 -> 2,742).
 - **Tensor split needs the fast exchange for its prompts.** Through system RAM they ran at 860, with P2P at 2,742:
   3.2 times faster. `NCCL_P2P_LEVEL=SYS` gave the same as `PHB`.
-- **NCCL alone added 8 % on prompts** (795 -> 860) and 63 % on generation (41.4 -> 67.5). On our three RTX 3090s it
+- **NCCL alone added 8 % on prompts** (795 -> 860) and 63 % on generation (41.4 -> 67.5). On my three RTX 3090s it
   added 3.9 times on prompts. Why this machine's route through system RAM is so slow beside its P2P is not known.
 - **`NCCL_P2P_READ_ENABLE=1` cost 45 % on prompts** (two runs each, alternating). The reporter's integrity report
   shows how it can: between the two root complexes, programs on one card read the other card's memory 5.4 times more
@@ -660,7 +660,7 @@ a machine: [intel.md](../intel.md).
 | Cards | RTX 3060 12 GB (GA106) and RTX 3090 24 GB (GA102), each in a CPU slot at PCIe 3.0 x8 (root ports `00:01.0` and `00:01.1`) |
 | Board | Alienware, Intel Core i9-10900KF (Comet Lake, 10th generation); IOMMU in passthrough (`intel_iommu=on iommu=pt`) |
 | Software | Ubuntu 26.04, kernel 7.0; this guide's patched driver 620.73.04, built and installed by the reader with the procedure |
-| Who, when | [issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10), 2026-12-14; the reader then lent the machine and we ran the tests over SSH, 2026-12-15 |
+| Who, when | [issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10), 2026-12-14; the reader then lent the machine and I ran the tests over SSH, 2026-12-15 |
 
 **Result:**
 
@@ -860,7 +860,7 @@ and the AMD B550 tried before, two cards behind one chipset got nothing through.
 | Cards | 3x RTX 3060 12 GB: GPU 0 GA106 (`10de:2504`) and GPU 1 GA104 (`10de:2487`) in chipset slots at PCIe 4.0 x4, GPU 2 GA104 in the CPU slot at PCIe 4.0 x16; BAR1 16 GiB each |
 | Board | Gigabyte X570 UD, Ryzen 5 3600 |
 | Software | Gentoo, kernel 7.3.8; this guide's patched driver 620.73.04 (the fork at `cfcccdc`), per card `RMDynBar1P2PEnable=1`; CUDA 13.0; `iommu=pt`; the shim with `P2P_CHIP_IMPL_MAP=0x170:0x6:0x4` |
-| Who, when | [EmilienIT](https://github.com/EmilienIT), [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3#issuecomment-7739457931), 2026-12-15, trying the shim at our suggestion; not reproduced here |
+| Who, when | [EmilienIT](https://github.com/EmilienIT), [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3#issuecomment-7739457931), 2026-12-15, trying the shim at my suggestion; not reproduced here |
 
 **Result:**
 
@@ -892,7 +892,7 @@ and the AMD B550 tried before, two cards behind one chipset got nothing through.
 
 ## Add your report
 
-Tell us how it went on your cards and your board, working or not. A failure is as useful as a success: it saves the
+Tell me how it went on your cards and your board, working or not. A failure is as useful as a success: it saves the
 next owner of the same board an evening. Open an issue in
 [this repository's issues](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues) and include:
 

@@ -244,7 +244,7 @@ trial load without a reboot, then as a boot install.
 | | GPU2 `0b:00.0`: RTX 3090 24 GB, CPU lanes, PCIe 4.0 x8 |
 | Board | Gigabyte X570 AORUS ULTRA, Ryzen 9 5900X |
 | Software | Ubuntu 26.04.1, kernel 7.0.0-43-generic, Ubuntu's 615.71.09 open modules, the fork at `b70b69c`, CUDA 13.5 |
-| Who, when | a second machine of ours; trial load from 2026-11-25, boot install on 2026-11-30 |
+| Who, when | a second machine of mine; trial load from 2026-11-25, boot install on 2026-11-30 |
 
 The integrity test and the peer-memory test on this page were done on 2026-11-25 as a
 **[trial load](glossary.md#trial-load-boot-install)** (procedure step 13): the machine had to stay up, so nothing was

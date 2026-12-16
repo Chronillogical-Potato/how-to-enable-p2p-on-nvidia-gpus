@@ -2,7 +2,7 @@
 # Will P2P work with your cards?
 
 - **What you get:** for your kind of cards, which driver and which page to follow; and for every machine tried so
-  far, ours and readers', whether it worked and how fast.
+  far, mine and readers', whether it worked and how fast.
 - **Who it is for:** anyone deciding whether to set P2P up. Find your cards in the first table, then look for a
   machine like yours under [Status](#status).
 - **How to use it:** search this page for your card's or your board's name, such as `RTX 3060` or `X99`. At the
@@ -67,7 +67,8 @@ What does prove it:
 
 Every setup tried so far. Each row links to its section [below](#each-setup-in-detail).
 
-### Cards on our machines
+<a id="cards-on-our-machines"></a>
+### Cards on my machines
 
 | Cards | Result |
 |---|---|
@@ -323,7 +324,7 @@ PCIe 5.0 x8, on an ASUS ProArt B850-CREATOR with a Ryzen 5 9600X; NVIDIA's own d
 ### RTX 3060 + RTX 3090 on an Intel Core i9-10900KF
 
 A reader's machine ([issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10)), run by
-us over SSH: an RTX 3060 12 GB and an RTX 3090 24 GB, each in a CPU slot of a Core i9-10900KF at PCIe 3.0 x8, this
+me over SSH: an RTX 3060 12 GB and an RTX 3090 24 GB, each in a CPU slot of a Core i9-10900KF at PCIe 3.0 x8, this
 guide's patched driver 620.73.04 ([the report](results/outside-reports.md#outside-report-rtx-3060--rtx-3090-on-an-intel-core-i9-10900kf)).
 **P2P: not possible, on any driver.**
 

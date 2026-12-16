@@ -396,7 +396,7 @@ until 2026-12-14: [the correction](#correction-2026-12-14-the-first-two-columns-
 | Cards | two RTX 3090 24 GB, each on the CPU's lanes at PCIe 4.0 x8. A third RTX 3090, behind the chipset, was not used |
 | Board | X570, Ryzen 9 5900X |
 | Software | the patched driver 615.71.09, vLLM 0.34.0 with its own NCCL 2.30.7, Qwen2.5-1.5B-Instruct in bfloat16, tensor parallel 2, CUDA graphs, prefix caching off |
-| Who, when | our second test machine, 2026-12-02 |
+| Who, when | my second test machine, 2026-12-02 |
 
 **Result:** tokens per second, the median of three starts with four timed rounds each, the order of the settings
 rotated between starts ([batched.py](batched.py)). Generating: 256 tokens for each of 1 to 256 chats at once. Reading
