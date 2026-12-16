@@ -167,6 +167,8 @@ came up, on the test rig unless noted. By source:
 - **Other outside reports**: `OK` with nothing arriving between two cards behind one chipset, an RTX 50 card with
   16 GB whose copies lose their data, a card that stays in P2 after the integrity test, and other modprobe.d lines
   that stop `p2p-install.sh`.
+- **An outside report with two RTX 5090s on Ubuntu 22.04**: driver options that did nothing until the initramfs was
+  rebuilt.
 - **VRAMShare's boot install meeting this guide's**: the entry on `zz-vramshare.conf`. The two installs refuse each
   other.
 - **The three RTX 3090s on an X570** ([three-cards.md](../three-cards.md)): the last two entries, NCCL reading

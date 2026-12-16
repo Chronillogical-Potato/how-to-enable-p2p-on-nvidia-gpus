@@ -7,6 +7,19 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
+## 2026-12-16
+
+- **A reader's report**: two RTX 5090s on NVIDIA's own 615.71.09, no patch
+  ([issue 11](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/11)): every `p2p_patterns`
+  test `DATA OK` at 25-28 GB/s, both cards reading each other at once included; vLLM tensor parallel 21-24 % more
+  tokens per second for many users at once, the first token 13-21 % sooner; the 32 GB cards needed no
+  `RMIncreaseRsvdMemorySizeMB` ([report](docs/results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)).
+- Troubleshooting: driver options in `/etc/modprobe.d` that do nothing because the driver loads from the initramfs
+  with an old copy of them ([the entry](docs/troubleshooting.md#driver-options-do-nothing-after-a-reboot)); the RTX 50 entry says how to check that
+  the options were read.
+- `tools/staged_baseline.cu` no longer prints `CUDA peer access` where CUDA only offers it. The tool never turns
+  peer access on, so its copies always go through system RAM. The same file as VRAMShare's.
+
 ## 2026-12-15: release .7 of VRAMShare's NCCL fork
 
 - The NCCL fork's download in [procedure step 15](docs/procedure.md#rtx-30-cards-an-nccl-that-is-faster-over-p2p) and the

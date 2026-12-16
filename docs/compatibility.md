@@ -21,7 +21,7 @@ yours, see [outside reports](results/outside-reports.md).
 | Tesla V100 | Volta | NVIDIA's stock driver 580, no patch | [pascal-and-volta.md](pascal-and-volta.md) | **verified**: 2x V100 PCIe 32 GB, on another machine |
 | Two generations: RTX 2060 + RTX 3060 | Turing + Ampere | the patched driver; then a patched copy of `libcuda` (CUDA peer access), or the fork's key for writes through the other card's memory window | [procedure.md](procedure.md) (step 4b for the Turing card's window, with [turing.md](turing.md) T2), then [mixed-generations.md](mixed-generations.md) | **works, experimental**: RTX 2060 + RTX 3060 (with driver 615.71.09; not run with 620.73.04 yet); outside report: RTX 2070 + RTX 3060 (CUDA peer access) |
 | RTX 3050 to 3070 Ti, RTX 40 series | other Ampere chips, Ada | the patched driver; P2P opt-in per card upstream | [procedure.md](procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) | not tested |
-| RTX 50 series | Blackwell | upstream leaves these to NVIDIA's own driver, which offers BAR1 P2P (untested upstream too). **16 GB cards** (BAR1 only as large as their memory) need static BAR1 forced first, or P2P shows `OK` while copies lose their data ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)). In both reports with checked data, the BAR1 kind of P2P (`RMPcieP2PType=1`) was set as well, and on driver 620.85.02 the copies were wrong without it. Two **different chips** (an RTX 5070 Ti with an RTX 5060 Ti) also need the chip-ID shim of [procedure step T5](procedure.md#t5-cuda-and-the-integrity-test) | upstream's [README](https://github.com/Cinderella-Man/geforce-dynbar1-p2p) | not tested here; outside reports: **RTX 5070 Ti + RTX 5060 Ti 16 GB works**, data checked with `tools/p2p_patterns`, on NVIDIA's own 620.85.02 with those settings ([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)); RTX 5080 + RTX 5060 Ti 16 GB, `NS` on NVIDIA's 620.73.04, offered (`OK`) with another P2P patch, data not checked yet ([issue #4](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4)) |
+| RTX 50 series | Blackwell | upstream leaves these to NVIDIA's own driver, which offers BAR1 P2P (untested upstream too). **16 GB cards** (BAR1 only as large as their memory) need static BAR1 forced first, or P2P shows `OK` while copies lose their data ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)). Two **32 GB RTX 5090s** needed no reserved-memory setting for it. In the three reports with checked data on NVIDIA's own driver, the BAR1 kind of P2P (`RMPcieP2PType=1`) was set as well, and on driver 620.85.02 the copies were wrong without it. Two **different chips** (an RTX 5070 Ti with an RTX 5060 Ti) also need the chip-ID shim of [procedure step T5](procedure.md#t5-cuda-and-the-integrity-test) | upstream's [README](https://github.com/Cinderella-Man/geforce-dynbar1-p2p) | not tested here; outside reports: **two RTX 5090s work**, data checked with `tools/p2p_patterns`, on NVIDIA's own 615.71.09, no shim; vLLM 21-24 % more tokens per second for many users at once ([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)); **RTX 5070 Ti + RTX 5060 Ti 16 GB works**, data checked with `tools/p2p_patterns`, on NVIDIA's own 620.85.02 with those settings ([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)); RTX 5080 + RTX 5060 Ti 16 GB, `NS` on NVIDIA's 620.73.04, offered (`OK`) with another P2P patch, data not checked yet ([issue #4](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4)) |
 
 A card with a card of another generation that has no row here, such as a Tesla V100 beside an RTX 3090: see
 [When P2P is not possible](#when-p2p-is-not-possible-what-vramshare-tested).
@@ -94,6 +94,7 @@ Every setup tried so far. Each row links to its section [below](#each-setup-in-d
 | [Four RTX 3090s behind a PCIe switch](#four-rtx-3090s-behind-a-pex88096-switch-on-an-asrock-x470) | ASRock X470 Taichi Ultimate, a PEX88096 switch card | **works**; 26.36 GB/s each way |
 | [RTX 5070 Ti + RTX 5060 Ti 16 GB](#rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850) | ASUS ProArt B850-CREATOR | **works** on NVIDIA's own driver, data checked; llama.cpp prompts 7 % faster |
 | [RTX 3060 + RTX 3090](#rtx-3060--rtx-3090-on-an-intel-core-i9-10900kf) | Alienware, Intel Core i9-10900KF, both cards in CPU slots | **not possible** on any driver: the CPU passes writes between its slots, not reads; the patched driver refuses the pair (`TNS`), as designed. VRAMShare works there ([intel.md](intel.md)) |
+| [Two RTX 5090s](#two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi) | ASUS Pro WS TRX50-SAGE WIFI, Threadripper 9960X | **works** on NVIDIA's own driver, data checked; vLLM 21-24 % more tokens/s for many users at once |
 
 ### The procedure itself
 
@@ -328,6 +329,23 @@ guide's patched driver 620.73.04 ([the report](results/outside-reports.md#outsid
   and NCCL went through system RAM.
 - VRAMShare, which writes only on such a CPU: NCCL 1.5 times as fast as through system RAM, llama.cpp's tensor split
   11-13 % faster on prompts of a dense 27B model, every result right ([intel.md](intel.md)).
+
+### Two RTX 5090s on an ASUS Pro WS TRX50-SAGE WIFI
+
+Outside report: two RTX 5090s (Blackwell, 32 GB), both on CPU lanes (PCIe 5.0 x16 and x8), on an ASUS Pro WS
+TRX50-SAGE WIFI with a Threadripper 9960X; NVIDIA's own driver 615.71.09, no patch, Secure Boot on
+([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi),
+[issue 11](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/11)). **Works: data checked with `tools/p2p_patterns`, every test `DATA OK` both ways, 25-28 GB/s.**
+
+- Settings: `ForceP2P=0x11`, the BAR1 kind of P2P (`RMForceP2PType=1;RMPcieP2PType=1`) and static BAR1 on each card.
+  No reserved-memory setting, and no shim: both cards are the same chip.
+- Both cards reading each other's memory at once (`rbi`) ran clean, and the machine did not reset.
+- vLLM, one model across both cards: 21-24 % more tokens per second for 8 and 32 users at once, the first token
+  13-21 % sooner, one user's generation 8 % faster.
+- A training job cut in two pipeline stages gained nothing: its transfers already ran beside the compute.
+- The options took effect only once the initramfs was rebuilt
+  ([troubleshooting](troubleshooting.md#driver-options-do-nothing-after-a-reboot)).
+- This guide's integrity test was not run: it needs the guide's patched driver.
 
 <a id="when-p2p-is-not-possible-what-drmshare-tested"></a>
 ## When P2P is not possible: what VRAMShare tested

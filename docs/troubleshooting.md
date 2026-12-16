@@ -51,6 +51,8 @@ problems were found, so use the index or the search to reach yours.
 **After a reboot** (the BAR1 resize, the boot install)
 
 - [`nvidia-smi` shows `GNS` again](#nvidia-smi-shows-gns-again-after-a-reboot)
+- [Driver options you wrote into `/etc/modprobe.d` do nothing: `grep Registry /proc/driver/nvidia/params` prints
+  `RegistryDwords: ""`](#driver-options-do-nothing-after-a-reboot)
 - [An Intel Core CPU: `nvidia-smi topo -p2p r` shows `TNS` between the cards, with a clean install and no error in the
   kernel log](#tns-between-two-cards-on-an-intel-core-cpu)
 - [`p2p-install.sh` stops with `ABORT: the initramfs carries an nvidia
@@ -393,6 +395,9 @@ When `loaded` equals `stock`, the stock driver is running.
 modules again.
 
 **Where it was found:** that is how the test rig ended up the next morning.
+
+On NVIDIA's own driver (the RTX 50 path) `GNS` after a reboot, with your options in `/etc/modprobe.d`, has another
+cause: [the options do nothing](#driver-options-do-nothing-after-a-reboot).
 
 ## P2P works but the bandwidth is low (~3 GB/s)
 
@@ -1021,6 +1026,19 @@ options nvidia NVreg_EnableResizableBar=1 NVreg_RegistryDwords="ForceP2P=0x11;RM
 options nvidia NVreg_RegistryDwordsPerDevice="pci=0000:01:00.0;RMForceStaticBar1=1;RMIncreaseRsvdMemorySizeMB=24;pci=0000:03:00.0;RMForceStaticBar1=1;RMIncreaseRsvdMemorySizeMB=24;"
 ```
 
+After the reboot, check that the driver read them: `grep Registry /proc/driver/nvidia/params` lists them. If it
+prints `""`, the driver loaded from the initramfs with an old copy of the options ([the fix](#driver-options-do-nothing-after-a-reboot)).
+
+**Two 32 GB RTX 5090s** needed no reserved-memory setting, in a third report. There the formula comes out negative,
+(32607 - 405 + 2) - (32768 - 512) = -52 MiB, so the mapping fits as it is. Static BAR1 and the BAR1 kind of P2P
+were set all the same, and every test was `DATA OK` ([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)).
+Whether a 32 GB card needs static BAR1 forced at all was not tested. The lines that worked there:
+
+```
+options nvidia NVreg_RegistryDwords="ForceP2P=0x11;RMForceP2PType=1;RMPcieP2PType=1"
+options nvidia NVreg_RegistryDwordsPerDevice="pci=0000:21:00.0;RMForceStaticBar1=1;pci=0000:c3:00.0;RMForceStaticBar1=1;"
+```
+
 That pair, two *different* RTX 50 chips, also needed the chip-ID shim before CUDA offered peer access at all
 ([procedure step T5](procedure.md#t5-cuda-and-the-integrity-test)).
 
@@ -1038,7 +1056,9 @@ reproduced here: this guide has no Blackwell card. Seen on one card model; other
 16 GB on NVIDIA's own 620.85.02: there the formula asked for the reserved-memory increase on the RTX 5070 Ti too (at
 least 20), and the BAR1 kind of P2P was needed as well
 ([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)). Not reproduced
-here either. Whether each key is needed on its own was not tested.
+here either. Whether each key is needed on its own was not tested. The third report, by csotherden in
+[issue 11](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/11), is two RTX 5090s on NVIDIA's own 615.71.09: no
+reserved-memory setting and no shim needed ([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)).
 
 ## Cards fall off the bus after `p2p-load.sh` (`Xid 79`)
 
@@ -1618,3 +1638,47 @@ grep -c 'noexcept (true);' $f
 ```
 
 Expected: `6`. The build then goes through (found building llama.cpp for a GTX 1070 Ti on the test rig).
+
+<a id="driver-options-do-nothing-after-a-reboot"></a>
+## The driver options in `/etc/modprobe.d` do nothing after a reboot
+
+**You see:** you wrote the driver's options into a file in `/etc/modprobe.d/` and rebooted, but nothing changed.
+`nvidia-smi topo -p2p r` still shows `GNS`, and the driver's own list of the options it read is empty:
+
+```bash
+grep Registry /proc/driver/nvidia/params
+```
+
+prints `RegistryDwords: ""`, although the file is right.
+
+**What it means:** the driver loaded from the initramfs, the small image the kernel starts from before the root file
+system. The initramfs carries its own copy of `/etc/modprobe.d`, made when it was last built, and that copy does not
+have your file.
+
+**What to do:** on NVIDIA's own driver (the RTX 50 path), rebuild the initramfs, then reboot:
+
+```bash
+sudo update-initramfs -u -k "$(uname -r)"
+```
+
+Then run the `grep` again. Expected: your options, such as
+`RegistryDwords: "ForceP2P=0x11;RMForceP2PType=1;RMPcieP2PType=1"`. Rebuild it again after every later change to the
+file.
+
+With this guide's patched driver, take the NVIDIA driver out of the initramfs instead
+([procedure step 16a](procedure.md#16a-keep-the-nvidia-driver-out-of-the-initramfs)): the patched driver has to load
+from the root file system.
+
+**Why it happens:** on some installs the NVIDIA driver is copied into the initramfs, so it loads from there early in
+boot, with the options of that copy. To see whether yours carries it:
+
+```bash
+sudo lsinitramfs /boot/initrd.img-$(uname -r) | grep -E '(^|/)nvidia(-drm|-modeset|-uvm|-peermem)?\.ko' || echo none
+```
+
+It prints the NVIDIA modules, or `none`.
+
+**Where it was found:** an outside report by csotherden, two RTX 5090s on Ubuntu 22.04 with NVIDIA's own 615.71.09
+(open modules, DKMS) ([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)). The options took effect after
+`update-initramfs` and another reboot. A fresh Ubuntu 26.04 puts the driver into the initramfs too
+([step 16a](procedure.md#16a-keep-the-nvidia-driver-out-of-the-initramfs)).

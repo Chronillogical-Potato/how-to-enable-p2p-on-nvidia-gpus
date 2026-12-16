@@ -88,7 +88,7 @@ faster. Every number: [docs/results](docs/results/README.md) and [docs/benchmark
 | Three or more of the cards above | **works** | [the procedure](docs/procedure.md); what differs: [three cards](docs/three-cards.md) |
 | GTX 10 series, P106 and P104 mining cards, Tesla V100, Tesla P40 | **verified** on two P106-090s and on two Tesla V100s, on NVIDIA's own driver 580, with no patch; Tesla P40s in an outside report; other models not run | [pascal-and-volta.md](docs/pascal-and-volta.md) |
 | RTX 3050 to 3070 Ti, RTX 40 series | not tested | [the procedure](docs/procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) |
-| RTX 50 series | **works** in an outside report (RTX 5070 Ti + RTX 5060 Ti); not tested here | [compatibility](docs/compatibility.md#which-path-in-detail) |
+| RTX 50 series | **works** in outside reports (two RTX 5090s; RTX 5070 Ti + RTX 5060 Ti); not tested here | [compatibility](docs/compatibility.md#which-path-in-detail) |
 | A Tesla V100 or a GTX 10 card with a card of another generation | **not possible** with P2P | [VRAMShare](#when-p2p-is-not-possible-vramshare) |
 | Any cards in two slots of an Intel Core CPU (desktop or laptop), two RTX 3090s too | **not possible** on any driver: the CPU passes writes between its slots, not reads | [intel.md](docs/intel.md): why, and what works instead |
 
