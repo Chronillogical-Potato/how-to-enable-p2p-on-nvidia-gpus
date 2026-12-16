@@ -9,6 +9,9 @@
 
 ## 2026-12-16
 
+- `tools/which-setup.py` and the README's picture: two cards behind one chipset name the boards where nothing got
+  through (an Intel Z390, an AMD B550) and the AMD X570 that passed, as the pages do since the third RTX 3060 report.
+  The same files as VRAMShare's.
 - **A reader's report**: two RTX 5090s on NVIDIA's own 615.71.09, no patch
   ([issue 11](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/11)): every `p2p_patterns`
   test `DATA OK` at 25-28 GB/s, both cards reading each other at once included; vLLM tensor parallel 21-24 % more
