@@ -13,7 +13,8 @@ too, and are marked experimental.
 there Windows' own driver keeps the cards. On a Windows PC, install Ubuntu 26.04 beside Windows (dual boot; a second SSD is
 the simplest) and run your models from Linux.
 
-- **Cards of different generations that CUDA will not pair**, such as a Tesla V100 beside an RTX 3090? See
+- **Cards where CUDA P2P does not work**: any two cards on an Intel Core CPU, cards of different generations such as
+  a Tesla V100 beside an RTX 3090, or an NVIDIA card beside an AMD card? See
   [VRAMShare](#when-p2p-is-not-possible-vramshare).
 - **A word you do not know** (P2P, NCCL, BAR1, chipset slot)? [The glossary](docs/glossary.md) explains each in a
   sentence or two.
