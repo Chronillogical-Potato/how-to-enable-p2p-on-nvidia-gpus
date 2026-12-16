@@ -9,6 +9,8 @@
 
 ## 2026-12-16
 
+- Step T2, the USB-C pre-step for RTX 20 and GTX 16 cards, links its own page:
+  [how-to-enable-resizable-bar-on-rtx-20-and-gtx-16-gpus](https://github.com/Cinderella-Man/how-to-enable-resizable-bar-on-rtx-20-and-gtx-16-gpus), the large window without P2P.
 - `tools/which-setup.py` and the README's picture: two cards behind one chipset name the boards where nothing got
   through (an Intel Z390, an AMD B550) and the AMD X570 that passed, as the pages do since the third RTX 3060 report.
   The same files as VRAMShare's.

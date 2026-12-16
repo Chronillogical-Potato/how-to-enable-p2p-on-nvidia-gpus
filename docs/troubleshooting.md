@@ -561,6 +561,8 @@ that setting first.
 **What to do:** remove the card's USB-C controller and its UCSI function before the resize: [step T2 of the
 procedure](procedure.md#t2-add-the-usb-c-pre-step). Do not try the remove-and-rescan of the whole [root
 port](glossary.md#root-port-host-bridge-socket) instead; on the test rig that froze the machine.
+For the large window alone, without P2P, the same step has its own guide:
+[how-to-enable-resizable-bar-on-rtx-20-and-gtx-16-gpus](https://github.com/Cinderella-Man/how-to-enable-resizable-bar-on-rtx-20-and-gtx-16-gpus).
 
 **Why it happens:** these cards have a USB-C controller (function `.2`) and a UCSI function (`.3`) next to the GPU, and
 their 64-bit prefetchable address ranges sit in the same bridge window as BAR1. The kernel cannot grow a window that

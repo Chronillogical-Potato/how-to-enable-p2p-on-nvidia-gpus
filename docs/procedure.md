@@ -441,6 +441,9 @@ does it by flashing a modified UEFI onto the motherboard, cmp50hx-unlock with ke
 geforce-bar1-resize alone already reached 4 GB on a user's GTX 1650. What T2 adds is a way to make room where the
 resize fails for lack of it: no flashing, no kernel patches and no boot options, even behind a chipset.
 
+This step also has a page of its own, for owners of these cards who want only the large window, not P2P:
+[how-to-enable-resizable-bar-on-rtx-20-and-gtx-16-gpus](https://github.com/Cinderella-Man/how-to-enable-resizable-bar-on-rtx-20-and-gtx-16-gpus).
+
 </details>
 
 Reboot and check:
