@@ -68,7 +68,8 @@ measured in November 2026 with the llama.cpp of that time:
   P2P than through system RAM ([Strata](docs/strata.md)).
 
 The numbers for your kind of cards, and what others measured on their machines:
-[llama.cpp](docs/llama-cpp.md), [results](docs/results/README.md), [outside reports](docs/results/outside-reports.md).
+[llama.cpp](docs/llama-cpp.md), [results](docs/results/README.md), and every machine tried, mine and readers', one file
+each: [reports](reports/README.md).
 
 ### What P2P changed on the test rig
 
@@ -216,7 +217,7 @@ compares with P2P: [results](docs/results/README.md#vramshares-nccl-fork-against
   [Turing](docs/turing.md), [two generations](docs/mixed-generations.md), [three or more cards](docs/three-cards.md),
   [Pascal and Volta](docs/pascal-and-volta.md), [llama.cpp](docs/llama-cpp.md), [Strata](docs/strata.md).
 - **When something goes wrong**: [troubleshooting](docs/troubleshooting.md), by what you see on the screen.
-- **Machines like yours**: [results](docs/results/README.md), [outside reports](docs/results/outside-reports.md),
+- **Machines like yours**: [reports](reports/README.md) (every machine tried, one file each), [results](docs/results/README.md),
   [benchmarks](docs/benchmarks.md), [vLLM](benchmarks/vllm/README.md), the [tools](tools/README.md).
 - **For the curious**: [how the patched driver works](docs/how-it-works.md), [what changed when](CHANGELOG.md).
 
@@ -237,10 +238,11 @@ NVIDIA's own driver 580.
 
 ## Problems and reports
 
-**Tell me how it went on your cards and your board, working or not.** Every report goes into
-[the results](docs/results/outside-reports.md) or [the list of setups](docs/compatibility.md#status), and a failure saves the next owner of the same board an evening.
-Include the output of `python3 tools/which-setup.py --test --report`: it ends with a report of your machine in the shape
-of the results pages.
+**Tell me how it went on your cards and your board, working or not.** Every report gets a file in
+[reports/](reports/README.md) and a row in [the list of setups](docs/compatibility.md#status), and a failure saves the next owner of the same board an evening.
+What to gather, and the command for each: [reports/TEMPLATE.md](reports/TEMPLATE.md). Include the output of
+`python3 tools/which-setup.py --test --report`: it ends with a report of your machine in that shape, with a file
+name.
 
 CUDA P2P, the patched driver and the patched copy of `libcuda`:
 [this repository's issues](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues). VRAMShare, its

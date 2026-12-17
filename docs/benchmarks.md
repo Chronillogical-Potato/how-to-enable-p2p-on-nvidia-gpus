@@ -69,10 +69,10 @@ number was measured with the same patched driver, P2P switched off inside the be
 does both halves, NCCL takes `NCCL_P2P_DISABLE=1`). With P2P off, data takes the same path as on the stock driver:
 GPU -> system RAM -> GPU.
 
-Other cards, on other pages. With NVIDIA's stock driver: [two Tesla V100s](pascal-and-volta.md#results-with-passthrough)
-on another machine, and [two P106-090s (Pascal)](pascal-and-volta.md#p2p-on-the-test-rig-two-p106-090s-verified) in
+Other cards, on other pages. With NVIDIA's stock driver: [two Tesla V100s](../reports/ryzen7-5700x_asus-tuf-gaming-b450-plus-ii_tesla-v100-32gb_tesla-v100-32gb-chipset.md)
+on another machine, and [two P106-090s (Pascal)](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_p106-090_p106-090-chipset.md) in
 the test rig's slots. From an outside report: four RTX 2080 Ti on an Intel X79 board, with llama.cpp, ComfyUI and vLLM
-numbers ([the report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)).
+numbers ([the report](../reports/xeon-e5-2680v2_x79_4x-rtx2080ti.md)).
 
 ## Summary
 

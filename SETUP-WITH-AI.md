@@ -239,7 +239,7 @@ what to do and "tell me 'done' when it is", wait, then run the step's check your
    - after Ubuntu installs a new kernel, P2P is off until step 17 is done (the machine still boots and runs);
    - step 18 returns the machine to the stock driver.
 5. **Offer a report.** Results from machines like theirs help the next owner. Show them what a report contains
-   ([docs/results/outside-reports.md](docs/results/outside-reports.md)) and where it goes (an issue on this
+   ([reports/](reports/README.md), any file there) and where it goes (an issue on this
    repository, with `which-setup.py`'s output). Post nothing without their yes.
 
 ## 6. When you stop

@@ -135,7 +135,7 @@ The names differ between board makers; the test rig's MSI names are given where 
   [step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory) does the same job without it.
 - **CSM (Compatibility Support Module): off** if you use Resizable BAR from the BIOS. geforce-bar1-resize (step 4b)
   works either way: an outside report booted in legacy mode
-  ([the report](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)).
+  ([the report](../reports/xeon-e5-2690v4_huananzhi-x99-f8_2x-rtx3090.md)).
 - **IOMMU / AMD-Vi (or VT-d): on or auto.** Step 4 puts it in passthrough mode; without passthrough, peer copies can be
   lost without any error.
 - **Secure Boot: off.** The modules you build here are unsigned, and with Secure Boot on the kernel refuses to load
@@ -350,7 +350,7 @@ override in PCI config space (`0x610`), the `0x610` in its output below.
 **Where it worked.** It gave 32 GiB to RTX 3090s whose vBIOS stops at 256 MB
 ([three-cards.md](three-cards.md#bar1-on-cards-without-resizable-bar)), also on an X99 board without any Resizable BAR
 option, where two RTX 3090s of the same model took different routes (an outside report,
-[the report](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)), and 8 GB and 4 GB to the
+[the report](../reports/xeon-e5-2690v4_huananzhi-x99-f8_2x-rtx3090.md)), and 8 GB and 4 GB to the
 Turing cards of the test rig ([turing.md](turing.md)).
 
 I reviewed its code (no network access, no writes outside its documented files; its optional "layout" kernel module
@@ -914,19 +914,19 @@ both ways while the driver said `OK`, the same as two different Turing chips. Th
 With `P2P_CHIP_IMPL_MAP=0x1b0:0x6:0x3` `p2p_access` printed `YES` both ways, and `tools/p2p_patterns` found every
 copy right. That pair ran NVIDIA's own driver 620.85.02, so the integrity test below, which needs this guide's patched
 driver, was not run there
-([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)).
+([the report](../reports/ryzen5-9600x_asus-proart-b850-creator-wifi-neo_rtx5070ti_rtx5060ti-16gb.md)).
 
 **Two different RTX 30 chips needed it too**, in an outside report: an RTX 3060 on the GA106 chip and two on the
 GA104. Without the shim CUDA paired only the two GA104 cards. The reported values: architecture `0x170` (Ampere),
 implementation `0x6` for the GA106 and `0x4` for the GA104. With `P2P_CHIP_IMPL_MAP=0x170:0x6:0x4` CUDA paired every
 card, and the integrity test passed on all three pairs, both mixed ones included, on this guide's patched driver
-620.73.04 ([the report](results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud)). A program with one process per card, such as PyTorch
+620.73.04 ([the report](../reports/ryzen5-3600_gigabyte-x570-ud_rtx3060-ga104_rtx3060-ga106-chipset_rtx3060-ga104-chipset.md)). A program with one process per card, such as PyTorch
 with NCCL, needs the shim loaded into each process.
 
 **An RTX 3060 with an RTX 3090 needs it as well**, on my test rig: implementation `0x6` for the RTX 3060 (GA106) and
 `0x2` for the RTX 3090 (GA102). With `P2P_CHIP_IMPL_MAP=0x170:0x6:0x2` and the RTX 3060 opted in (`P2P_ENABLE=1` in
 step 13), CUDA paired them and the integrity test passed, 264 cases
-([the report](results/setups.md#rtx-3060--rtx-3090)).
+([the report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)).
 
 **`which-setup.py` does not load the shim.** For a pair of two different chips its line `CUDA P2P now` says `no`
 even when the shim gives CUDA peer access. Check such a pair with `p2p_access` and the shim, as above.
@@ -1210,7 +1210,7 @@ commit `25c929e` the patched driver then let each card map only about one card's
 with four RTX 2080 Ti, about 5.3 of 11 GB per card
 ([troubleshooting](troubleshooting.md#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them)).
 From fork commit `b70b69c` on, which the pinned build includes, the driver counts per other card instead, which lifts
-that (checked on three RTX 3090s, [the two builds compared](results/setups.md#peer-memory-old-and-new-build)).
+that (checked on three RTX 3090s, [the two builds compared](../reports/ryzen9-5900x_gigabyte-x570-aorus-ultra_2x-rtx3090_rtx3090-chipset.md)).
 llama.cpp built with NCCL, without `GGML_CUDA_P2P`, does not run into it with any build. With three or more cards,
 build llama.cpp with NCCL first. That gave about 4 times the prompt speed on three RTX 3090s even through system
 RAM: without NCCL llama.cpp has an all-reduce of its own for exactly two cards and falls back to generic copies with
@@ -1241,7 +1241,7 @@ CUDA offers P2P. In that kernel both cards read each other's memory at once, and
   [benchmarks/vllm](../benchmarks/vllm/README.md). An RTX 3060 on CPU lanes with an RTX 3090 behind the same chipset,
   two chips through the shim, passed the pattern test, and vLLM's own all-reduce ran there without a reset. It served
   32 chats 17 % slower than NCCL over P2P, so pass the setting there too
-  ([the report](results/setups.md#rtx-3060--rtx-3090)).
+  ([the report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)).
 
 </details>
 

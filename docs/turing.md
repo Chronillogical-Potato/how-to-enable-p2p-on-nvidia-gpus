@@ -3,7 +3,7 @@
 
 - **What you get:** your RTX 20 or GTX 16 cards send data straight to each other instead of through system RAM, at
   every boot: [P2P](glossary.md#p2p-peer-to-peer-peer-access). In
-  [an outside report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board) four RTX 2080 Ti then
+  [an outside report](../reports/xeon-e5-2680v2_x79_4x-rtx2080ti.md) four RTX 2080 Ti then
   ran llama.cpp 6 to 56 % faster on prompts and 8 to 18 % faster in generation. That was with
   [tensor split](glossary.md#tensor-parallel-tensor-split-layer-split), where every card works on every layer. Layer
   split and vLLM got no faster ([vLLM](../benchmarks/vllm/README.md) on the test rig's RTX 2060 + GTX 1650 SUPER: 1 %).
@@ -33,7 +33,7 @@ chips needs a workaround for CUDA itself.
 | Memory window (BAR1) | [Resizable BAR](glossary.md#resizable-bar-above-4g-decoding) from the firmware: 16 or 32 GB | **256 MB**; the cards never got NVIDIA's Resizable BAR. Grown at every boot by [geforce-bar1-resize](https://github.com/Cinderella-Man/geforce-bar1-resize) plus a pre-step from this repository (T1-T3) |
 | P2P in the patched driver | on by default | **opt-in** per card: [trial load](glossary.md#trial-load-boot-install), integrity test, then `p2p-enable.sh` (T4-T6) |
 | Integrity test | full run, 264 cases | cards with 6 GB or less skip the 4 GB sizes, so `p2p-enable.sh` needs `--skip-integrity` |
-| CUDA | peer access (CUDA's word for P2P) as soon as the driver offers it | for **two different chips** (here TU104 + TU116) CUDA refuses; a small preload [shim](glossary.md#the-shim-the-patched-copy-of-libcuda) gets around it (T5). Two identical chips do not need it. The same shim also served two different RTX 50 chips, an RTX 5070 Ti with an RTX 5060 Ti, in [an outside report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850) |
+| CUDA | peer access (CUDA's word for P2P) as soon as the driver offers it | for **two different chips** (here TU104 + TU116) CUDA refuses; a small preload [shim](glossary.md#the-shim-the-patched-copy-of-libcuda) gets around it (T5). Two identical chips do not need it. The same shim also served two different RTX 50 chips, an RTX 5070 Ti with an RTX 5060 Ti, in [an outside report](../reports/ryzen5-9600x_asus-proart-b850-creator-wifi-neo_rtx5070ti_rtx5060ti-16gb.md) |
 
 ## Before you start
 
@@ -167,9 +167,9 @@ the switch to driver 580.
 | Cards | Board or slots | Outcome | Report |
 |---|---|---|---|
 | RTX 2060 + GTX 1650 SUPER, two different chips | B550 board: one [chipset slot](glossary.md#cpu-slot-cpu-lanes-chipset-slot), one CPU slot | works: integrity test passed twice | [below](#rtx-2060--gtx-1650-super-two-different-chips-one-in-a-chipset-slot-works) |
-| Four RTX 2080 Ti, identical chips (TU102) | Intel X79 board | works with this guide: integrity test passed on all six pairs | [outside report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board) |
-| Five RTX 2080 Ti 22 GB | four-socket server | copied byte-exact too, but between sockets slower than through system RAM | [outside report](results/outside-reports.md#outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server) |
-| RTX 2070 (TU106) + RTX 3060, a card of the next generation | X570 board | the RTX 2070 reached the RTX 3060 through [mixed-generations.md](mixed-generations.md) | [third outside report](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570) |
+| Four RTX 2080 Ti, identical chips (TU102) | Intel X79 board | works with this guide: integrity test passed on all six pairs | [outside report](../reports/xeon-e5-2680v2_x79_4x-rtx2080ti.md) |
+| Five RTX 2080 Ti 22 GB | four-socket server | copied byte-exact too, but between sockets slower than through system RAM | [outside report](../reports/4x-xeon-e7-8890v4_hp-proliant-dl580-gen9_5x-rtx2080ti-22gb.md) |
+| RTX 2070 (TU106) + RTX 3060, a card of the next generation | X570 board | the RTX 2070 reached the RTX 3060 through [mixed-generations.md](mixed-generations.md) | [third outside report](../reports/ryzen7-5800x_asus-tuf-gaming-x570-pro_rtx2070_rtx3060-chipset.md) |
 
 As far as I could find, the test rig's pair is the first integrity-verified P2P between two different Turing chips.
 Same-chip Turing P2P (RTX 2080 Ti with CMP 50HX cards, all TU102) was reported earlier with other patches:
@@ -189,13 +189,13 @@ arrived. Two different Turing chips can be paired, with one more workaround than
 
 **Result:** P2P on at every boot. The integrity test passed twice, with 240 cases and 636 GiB of byte-exact copies
 each time. The benchmarks match the RTX 3090 and 3080 pairs in the same slots
-([results](results/setups.md#turing-pair-rtx-2060--gtx-1650-super)).
+([results](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_gtx1650super_rtx2060-chipset.md)).
 
 **On the way:**
 
 - The windows were stuck at 256 MB, and the resize tool alone could not grow them: T1-T3
   ([troubleshooting](troubleshooting.md#turing-geforce-bar1-resize-logs-resize-failed-no-space-left-on-device)).
-  What else was tried: [results](results/setups.md#what-did-not-work-and-why).
+  What else was tried: [results](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_gtx1650super_rtx2060-chipset.md).
 - CUDA refused the two different chips although the driver offered P2P, until the shim of T5
   ([troubleshooting](troubleshooting.md#turing-nvidia-smi-topo--p2p-r-shows-ok-but-cuda-has-no-peer-access)).
 - On the way back to driver 580, `p2p-fallback.sh` refused until the `RMForceStaticBar1=0` option was back
@@ -220,7 +220,7 @@ Sections that were on this page, for older links:
 
 | Section | Now in |
 |---|---|
-| <a id="results"></a>Results | [results/setups.md](results/setups.md#turing-pair-rtx-2060--gtx-1650-super) |
-| <a id="what-did-not-work-and-why"></a>What did not work, and why | [results/setups.md](results/setups.md#what-did-not-work-and-why) |
-| <a id="outside-report-four-rtx-2080-ti-on-an-x79-board"></a>Outside report: four RTX 2080 Ti on an X79 board | [results/outside-reports.md](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board) |
-| <a id="outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server"></a>Outside report: five RTX 2080 Ti 22 GB on a four-socket server | [results/outside-reports.md](results/outside-reports.md#outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server) |
+| <a id="results"></a>Results | [results/setups.md](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_gtx1650super_rtx2060-chipset.md) |
+| <a id="what-did-not-work-and-why"></a>What did not work, and why | [results/setups.md](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_gtx1650super_rtx2060-chipset.md) |
+| <a id="outside-report-four-rtx-2080-ti-on-an-x79-board"></a>Outside report: four RTX 2080 Ti on an X79 board | [results/outside-reports.md](../reports/xeon-e5-2680v2_x79_4x-rtx2080ti.md) |
+| <a id="outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server"></a>Outside report: five RTX 2080 Ti 22 GB on a four-socket server | [results/outside-reports.md](../reports/4x-xeon-e7-8890v4_hp-proliant-dl580-gen9_5x-rtx2080ti-22gb.md) |

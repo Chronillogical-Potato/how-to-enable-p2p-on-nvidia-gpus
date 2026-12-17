@@ -237,7 +237,7 @@ The rig was left on driver 580, CUDA 12.4 next to 13.5, with the RTX 2060 and GT
 
 Two P106-090 mining cards (GP106, Pascal, 6 GB, passive heatsinks) were taken from a 9-card mining box and put in the
 rig's two usual slots, still on the stock driver 580.178.04 with `iommu=pt`. Results:
-[pascal-and-volta.md](../pascal-and-volta.md#p2p-on-the-test-rig-two-p106-090s-verified).
+[pascal-and-volta.md](../../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_p106-090_p106-090-chipset.md).
 
 | Step | What happened |
 |---|---|

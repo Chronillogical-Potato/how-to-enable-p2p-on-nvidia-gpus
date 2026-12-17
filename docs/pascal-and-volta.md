@@ -3,7 +3,7 @@
 
 - **What you get:** two GTX 10, P106, Tesla P40 or Tesla V100 cards send data straight to each other instead of
   through system RAM. That is [P2P](glossary.md#p2p-peer-to-peer-peer-access), here on NVIDIA's own driver 580 with no
-  patch. In [an outside report](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99) two
+  patch. In [an outside report](../reports/2x-xeon_x99_4x-tesla-p40.md) two
   Tesla P40s then generated 21.6 tokens/s in llama.cpp against 20.8, and [NCCL](glossary.md#nccl), NVIDIA's library
   for moving data between cards, added another 6-9 % in generation and 14-23 % on prompts. Layer split gained
   nothing. On my own pairs, copies in both directions at once got 36 to 37 % faster; one direction alone stays at
@@ -41,7 +41,7 @@ done on 2026-11-23; the vLLM sections further down carry their own dates:
 Both need the IOMMU in passthrough mode and a motherboard that routes traffic between its slots. An outside report
 found the same on Intel: four Tesla P40s on a dual-socket X99 board, where every peer copy came back wrong until
 `iommu=pt`, and P2P works only between two cards on the same [socket](glossary.md#root-port-host-bridge-socket)
-([the report](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)).
+([the report](../reports/2x-xeon_x99_4x-tesla-p40.md)).
 
 **A Pascal or Volta card with a card of another generation gets no P2P:** CUDA refuses peer access between two
 architectures, and this guide's patched driver cannot run Pascal or Volta. For that pair use
@@ -57,10 +57,10 @@ Tested with a Tesla V100 next to an RTX 3090, an RTX 2060 and a GTX 1070 Ti
 
 | Cards | Board or slots | Outcome | Report |
 |---|---|---|---|
-| Two Tesla V100 PCIe 32 GB | B450 board: one [chipset slot](glossary.md#cpu-slot-cpu-lanes-chipset-slot) at [PCIe 2.0 x4](glossary.md#pcie-slot-lanes-x4-x8-x16), one CPU slot | works with the IOMMU in passthrough mode; before that, data was lost without an error | [below](#two-tesla-v100s-on-a-b450-board-data-lost-until-the-iommu-was-in-passthrough-mode-works) |
-| Two P106-090 mining cards | the test rig's B550 board: chipset slot and CPU slot | works, nothing forced | [below](#two-p106-090s-in-the-test-rig-nothing-forced-works) |
-| Nine P106-090 mining cards | mining board with PCIe switches | does not work: the driver said yes, the board dropped the first copy | [below](#nine-p106-090s-on-a-mining-board-the-driver-said-yes-the-board-said-no-does-not-work) |
-| Four Tesla P40 | dual-socket Intel X99 board | works between two cards on the same socket, once `iommu=pt` is set | [outside report](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99) |
+| Two Tesla V100 PCIe 32 GB | B450 board: one [chipset slot](glossary.md#cpu-slot-cpu-lanes-chipset-slot) at [PCIe 2.0 x4](glossary.md#pcie-slot-lanes-x4-x8-x16), one CPU slot | works with the IOMMU in passthrough mode; before that, data was lost without an error | [below](../reports/ryzen7-5700x_asus-tuf-gaming-b450-plus-ii_tesla-v100-32gb_tesla-v100-32gb-chipset.md) |
+| Two P106-090 mining cards | the test rig's B550 board: chipset slot and CPU slot | works, nothing forced | [below](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_p106-090_p106-090-chipset.md) |
+| Nine P106-090 mining cards | mining board with PCIe switches | does not work: the driver said yes, the board dropped the first copy | [below](../reports/celeron-3865u_sunrise-point-lp_8x-p106-090-asm1184e_p106-090-chipset.md) |
+| Four Tesla P40 | dual-socket Intel X99 board | works between two cards on the same socket, once `iommu=pt` is set | [outside report](../reports/2x-xeon_x99_4x-tesla-p40.md) |
 | Tesla V100 + RTX 3090 | both at PCIe 3.0 x4 | no P2P (two generations); vLLM runs across both through system RAM | [vLLM on a Tesla V100](#vllm-on-a-tesla-v100) |
 
 ## Set it up
@@ -90,7 +90,7 @@ The V100 machine below ran the same driver package on Ubuntu 24.04.5, with CUDA 
 ### 2. IOMMU in passthrough mode
 
 Without this step P2P can look as if it works while the data is lost, with no error
-([what happened on the V100 pair](#as-found-p2p-works-but-data-is-lost)). The IOMMU is the part of the CPU that
+([what happened on the V100 pair](../reports/ryzen7-5700x_asus-tuf-gaming-b450-plus-ii_tesla-v100-32gb_tesla-v100-32gb-chipset.md)). The IOMMU is the part of the CPU that
 checks which device may touch which memory. The kernel option `iommu=pt` lets traffic between two cards pass:
 
 ```bash
@@ -115,11 +115,11 @@ This tells you whether NVIDIA's driver offers P2P for your pair. Run `nvidia-smi
 
 - **`OK`: P2P is offered.** Two Tesla V100s showed it out of the box.
   **It does not block Pascal GPUs** either: two P106-090s got P2P in the test rig without any override
-  ([below](#two-p106-090s-in-the-test-rig-nothing-forced-works)). On the test rig the driver's P2P capability answer
+  ([below](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_p106-090_p106-090-chipset.md)). On the test rig the driver's P2P capability answer
   for a GTX 1070 Ti with itself was `0x67`: writes, reads, PCIe and loopback supported. `OK` is
   [not proof yet](glossary.md#offered-and-verified): step 4 checks the data.
 - **`CNS`: the driver does not trust the board.** On the mining box
-  ([below](#nine-p106-090s-on-a-mining-board-the-driver-said-yes-the-board-said-no-does-not-work)),
+  ([below](../reports/celeron-3865u_sunrise-point-lp_8x-p106-090-asm1184e_p106-090-chipset.md)),
   `nvidia-smi topo -p2p r` said `CNS` (chipset not supported) for every pair, not `GNS` (GPU not supported).
   [`ForceP2P`](glossary.md#forcep2p) (below) overrides that check, and on that board the data still did not arrive.
 - **It refuses Pascal + Turing pairs** (`NS`, capability `0x0800`, none of the read, write or PCIe bits). That refusal
@@ -203,7 +203,7 @@ leaves none.
 If it fails, or the log has `IO_PAGE_FAULT` or `DMAR` lines, check step 2 first
 ([troubleshooting](troubleshooting.md#peer-copies-faster-than-the-link-allows-or-io_page_fault-from-nvidia)). If the
 first copy fails with `AER` lines, the board does not carry the traffic, as on the
-[mining board](#nine-p106-090s-on-a-mining-board-the-driver-said-yes-the-board-said-no-does-not-work).
+[mining board](../reports/celeron-3865u_sunrise-point-lp_8x-p106-090-asm1184e_p106-090-chipset.md).
 
 ### 5. Your programs
 
@@ -328,161 +328,12 @@ in under a minute and a half and generated 2,179 tokens/s for 32 requests at onc
 (memory sharing instead of system RAM, not P2P) took the same pair to 8,138 and 2,372.
 Pascal and older cards run no vLLM at all.
 
-<a id="volta-two-tesla-v100s"></a>
-## Two Tesla V100s on a B450 board: data lost until the IOMMU was in passthrough mode (works)
-
-**In short:** two Tesla V100s get P2P from NVIDIA's own driver with no patch. In Ubuntu's default IOMMU mode the
-copies "finished" while the data never arrived, with no error from the driver or from CUDA. With `iommu=pt` every
-byte arrived. With any two cards on driver 580, set passthrough mode and run the integrity test before you trust
-`OK`.
-
-| | |
-|---|---|
-| Cards | 2x Tesla V100 PCIe 32 GB (`10de:1db6`, GV100), 32 GiB BAR1 each from the factory (no resizing needed). BAR1 is the [memory window](glossary.md#bar1-the-memory-window) through which the other card reaches its memory |
-| | GPU0: B450 chipset slot, **PCIe 2.0 x4** (B450's chipset lanes are Gen2). GPU1: CPU slot, PCIe 3.0 x16 |
-| Board | ASUS TUF GAMING B450-PLUS II, Ryzen 7 5700X, 32 GB RAM |
-| Software | Ubuntu 24.04.5, kernel 7.0.0-43, `nvidia-driver-580` 580.178.04, CUDA 12.9 |
-| Who, when | another machine of mine, 2026-11-23 |
-
-V100s are data-center cards, so NVIDIA's driver offers them P2P without any patch: `nvidia-smi topo -p2p r` showed `OK`
-and CUDA reported peer access both ways, out of the box.
-
-<a id="results-with-passthrough"></a>
-**Result:** with passthrough every byte arrived, and copies in both directions at once got 37 % faster.
-
-That board puts GPU0 in a chipset slot at **PCIe 2.0 x4** (about 1.7 GB/s each way at most) and GPU1 on CPU lanes at
-PCIe 3.0 x16: the x4 link sets every speed below ([boards](boards.md)).
-
-Integrity test (built for Volta, see [step 4](#building-the-test-programs-for-pascal-and-volta)):
-
-```
-bandwidth (cudaMemcpyPeerAsync, 256 MiB x 20, contents checked): A->B 1.62 GB/s, B->A 1.67 GB/s, both ways at once 2.90 GB/s
-RESULT PASS 0000:06:00.0 0000:07:00.0 max-mib 4096 cases 264 transfers 2112 copied 1403.6 GiB
-```
-
-17.6 minutes, no IOMMU faults, AER or Xid lines. `p2pBandwidthLatencyTest`, P2P off (through system RAM) -> **on**:
-
-| | GPU0 -> GPU1 / GPU1 -> GPU0 |
-|---|---|
-| Both directions at once | 2.12 -> **2.90 GB/s** (+37 %) |
-| One direction | 1.61 / 1.43 -> 1.62 / 1.67 GB/s |
-| Copy latency, GPU-timed | 82.3 / 27.3 -> **2.72 / 2.73 µs** |
-| Copy latency, CPU-timed | 6.24 / 7.35 -> **1.66 / 1.66 µs** |
-
-The chipset slot's PCIe 2.0 x4 link caps the bandwidth here. With both cards on CPU lanes the numbers would be far
-higher; the latency gain does not depend on it.
-
-<a id="as-found-p2p-works-but-data-is-lost"></a>
-**On the way:** as found, P2P "works", but data is lost.
-
-The IOMMU was in Ubuntu's default translated mode (`iommu: Default domain type: Translated`). The copy test then gave:
-
-```
-P2P GPU0 -> GPU1: 1.4963 GB/s
-P2P GPU1 -> GPU0: 6.63388 GB/s
-```
-
-6.6 GB/s into GPU0 is impossible: its PCIe 2.0 x4 link carries at most 2 GB/s (its copies to and from system RAM
-measure 1.44 / 1.63 GB/s). The kernel log shows why:
-
-```
-nvidia 0000:07:00.0: AMD-Vi: Event logged [IO_PAGE_FAULT domain=0x0012 address=0x7000000000 flags=0x0020]
-nvidia 0000:07:00.0: AMD-Vi: Event logged [IO_PAGE_FAULT domain=0x0012 address=0xf3139068 flags=0x0020]
-```
-
-The IOMMU blocked GPU1's writes into GPU0's memory (`0x7000000000` is GPU0's BAR1, `0xf3...` its register window). The
-copies "finished" without the data arriving, and neither the driver nor CUDA reported an error. Any program using P2P
-on this setup would have worked on garbage. See also
-[troubleshooting](troubleshooting.md#peer-copies-faster-than-the-link-allows-or-io_page_fault-from-nvidia). The fix is
-[step 2](#the-fix-iommu-passthrough).
-
-**Not tested:** both cards on CPU lanes, and `NCCL_P2P_READ_ENABLE=1` on V100s.
-
-<a id="p2p-on-the-test-rig-two-p106-090s-verified"></a>
-## Two P106-090s in the test rig, nothing forced (works)
-
-**In short:** two P106-090 mining cards get P2P from NVIDIA's own driver with no override, and every byte arrived.
-The cards themselves cap the speed at about 0.84 GB/s each way, in any slot.
-
-| | |
-|---|---|
-| Cards | 2x P106-090 (`10de:1c09`, GP106, 6 GB), mining cards without video outputs and with passive heatsinks |
-| | Slots: the test rig's usual two, B550 chipset slot and CPU slot. Both cards link at **PCIe 1.0 x4**, the most a P106-090 supports (`lspci`: `LnkCap ... 2.5GT/s, Width x4`) |
-| Board | the test rig's B550 board, Ryzen 9 3900X |
-| Software | Ubuntu 26.04.1, kernel 7.0.0-44, `nvidia-driver-580` 580.178.04, CUDA 12.4, `iommu=pt` ([procedure.md step 4](procedure.md#4-iommu-in-passthrough-mode)). No `ForceP2P`, `RegistryDwords` empty |
-| Who, when | my test rig, 2026-11-23 |
-
-**Result:** `nvidia-smi topo -p2p r` showed `OK` straight away and CUDA reported peer access both ways. The integrity
-test, built for `sm_61` ([step 4](#building-the-test-programs-for-pascal-and-volta)):
-
-```
-bandwidth (cudaMemcpyPeerAsync, 256 MiB x 20, contents checked): A->B 0.84 GB/s, B->A 0.83 GB/s, both ways at once 1.48 GB/s
-RESULT PASS 0000:04:00.0 0000:2b:00.0 max-mib 4096 cases 264 transfers 2112 copied 1403.6 GiB
-```
-
-33.7 minutes, no IOMMU faults, AER or Xid lines. `p2pBandwidthLatencyTest`, P2P off (through system RAM) -> **on**:
-
-| | GPU0 -> GPU1 / GPU1 -> GPU0 |
-|---|---|
-| Both directions at once | 1.09 -> **1.48 GB/s** (+36 %) |
-| One direction | 0.82 / 0.74 -> 0.84 / 0.83 GB/s |
-| Copy latency, GPU-timed | 22.4 / 22.2 -> **3.11 / 3.10 µs** |
-| Copy latency, CPU-timed | 5.71 / 5.62 -> **1.72 / 1.73 µs** |
-
-One direction stays at the cards' PCIe 1.0 x4 limit; P2P cannot change that. The gain is in latency and in traffic
-both ways, as on every other pair.
-
-**On the way:** three things to know before trying this with P106 cards:
-
-- **The board needs a display card to boot.** A P106 has no video outputs and no display firmware, and the Ryzen 9
-  3900X has no integrated graphics: with only the two P106s the board stopped at POST with its VGA debug LED on. A GTX
-  1070 Ti on a mining [riser](glossary.md#riser-oculink-bifurcation-splitter) in a PCIe x1 slot fixed POST. (That card
-  then [dropped off the bus](glossary.md#falls-off-the-bus) when the driver loaded,
-  likely for lack of riser power, which stops every CUDA program:
-  [troubleshooting](troubleshooting.md#cudagetdevicecount-invalid-device-ordinal-with-one-gpu-that-failed-to-start).)
-- **Passive cooling.** These cards rely on a mining frame's airflow. The test ran with the power limit at its minimum
-  (`sudo nvidia-smi -i 0,1 -pl 60`, until the next reboot) and a small script that logged the temperatures every 2 s and
-  would have stopped the test at 75 °C. The peak was 46 °C: copies at PCIe 1.0 x4 keep the GPUs mostly idle. Heavier
-  work would heat them far more.
-- **The cards themselves cap the bandwidth** at about 0.84 GB/s each way, in any slot.
-
-<a id="the-test-on-a-mining-box-the-driver-said-yes-the-hardware-said-no"></a>
-## Nine P106-090s on a mining board: the driver said yes, the board said no (does not work)
-
-**In short:** with the driver's own check overridden, it offered P2P for every pair, and the first copy lost all its
-data. The board's switches and chipset do not pass traffic from one card to another. Cards behind a mining board's
-PCIe switches get no P2P, whatever the driver says.
-
-| | |
-|---|---|
-| Cards | 9x P106-090 (`10de:1c09`, GP106, 6 GB), every one on a **PCIe 1.0 x1** link |
-| Board | mining board with a Celeron 3865U (Intel Sunrise Point-LP chipset), 3 GB RAM. Two ASMedia ASM1184e switches with four GPUs each, one GPU straight on a chipset root port |
-| Software | Ubuntu 24.04.5, kernel 7.0.0-42, `nvidia-driver-580` 580.178.04, CUDA 12.9 |
-| Who, when | a mining box of mine, 2026-11-23 |
-
-**Result:** with `ForceP2P=0x11` and `iommu=pt`, the driver reported `OK` and CUDA peer access for all 72 pairs. The
-integrity test on two GPUs behind the **same** switch then failed on its first copy: none of the 512 words arrived.
-The kernel log:
-
-```
-pcieport 0000:00:1c.0: AER: Multiple Uncorrectable (Non-Fatal) error message received from 0000:00:1c.0
-pcieport 0000:00:1c.0: AER:   TLP Header: 0x40701002 0x030000ff 0xdc139068 0x00000000
-```
-
-The header is a memory write from GPU0 (`03:00.0`) to `0xdc139068`, inside GPU1's register window
-(`dc000000-dcffffff`), and the chipset root port `00:1c.0` logged it as an Unsupported Request. The driver addressed the
-write correctly; the ASM1184e switch passed it up to the chipset instead of across to its neighbour port, and the
-chipset does not send traffic back down the port it came from. So this board cannot carry P2P at all, as NVIDIA's `CNS`
-verdict said.
-
-**On the way:** the four GPUs behind that root port needed a reboot afterwards. Both settings were removed again.
-
 ## Not tested yet
 
 - Other Pascal models (GTX 1060, 1070, 1080, 1080 Ti, P102/P104 mining cards). Same driver code path as the P106-090,
   so they should behave the same on a board that routes the traffic; run the integrity test before relying on it.
   The Tesla P40 has
-  [the outside report](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99).
+  [the outside report](../reports/2x-xeon_x99_4x-tesla-p40.md).
 - Two different Pascal chips (for example GTX 1070 Ti + P106-090). The driver needs `ForceP2P` for that, and CUDA the
   chip-ID shim.
 
@@ -492,4 +343,7 @@ Sections that were on this page, for older links:
 
 | Section | Now in |
 |---|---|
-| <a id="outside-report-four-tesla-p40s-on-a-dual-socket-x99"></a>Outside report: four Tesla P40s on a dual-socket X99 | [results/outside-reports.md](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99) |
+| <a id="outside-report-four-tesla-p40s-on-a-dual-socket-x99"></a>Outside report: four Tesla P40s on a dual-socket X99 | [reports/2x-xeon_x99_4x-tesla-p40.md](../reports/2x-xeon_x99_4x-tesla-p40.md) |
+| <a id="volta-two-tesla-v100s"></a><a id="two-tesla-v100s-on-a-b450-board-data-lost-until-the-iommu-was-in-passthrough-mode-works"></a><a id="results-with-passthrough"></a><a id="as-found-p2p-works-but-data-is-lost"></a>Two Tesla V100s on a B450 board: data lost until the IOMMU was in passthrough mode (works) | [ryzen7-5700x_asus-tuf-gaming-b450-plus-ii_tesla-v100-32gb_tesla-v100-32gb-chipset.md](../reports/ryzen7-5700x_asus-tuf-gaming-b450-plus-ii_tesla-v100-32gb_tesla-v100-32gb-chipset.md) |
+| <a id="p2p-on-the-test-rig-two-p106-090s-verified"></a><a id="two-p106-090s-in-the-test-rig-nothing-forced-works"></a>Two P106-090s in the test rig, nothing forced (works) | [ryzen9-3900x_msi-mpg-b550-gaming-plus_p106-090_p106-090-chipset.md](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_p106-090_p106-090-chipset.md) |
+| <a id="the-test-on-a-mining-box-the-driver-said-yes-the-hardware-said-no"></a><a id="nine-p106-090s-on-a-mining-board-the-driver-said-yes-the-board-said-no-does-not-work"></a>Nine P106-090s on a mining board: the driver said yes, the board said no (does not work) | [celeron-3865u_sunrise-point-lp_8x-p106-090-asm1184e_p106-090-chipset.md](../reports/celeron-3865u_sunrise-point-lp_8x-p106-090-asm1184e_p106-090-chipset.md) |

@@ -9,7 +9,20 @@
 
 ## 2026-12-17
 
-- [An RTX 3060 with an RTX 3090](docs/results/setups.md#rtx-3060--rtx-3090), two different RTX 30 chips, on my test
+- [reports/TEMPLATE.md](reports/TEMPLATE.md): what to gather for a report, why each thing matters and the command
+  that shows it (the CPU and its sockets, the board and its chipset, where each card sits, any PCIe switch, splitter,
+  riser or cable), with the report to copy. The issue form asks for each of them, with a box to tick for a switch,
+  a splitter, a riser or cable, a chipset slot and two sockets. `tools/which-setup.py --report` prints the new shape,
+  CPU and switch rows included, and suggests the report's file name.
+- **[reports/](reports/README.md): every machine tried, one file each**, mine and readers', working or not, named
+  after its hardware (`<cpu>_<board>_<card>_<card>.md`, with `-chipset`, a PCIe switch or a cable where a card sits
+  off the CPU's lanes), with one index grouped by outcome. The reports of `outside-reports.md`, `setups.md` and
+  `pascal-and-volta.md` moved there whole; those pages keep their tables and their old links. New files for reports
+  that had no section yet: the RTX 5080 + RTX 5060 Ti and the RTX 5070 Ti + RTX 5060 Ti of issue 4, the three RTX
+  A2000 of issue 5, the RTX 3070 + Quadro RTX 4000 of geforce-dynbar1-p2p#2, the RTX 4060 Ti pair on a B460, the
+  patch author's machine and the eight compatibility reports sent to the patch's original repository, and my RTX 3090
+  and RTX 3080 pairs on the test rig.
+- [An RTX 3060 with an RTX 3090](reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md), two different RTX 30 chips, on my test
   rig (the RTX 3090 in the chipset slot): verified with the RTX 3060's opt-in and the chip shim
   (`P2P_CHIP_IMPL_MAP=0x170:0x6:0x2`, the map `which-setup.py` prints for this pair). NCCL, PyTorch, llama.cpp, vLLM
   and Strata all ran over P2P, measured against the same models through system RAM. The pattern that reset this board
@@ -19,7 +32,7 @@
 - `tools/which-setup.py` names the chip shim, with its values, for two different RTX 30 chips too (an RTX 3060 on the
   GA106 with one on the GA104: `P2P_CHIP_IMPL_MAP=0x170:0x6:0x4`), as it did for Turing and RTX 50. The README's
   picture adds the shim to the one-generation path, for cards on two different chips. The same files as VRAMShare's.
-- [The three RTX 3060s on an X570](docs/results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud):
+- [The three RTX 3060s on an X570](reports/ryzen5-3600_gigabyte-x570-ud_rtx3060-ga104_rtx3060-ga106-chipset_rtx3060-ga104-chipset.md):
   a 35B vision model ran split across all three cards over P2P, with the shim; two GA104s in the two chipset slots
   passed the integrity test as well, without the shim.
 
@@ -34,7 +47,7 @@
   ([issue 11](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/11)): every `p2p_patterns`
   test `DATA OK` at 25-28 GB/s, both cards reading each other at once included; vLLM tensor parallel 21-24 % more
   tokens per second for many users at once, the first token 13-21 % sooner; the 32 GB cards needed no
-  `RMIncreaseRsvdMemorySizeMB` ([report](docs/results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)).
+  `RMIncreaseRsvdMemorySizeMB` ([report](reports/threadripper-9960x_asus-pro-ws-trx50-sage-wifi_2x-rtx5090.md)).
 - Troubleshooting: driver options in `/etc/modprobe.d` that do nothing because the driver loads from the initramfs
   with an old copy of them ([the entry](docs/troubleshooting.md#driver-options-do-nothing-after-a-reboot)); the RTX 50 entry says how to check that
   the options were read.
@@ -44,7 +57,7 @@
   ([geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3), [#5](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/5)): three GA106 cards behind a PCIe switch,
   two GA104 cards with one in a B550 chipset slot, and a GA106 with two GA104 on an X570 through the chip shim
   (`P2P_CHIP_IMPL_MAP=0x170:0x6:0x4`, the first two different Ampere chips). The integrity test passed on every pair
-  CUDA allowed ([reports](docs/results/outside-reports.md#outside-report-four-rtx-3060s-behind-a-pex8749-switch-on-an-asus-b650)).
+  CUDA allowed ([reports](reports/ryzen5-9600_asus-prime-b650-plus_3x-rtx3060-ga106-pex8749_rtx3060-ga104-pex8749.md)).
   The README and compatibility rows for RTX 3050 to 3070 Ti say so; procedure step T5 has the Ampere values, and the
   list of paths at the start of the procedure names the opt-in.
 - **Two cards behind one chipset**: on an AMD X570 they passed the integrity test, in that third report. The pages
@@ -115,7 +128,7 @@
     exchange. The README's table had no layer-split figure beside it.
   - **The "3.2 times" row is one reader's machine**, with another quantisation, batch size and NCCL. The pages no
     longer say that the slots explain it. That report has its own section now
-    ([outside reports](docs/results/outside-reports.md#outside-report-three-rtx-3090s-on-a-supermicro-h12ssl-i-epyc-7302)).
+    ([outside reports](reports/epyc-7302_supermicro-h12ssl-i_3x-rtx3090.md)).
   - **`NCCL_P2P_READ_ENABLE=1` is one board's result, not a rule.** It was faster on two RTX 3090s on an AMD X570.
     Two readers who set it with every card on CPU lanes read prompts 45 % and 15 % more slowly. The procedure, the
     [troubleshooting entry](docs/troubleshooting.md#nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1)
@@ -147,11 +160,11 @@
 
 - Results: SeedVR2 with two more patches (the model loaded while the VAE encodes; the VAE's tiles shared with the
   other cards) on three RTX 3090s with P2P: 720p 44 → 31 s, 1080p 95 → 61 s from SeedVR2 as released
-  ([setups](docs/results/setups.md#two-rtx-3090s-seedvr2-video-upscaling-with-its-blocks-on-the-second-card-works)).
-- Results: [SeedVR2 with a faster BlockSwap](docs/results/setups.md#two-rtx-3090s-seedvr2-video-upscaling-with-its-blocks-on-the-second-card-works).
+  ([setups](reports/ryzen9-5900x_gigabyte-x570-aorus-ultra_2x-rtx3090.md)).
+- Results: [SeedVR2 with a faster BlockSwap](reports/ryzen9-5900x_gigabyte-x570-aorus-ultra_2x-rtx3090.md).
   A patch for SeedVR2 copies the next block in while the current one computes and drops the copy back: upscaling from
   the second card over P2P 18 % less, from system RAM half. With RAM to spare, RAM is then as fast as the second card.
-- Results: [SeedVR2's video upscaling with P2P](docs/results/setups.md#two-rtx-3090s-seedvr2-video-upscaling-with-its-blocks-on-the-second-card-works) on two RTX 3090s. With the model's
+- Results: [SeedVR2's video upscaling with P2P](reports/ryzen9-5900x_gigabyte-x570-aorus-ultra_2x-rtx3090.md) on two RTX 3090s. With the model's
   blocks kept on the second card, the upscaling took 13-36 % less time than with them in system RAM; without P2P the
   second card was barely better than system RAM.
 - Troubleshooting: [P2P copies at 1.7 GB/s where the slot carries 13](docs/troubleshooting.md#p2p-copies-at-17-gbs-where-the-slot-carries-13-a-card-that-sat-idle). A card
@@ -187,12 +200,12 @@
   ([issue 7](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/7)): P2P on all six pairs at
   26 GB/s each way, vLLM tensor parallel across four from 21 to 96 tokens per second (the switch and P2P arrived
   together; their shares are not separated)
-  ([report](docs/results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)). An
+  ([report](reports/ryzen9-3950x_asrock-x470-taichi-ultimate_4x-rtx3090-pex88096.md)). An
   RTX 5070 Ti + RTX 5060 Ti on NVIDIA's own 620.85.02
   ([issue 8](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/8)): the first RTX 50 pair with
   its data checked; static BAR1 alone still lost every copy, `RMPcieP2PType=1` with `RMForceP2PType=1` made them right,
   and two different Blackwell chips need the chip shim
-  ([report](docs/results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850),
+  ([report](reports/ryzen5-9600x_asus-proart-b850-creator-wifi-neo_rtx5070ti_rtx5060ti-16gb.md),
   [troubleshooting](docs/troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)).
 - Troubleshooting for cards behind a PCIe switch: geforce-bar1-resize refusing every card (`is the boot VGA device`), a
   runtime-suspended switch port, one pair at half the speed of the others, the integrity test failing at the very end

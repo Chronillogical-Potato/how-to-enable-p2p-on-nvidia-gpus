@@ -8,20 +8,21 @@
 - **How to use it:** search this page for your card's or your board's name, such as `RTX 3060` or `X99`. At the
   machine, `python3 tools/which-setup.py` answers the same question for the cards and slots you really have.
 
-The lists under [Status](#status) only grow: every new machine, working or not, gets a row and a section. To add
-yours, see [outside reports](results/outside-reports.md).
+The lists under [Status](#status) only grow: every new machine, working or not, gets a row here and a file in
+[reports/](../reports/README.md), the one place with every machine's story. To add yours, see
+[add your report](../reports/README.md#add-your-report).
 
 ## Which path, in detail
 
 | Your two cards | Chip | Driver | Follow | Tested here |
 |---|---|---|---|---|
-| RTX 3080, 3080 Ti, 3090, 3090 Ti | GA102 (Ampere) | the patched open driver, 620.73.04 (615.71.09 before 2026-12-11) | [procedure.md](procedure.md) | **verified**: 2x RTX 3090 and RTX 3080 12 GB + 10 GB (both with driver 615.71.09); 3x RTX 3090 on another machine, at every boot, with 620.73.04 since 2026-12-11 ([three cards](three-cards.md)); outside reports: 2x RTX 3090 and RTX 3080 Ti + RTX 3090 on Intel X99 boards ([the reports](results/outside-reports.md#outside-reports-rtx-30-pairs-on-two-huananzhi-x99-boards)); 4x RTX 3090 behind a PCIe switch on an AMD X470 ([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)) |
+| RTX 3080, 3080 Ti, 3090, 3090 Ti | GA102 (Ampere) | the patched open driver, 620.73.04 (615.71.09 before 2026-12-11) | [procedure.md](procedure.md) | **verified**: 2x RTX 3090 and RTX 3080 12 GB + 10 GB (both with driver 615.71.09); 3x RTX 3090 on another machine, at every boot, with 620.73.04 since 2026-12-11 ([three cards](three-cards.md)); outside reports: 2x RTX 3090 and RTX 3080 Ti + RTX 3090 on Intel X99 boards ([the reports](../reports/xeon-e5-2690v4_huananzhi-x99-f8_2x-rtx3090.md)); 4x RTX 3090 behind a PCIe switch on an AMD X470 ([the report](../reports/ryzen9-3950x_asrock-x470-taichi-ultimate_4x-rtx3090-pex88096.md)) |
 | RTX 20 series, GTX 16 series | Turing | the patched driver, plus a bigger memory window at every boot and P2P switched on per card | [procedure.md](procedure.md), then [turing.md](turing.md) | **works, experimental**: RTX 2060 + GTX 1650 SUPER (with driver 615.71.09; not run with 620.73.04 yet); outside reports: 4x RTX 2080 Ti on an Intel X79 board, 5x RTX 2080 Ti 22 GB on a four-socket server |
 | GTX 10 series, P106 / P104 mining cards | Pascal | NVIDIA's stock driver 580, no patch | [pascal-and-volta.md](pascal-and-volta.md) | **verified**: 2x P106-090 |
 | Tesla V100 | Volta | NVIDIA's stock driver 580, no patch | [pascal-and-volta.md](pascal-and-volta.md) | **verified**: 2x V100 PCIe 32 GB, on another machine |
 | Two generations: RTX 2060 + RTX 3060 | Turing + Ampere | the patched driver; then a patched copy of `libcuda` (CUDA peer access), or the fork's key for writes through the other card's memory window | [procedure.md](procedure.md) (step 4b for the Turing card's window, with [turing.md](turing.md) T2), then [mixed-generations.md](mixed-generations.md) | **works, experimental**: RTX 2060 + RTX 3060 (with driver 615.71.09; not run with 620.73.04 yet); outside report: RTX 2070 + RTX 3060 (CUDA peer access) |
-| RTX 3050 to 3070 Ti, RTX 40 series | other Ampere chips, Ada | the patched driver; P2P opt-in per card upstream | [procedure.md](procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) | **an RTX 3060 with an RTX 3090 works** on my test rig with the opt-in and the chip shim, data checked with the integrity test ([report](results/setups.md#rtx-3060--rtx-3090)); outside reports: **RTX 3060 pairs work** with the opt-in, data checked with the integrity test: three GA106 cards ([report](results/outside-reports.md#outside-report-four-rtx-3060s-behind-a-pex8749-switch-on-an-asus-b650)), two GA104 cards ([report](results/outside-reports.md#outside-report-two-rtx-3060s-ga104-on-an-msi-b550-a-pro)), and a GA106 with two GA104 through the chip shim ([report](results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud)); other models and RTX 40 not tested |
-| RTX 50 series | Blackwell | upstream leaves these to NVIDIA's own driver, which offers BAR1 P2P (untested upstream too). **16 GB cards** (BAR1 only as large as their memory) need static BAR1 forced first, or P2P shows `OK` while copies lose their data ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)). Two **32 GB RTX 5090s** needed no reserved-memory setting for it. In the three reports with checked data on NVIDIA's own driver, the BAR1 kind of P2P (`RMPcieP2PType=1`) was set as well, and on driver 620.85.02 the copies were wrong without it. Two **different chips** (an RTX 5070 Ti with an RTX 5060 Ti) also need the chip-ID shim of [procedure step T5](procedure.md#t5-cuda-and-the-integrity-test) | upstream's [README](https://github.com/Cinderella-Man/geforce-dynbar1-p2p) | not tested here; outside reports: **two RTX 5090s work**, data checked with `tools/p2p_patterns`, on NVIDIA's own 615.71.09, no shim; vLLM 21-24 % more tokens per second for many users at once ([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)); **RTX 5070 Ti + RTX 5060 Ti 16 GB works**, data checked with `tools/p2p_patterns`, on NVIDIA's own 620.85.02 with those settings ([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)); RTX 5080 + RTX 5060 Ti 16 GB, `NS` on NVIDIA's 620.73.04, offered (`OK`) with another P2P patch, data not checked yet ([issue #4](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4)) |
+| RTX 3050 to 3070 Ti, RTX 40 series | other Ampere chips, Ada | the patched driver; P2P opt-in per card upstream | [procedure.md](procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) | **an RTX 3060 with an RTX 3090 works** on my test rig with the opt-in and the chip shim, data checked with the integrity test ([report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)); outside reports: **RTX 3060 pairs work** with the opt-in, data checked with the integrity test: three GA106 cards ([report](../reports/ryzen5-9600_asus-prime-b650-plus_3x-rtx3060-ga106-pex8749_rtx3060-ga104-pex8749.md)), two GA104 cards ([report](../reports/ryzen5-3600_msi-b550-a-pro_rtx3060-ga104_rtx3060-ga104-chipset.md)), and a GA106 with two GA104 through the chip shim ([report](../reports/ryzen5-3600_gigabyte-x570-ud_rtx3060-ga104_rtx3060-ga106-chipset_rtx3060-ga104-chipset.md)); other models and RTX 40 not tested |
+| RTX 50 series | Blackwell | upstream leaves these to NVIDIA's own driver, which offers BAR1 P2P (untested upstream too). **16 GB cards** (BAR1 only as large as their memory) need static BAR1 forced first, or P2P shows `OK` while copies lose their data ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)). Two **32 GB RTX 5090s** needed no reserved-memory setting for it. In the three reports with checked data on NVIDIA's own driver, the BAR1 kind of P2P (`RMPcieP2PType=1`) was set as well, and on driver 620.85.02 the copies were wrong without it. Two **different chips** (an RTX 5070 Ti with an RTX 5060 Ti) also need the chip-ID shim of [procedure step T5](procedure.md#t5-cuda-and-the-integrity-test) | upstream's [README](https://github.com/Cinderella-Man/geforce-dynbar1-p2p) | not tested here; outside reports: **two RTX 5090s work**, data checked with `tools/p2p_patterns`, on NVIDIA's own 615.71.09, no shim; vLLM 21-24 % more tokens per second for many users at once ([the report](../reports/threadripper-9960x_asus-pro-ws-trx50-sage-wifi_2x-rtx5090.md)); **RTX 5070 Ti + RTX 5060 Ti 16 GB works**, data checked with `tools/p2p_patterns`, on NVIDIA's own 620.85.02 with those settings ([the report](../reports/ryzen5-9600x_asus-proart-b850-creator-wifi-neo_rtx5070ti_rtx5060ti-16gb.md)); RTX 5080 + RTX 5060 Ti 16 GB, `NS` on NVIDIA's 620.73.04, offered (`OK`) with another P2P patch, data not checked yet ([issue #4](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4)) |
 
 A card with a card of another generation that has no row here, such as a Tesla V100 beside an RTX 3090: see
 [When P2P is not possible](#when-p2p-is-not-possible-what-vramshare-tested).
@@ -40,14 +41,14 @@ So far `OK` was wrong in all of these cases, most of them without any error:
 
 | `OK`, but | When | Seen on |
 |---|---|---|
-| every write is lost | both cards behind the same chipset (not on an AMD X570: there two passed, in an outside report, [the report](results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud)) | Intel Z390 (outside report), AMD B550 ([troubleshooting](troubleshooting.md#nvidia-smi-topo--p2p-r-says-ok-but-nothing-arrives-between-two-cards)) |
+| every write is lost | both cards behind the same chipset (not on an AMD X570: there two passed, in an outside report, [the report](../reports/ryzen5-3600_gigabyte-x570-ud_rtx3060-ga104_rtx3060-ga106-chipset_rtx3060-ga104-chipset.md)) | Intel Z390 (outside report), AMD B550 ([troubleshooting](troubleshooting.md#nvidia-smi-topo--p2p-r-says-ok-but-nothing-arrives-between-two-cards)) |
 | copies are lost or blocked | the IOMMU translating addresses instead of passthrough | two Tesla V100s on an AMD B450, four Tesla P40s on an Intel X99 (outside report) ([troubleshooting](troubleshooting.md#peer-copies-faster-than-the-link-allows-or-io_page_fault-from-nvidia)) |
 | every copy is lost, at a speed no link can carry | a 16 GB RTX 50 card without static BAR1, or (on driver 620.85.02) without the BAR1 kind of P2P, `RMPcieP2PType=1` | RTX 5060 Ti 16 GB (outside report); RTX 5070 Ti + RTX 5060 Ti 16 GB (outside report) ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)) |
 | every read returns `0xffffffff`, writes work | one card behind an Intel B460 chipset | 2x RTX 4060 Ti (outside report) ([troubleshooting](troubleshooting.md#peer-reads-return-0xffffffff-writes-work)) |
 | kernel reads of the other card return wrong data; copies and writes are byte-exact | two CPU root ports of an Intel client CPU (Core i7-11700K on a Z590), with the driver forcing reads on | 2x RTX 3090 (outside report, [geforce-dynbar1-p2p#9](https://github.com/noon-at-cgn/geforce-dynbar1-p2p/issues/9)); NVIDIA: Intel client CPUs support only P2P writes ([#1253](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1253)); the pinned driver refuses such pairs since fork commit `e067c4a`; the refusal ran as designed on a Core i9-10900KF with an RTX 3060 + RTX 3090 (`TNS`, [issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10)) |
-| the first copy loses all its data | cards behind a mining board's PCIe switches, P2P forced on | 9x P106-090 ([pascal-and-volta](pascal-and-volta.md#the-test-on-a-mining-box-the-driver-said-yes-the-hardware-said-no)) |
+| the first copy loses all its data | cards behind a mining board's PCIe switches, P2P forced on | 9x P106-090 ([pascal-and-volta](../reports/celeron-3865u_sunrise-point-lp_8x-p106-090-asm1184e_p106-090-chipset.md)) |
 | byte-exact, but about 25 times slower than through system RAM | cards on two CPU sockets of a Xeon E7 v4 server | 5x RTX 2080 Ti (outside report) ([troubleshooting](troubleshooting.md#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory)) |
-| CUDA gives no peer access at all | two different Turing chips; two different Ampere chips; two different Blackwell chips; two GPU generations | RTX 2060 + GTX 1650 SUPER, an RTX 3060 GA106 + an RTX 3060 GA104 (outside reports), an RTX 3060 + RTX 3090 ([setups](results/setups.md#rtx-3060--rtx-3090)), RTX 5070 Ti + RTX 5060 Ti (outside report), RTX 2060 + RTX 3060 ([turing.md T5](procedure.md#t5-cuda-and-the-integrity-test), [mixed-generations](mixed-generations.md#why-cuda-says-no)) |
+| CUDA gives no peer access at all | two different Turing chips; two different Ampere chips; two different Blackwell chips; two GPU generations | RTX 2060 + GTX 1650 SUPER, an RTX 3060 GA106 + an RTX 3060 GA104 (outside reports), an RTX 3060 + RTX 3090 ([setups](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)), RTX 5070 Ti + RTX 5060 Ti (outside report), RTX 2060 + RTX 3060 ([turing.md T5](procedure.md#t5-cuda-and-the-integrity-test), [mixed-generations](mixed-generations.md#why-cuda-says-no)) |
 
 What does prove it:
 
@@ -100,6 +101,18 @@ Every setup tried so far. Each row links to its section [below](#each-setup-in-d
 | [Four RTX 3060s behind a PCIe switch](#four-rtx-3060s-behind-a-pex8749-switch-on-an-asus-b650) | ASUS PRIME B650-PLUS, a PEX8749 switch card | **works** on the three GA106 pairs; the GA104 got no CUDA peer access (the shim not tried) |
 | [Two RTX 3060s (GA104)](#two-rtx-3060s-ga104-on-an-msi-b550-a-pro) | MSI B550-A PRO, one card in the chipset slot | **works**, at the chipset slot's 3 GB/s |
 | [Three RTX 3060s, two different chips](#three-rtx-3060s-two-different-chips-on-a-gigabyte-x570-ud) | Gigabyte X570 UD, two cards behind the chipset | **works** with the chip shim, the two chipset cards included |
+| [Two RTX 3080 20GB, the patch author's machine](../reports/xeon-e5-2696v4_x99_2x-rtx3080-20gb.md) | X99, Xeon E5-2696 v4 | **works**: 10.27 GB/s one way, 19.33 both ways (the original repository) |
+| [Two RTX 3080 20GB](../reports/threadripper-1920x_asus-rog-zenith-extreme_2x-rtx3080-20gb.md) | ASUS ROG Zenith Extreme, Threadripper 1920X | **works**: vLLM prompts 71-115 % faster than stock (the original repository) |
+| [Two RTX 3080 Ti 20GB](../reports/xeon-e5-2686v4_x99_2x-rtx3080ti-20gb.md) | X99, Xeon E5-2686 v4 | **works**: integrity test passed (the original repository) |
+| [Four RTX 3080 20GB](../reports/threadripper-2950x_asrock-x399-taichi_4x-rtx3080-20gb.md) | ASRock X399 Taichi, Threadripper 2950X | **works**: two pairs checked (the original repository) |
+| [Three RTX 3080 20GB on two sockets](../reports/2x-xeon-e5-2698bv3_jginyue-x99-8d3_3x-rtx3080-20gb.md) | JGINYUE X99-8D3, 2x Xeon E5-2698B v3 | **works with limits**: only the two cards on one socket (the original repository) |
+| [Eight RTX 3090s](../reports/threadripper-pro-3945wx_asrock-wrx80-creator-r2_8x-rtx3090.md) | ASRock WRX80 Creator R2.0, Threadripper PRO 3945WX | **works**: all 28 pairs checked (the original repository) |
+| [Two RTX 3090s](../reports/epyc-7f52_supermicro-h12ssl-i_2x-rtx3090.md) | Supermicro H12SSL-i, EPYC 7F52 | **works**: 26.4 GB/s each way (the original repository) |
+| [RTX 3090 Ti + RTX 3090](../reports/ryzen7-9800x3d_msi-pro-x870-p-wifi_rtx3090ti_rtx3090-chipset.md) | MSI PRO X870-P WIFI, one card in a chipset slot | **works**, slow in one direction (the original repository) |
+| [Two RTX 3090s on an Intel desktop CPU](../reports/core-i7-11700k_asus-rog-strix-z590-a-gaming-wifi_2x-rtx3090.md) | ASUS ROG STRIX Z590-A, Core i7-11700K | **not possible**: kernel reads of the other card wrong (the original repository) |
+| [Two RTX 4060 Ti 16GB](../reports/core-i5-10400_asus-b460_rtx4060ti-16gb_rtx4060ti-16gb-chipset.md) | ASUS B460, one card behind the chipset | **does not work**: reads return `0xffffffff` |
+| [RTX 3070 + Quadro RTX 4000 (two generations)](../reports/2x-xeon-e5-2699v3_dell-poweredge-r730_rtx3070_quadro-rtx4000.md) | Dell PowerEdge R730, two sockets | **does not work as tried**: CUDA refused the pair without the patched `libcuda` |
+| [RTX 5070 Ti + RTX 5060 Ti 16 GB](../reports/amd_msi-mpg-x570_rtx5070ti_rtx5060ti-16gb.md) | MSI MPG X570, the RTX 5060 Ti at x4 | **works** with a driver patch and the chip shim: every pattern right |
 
 ### The procedure itself
 
@@ -185,7 +198,7 @@ experimental**, trial load only, with driver 615.71.09.
 An RTX 3060 (GA106) on CPU lanes with an RTX 3090 (GA102) in the B550 chipset slot of the test rig. **Verified**:
 trial load of driver 620.73.04 with the RTX 3060 opted in (`P2P_ENABLE=1`), and the chip shim
 (`P2P_CHIP_IMPL_MAP=0x170:0x6:0x2`), which CUDA needs for two different chips
-([the report](results/setups.md#rtx-3060--rtx-3090)).
+([the report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)).
 
 - Integrity test passed: 264 cases, 1.4 TiB byte-exact, 3.27 / 2.94 GB/s one way and 5.49 GB/s both ways at once,
   the chipset slot's limit.
@@ -211,7 +224,7 @@ chipset reject the traffic.
 ### Two RTX 3090s on a Huananzhi X99-F8
 
 Outside report: two RTX 3090s with a 256 MB BAR1 on a Huananzhi X99-F8 with a Xeon E5-2690 v4, legacy boot, no
-Resizable BAR setting in the BIOS ([the report](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)).
+Resizable BAR setting in the BIOS ([the report](../reports/xeon-e5-2690v4_huananzhi-x99-f8_2x-rtx3090.md)).
 **Works.**
 
 - BAR1 256 MB -> 32 GB on both cards with geforce-bar1-resize, one card by resizing only and the other through `0x610`.
@@ -221,7 +234,7 @@ Resizable BAR setting in the BIOS ([the report](results/outside-reports.md#outsi
 
 Outside report: RTX 3080 Ti + RTX 3090 on a Huananzhi X99-QD3 with a Xeon E5-2696 v4, the 3080 Ti on an OCuLink cable
 at PCIe 3.0 x4; boot install with Secure Boot on (MOK-signed modules)
-([the report](results/outside-reports.md#outside-report-rtx-3080-ti--rtx-3090-on-a-huananzhi-x99-qd3)). **Works.**
+([the report](../reports/xeon-e5-2696v4_huananzhi-x99-qd3_rtx3090_rtx3080ti-oculink.md)). **Works.**
 
 - Integrity test passed (264 cases, 1.4 TiB byte-exact), 3.29 / 2.84 GB/s one way and 3.46 GB/s both ways, the x4
   link's limit; latency 13.4-15.0 -> 1.0-1.1 µs.
@@ -233,7 +246,7 @@ at PCIe 3.0 x4; boot install with Secure Boot on (MOK-signed modules)
 
 Outside report: three RTX 3090s on a Supermicro H12SSL-i with an AMD EPYC 7302 (one socket), each card on its own CPU
 root port at PCIe 4.0 x16
-([the report](results/outside-reports.md#outside-report-three-rtx-3090s-on-a-supermicro-h12ssl-i-epyc-7302),
+([the report](../reports/epyc-7302_supermicro-h12ssl-i_3x-rtx3090.md),
 [geforce-dynbar1-p2p#1](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/1)). **Works**: a trial load
 first, then at every boot through the reporter's own service.
 
@@ -246,19 +259,19 @@ first, then at every boot through the reporter's own service.
 ### Four RTX 2080 Ti on an Intel X79 board
 
 Outside report: four RTX 2080 Ti (TU102) on an Intel X79 board with a Xeon E5-2680 v2
-([the report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)). **Works.**
+([the report](../reports/xeon-e5-2680v2_x79_4x-rtx2080ti.md)). **Works.**
 
 - Integrity test passed on all six pairs, 3.1-5.2 GB/s one way, 10.4 GB/s both ways.
 - Needed a boot option for the board's 64-bit address window.
 - With peer access between all four cards at once, each card could use only about 5.3 of its 11 GB: a limit of the
   patched driver with three or more cards, changed since in fork commit `b70b69c`, confirmed on three RTX 3090s
-  ([three cards](results/setups.md#peer-memory-old-and-new-build);
+  ([three cards](../reports/ryzen9-5900x_gigabyte-x570-aorus-ultra_2x-rtx3090_rtx3090-chipset.md);
   [troubleshooting](troubleshooting.md#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them)).
 
 ### Five RTX 2080 Ti 22 GB in a four-socket HP DL580 Gen9
 
 Outside report: five RTX 2080 Ti 22 GB in a four-socket HP DL580 Gen9 with Xeon E7-8890 v4
-([the report](results/outside-reports.md#outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server)). **Works, but
+([the report](../reports/4x-xeon-e7-8890v4_hp-proliant-dl580-gen9_5x-rtx2080ti-22gb.md)). **Works, but
 slower than system RAM between sockets.**
 
 - Byte-exact over NVLink and between two sockets, but between sockets peer writes ran at 0.23 GB/s, about 25 times
@@ -270,7 +283,7 @@ slower than system RAM between sockets.**
 ### RTX 2070 + RTX 3060 on an AMD X570 board
 
 Outside report: RTX 2070 8 GB (Turing, TU106) + RTX 3060 12 GB (Ampere) on an AMD X570 board, the patched copy of
-`libcuda` ([the report](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570),
+`libcuda` ([the report](../reports/ryzen7-5800x_asus-tuf-gaming-x570-pro_rtx2070_rtx3060-chipset.md),
 [#6](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/6)). **Works.**
 
 - CUDA peer access both ways, 6.59 GB/s each way from the chipset's PCIe 4.0 x4 slot (4.07 / 3.91 GB/s on the stock
@@ -314,7 +327,7 @@ ways, data not checked yet.**
 
 Outside report: four RTX 3090s on a Broadcom PEX88096 PCIe 4.0 switch card in the CPU slot of an ASRock X470 Taichi
 Ultimate with a Ryzen 9 3950X; this guide's patched driver
-([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470),
+([the report](../reports/ryzen9-3950x_asrock-x470-taichi-ultimate_4x-rtx3090-pex88096.md),
 [issue #7](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/7)). **Works: P2P offered on all
 six pairs; speed and data checked on the pairs named below.**
 
@@ -324,13 +337,13 @@ six pairs; speed and data checked on the pairs named below.**
 - vLLM with the model over all four cards: 21.1 -> 96.1 tokens/s for one user, 145.7 -> 4,338 for a 10K-token
   prompt. The switch replaced two cards' PCIe 2.0 x1 link at the same time, so P2P's share of that was not measured.
 - Behind the switch the memory windows took three extra steps, geforce-bar1-resize's layout module among them
-  ([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)).
+  ([the report](../reports/ryzen9-3950x_asrock-x470-taichi-ultimate_4x-rtx3090-pex88096.md)).
 
 ### RTX 5070 Ti + RTX 5060 Ti 16 GB on an ASUS B850
 
 Outside report: an RTX 5070 Ti and an RTX 5060 Ti (Blackwell, two different chips), both 16 GB, both on CPU lanes at
 PCIe 5.0 x8, on an ASUS ProArt B850-CREATOR with a Ryzen 5 9600X; NVIDIA's own driver 620.85.02, no patch
-([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850),
+([the report](../reports/ryzen5-9600x_asus-proart-b850-creator-wifi-neo_rtx5070ti_rtx5060ti-16gb.md),
 [issue #8](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/8)). **Works: data checked with
 `tools/p2p_patterns`, every test `DATA OK` both ways, 18-21 GB/s.**
 
@@ -344,7 +357,7 @@ PCIe 5.0 x8, on an ASUS ProArt B850-CREATOR with a Ryzen 5 9600X; NVIDIA's own d
 
 A reader's machine ([issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10)), run by
 me over SSH: an RTX 3060 12 GB and an RTX 3090 24 GB, each in a CPU slot of a Core i9-10900KF at PCIe 3.0 x8, this
-guide's patched driver 620.73.04 ([the report](results/outside-reports.md#outside-report-rtx-3060--rtx-3090-on-an-intel-core-i9-10900kf)).
+guide's patched driver 620.73.04 ([the report](../reports/core-i9-10900kf_alienware-0n43jm_rtx3060_rtx3090.md)).
 **P2P: not possible, on any driver.**
 
 - Writes from one card into the other crossed at 6.6 GB/s, every word right; every word read across came back as
@@ -359,7 +372,7 @@ guide's patched driver 620.73.04 ([the report](results/outside-reports.md#outsid
 
 Outside report: two RTX 5090s (Blackwell, 32 GB), both on CPU lanes (PCIe 5.0 x16 and x8), on an ASUS Pro WS
 TRX50-SAGE WIFI with a Threadripper 9960X; NVIDIA's own driver 615.71.09, no patch, Secure Boot on
-([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi),
+([the report](../reports/threadripper-9960x_asus-pro-ws-trx50-sage-wifi_2x-rtx5090.md),
 [issue 11](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/11)). **Works: data checked with `tools/p2p_patterns`, every test `DATA OK` both ways, 25-28 GB/s.**
 
 - Settings: `ForceP2P=0x11`, the BAR1 kind of P2P (`RMForceP2PType=1;RMPcieP2PType=1`) and static BAR1 on each card.
@@ -376,7 +389,7 @@ TRX50-SAGE WIFI with a Threadripper 9960X; NVIDIA's own driver 615.71.09, no pat
 
 Outside report: three RTX 3060s on the GA106 chip and one on the GA104, all behind a PEX8749 PCIe 3.0 switch card in
 the CPU slot of an ASUS PRIME B650-PLUS; this guide's patched driver 615.71.09 with the opt-in
-([the report](results/outside-reports.md#outside-report-four-rtx-3060s-behind-a-pex8749-switch-on-an-asus-b650), [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3)).
+([the report](../reports/ryzen5-9600_asus-prime-b650-plus_3x-rtx3060-ga106-pex8749_rtx3060-ga104-pex8749.md), [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3)).
 **The three GA106 pairs work; the GA104 got no CUDA peer access with them.**
 
 - Integrity test passed on the three GA106 pairs, 6.59 GB/s each way.
@@ -386,7 +399,7 @@ the CPU slot of an ASUS PRIME B650-PLUS; this guide's patched driver 615.71.09 w
 ### Two RTX 3060s (GA104) on an MSI B550-A PRO
 
 Outside report: two RTX 3060s on the GA104 chip, one in the B550's chipset slot (PCIe 3.0 x4), one in the CPU slot;
-this guide's patched driver 620.73.04 with the opt-in ([the report](results/outside-reports.md#outside-report-two-rtx-3060s-ga104-on-an-msi-b550-a-pro),
+this guide's patched driver 620.73.04 with the opt-in ([the report](../reports/ryzen5-3600_msi-b550-a-pro_rtx3060-ga104_rtx3060-ga104-chipset.md),
 [geforce-dynbar1-p2p#5](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/5)). **Works: integrity test passed, at the chipset slot's speed.**
 
 - 3.28 and 2.70 GB/s one way, 5.21 GB/s both ways at once.
@@ -396,7 +409,7 @@ this guide's patched driver 620.73.04 with the opt-in ([the report](results/outs
 
 Outside report: one RTX 3060 on the GA106 chip and two on the GA104, two of them in the X570's chipset slots, one in
 the CPU slot; this guide's patched driver 620.73.04 with the opt-in and the chip shim
-([the report](results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud), [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3#issuecomment-7739457931)). **Works: integrity test passed on
+([the report](../reports/ryzen5-3600_gigabyte-x570-ud_rtx3060-ga104_rtx3060-ga106-chipset_rtx3060-ga104-chipset.md), [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3#issuecomment-7739457931)). **Works: integrity test passed on
 every pair.**
 
 - The shim with `P2P_CHIP_IMPL_MAP=0x170:0x6:0x4` gave CUDA peer access between the GA106 and the GA104s

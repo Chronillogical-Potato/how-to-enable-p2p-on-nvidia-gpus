@@ -176,7 +176,7 @@ adds `&& defined(NV_CXL_INIT_SUPPORTED)` to the four guards and is cherry-picked
 `0e23c574`](https://github.com/Ubsefor/open-gpu-kernel-modules/commit/0e23c574b430c27d7b5ae394bc6ca488aff346cd).
 
 **Where it was found:** the same error with the fix in the tree comes from an outside report ([two RTX 3090s on a
-Huananzhi X99-F8](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)). It stopped at
+Huananzhi X99-F8](../reports/xeon-e5-2690v4_huananzhi-x99-f8_2x-rtx3090.md)). It stopped at
 `common/inc/nv-linux.h:1280: field 'cxlds' has incomplete type` with the guards above in place. The tree's
 `kernel-open/conftest/` had been generated on another kernel, and its results described that kernel's CXL headers, not
 the running one's. The reporter moved the old `conftest/` aside, and also took `cxl/cxl.h` and `cxl/pci.h` out of
@@ -628,11 +628,11 @@ and it blocks one GPU's writes into the other GPU's memory.
 - Two Tesla V100s with the stock driver: 6.6 GB/s into a card whose PCIe 2.0 x4 link carries at most 2 GB/s. The
   `IO_PAGE_FAULT` line above is that machine's.
 - An outside report, four Tesla P40s on a dual-socket X99 board with the stock driver
-  ([report](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)): the `DMAR` line above.
+  ([report](../reports/2x-xeon_x99_4x-tesla-p40.md)): the `DMAR` line above.
   There every copy, in both directions, came back wrong, and on PCIe 3.0 x16 links the speed looked normal: only the
   kernel log and a byte-by-byte check showed it.
 - Another outside report, an RTX 3060 + RTX 2070 on an AMD X570 board
-  ([report](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570)), saw `AMD-Vi: IO_PAGE_FAULT` lines
+  ([report](../reports/ryzen7-5800x_asus-tuf-gaming-x570-pro_rtx2070_rtx3060-chipset.md)), saw `AMD-Vi: IO_PAGE_FAULT` lines
   under load from both cards, and **NVMe drives dropping off during heavy writes**; both stopped with `iommu=pt`.
 
 ## `cudaGetDeviceCount: invalid device ordinal` with one GPU that failed to start
@@ -682,7 +682,7 @@ RTX 2060. Two identical RTX 3090s on the CPU lanes of an X570 board ran vLLM's o
 long prompts included ([the report](../benchmarks/vllm/README.md#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)).
 An RTX 3060 with an RTX 3090 on the board that reset, also two chips with one card behind the chipset, passed the
 pattern test below and ran vLLM's own all-reduce without a reset
-([the report](results/setups.md#rtx-3060--rtx-3090)). Any other pair is untested: run the pattern test below before
+([the report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)). Any other pair is untested: run the pattern test below before
 you rely on it.
 
 **What to do:** with a card in a chipset slot, or two different chips, run vLLM with `--disable-custom-all-reduce`;
@@ -762,7 +762,7 @@ for any pair but these two.
 the chipset, two different Ampere chips through the shim, ran the pattern test clean: both cards' kernels reading
 each other's memory at 8, 24 and 36 x 512 threads, 30 seconds at 36, every word right, at about 1 GB/s each way. Copy
 engines reading both ways at once ran clean too (2.69 GB/s). vLLM's own all-reduce then ran twice without a reset
-([the report](results/setups.md#rtx-3060--rtx-3090)). So a second chip through the shim and a card behind this
+([the report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)). So a second chip through the shim and a card behind this
 chipset do not reset the board by themselves. The RTX 2060 was in both pairs that did.
 
 An outside report, not verified here, points to the chipset. On an Intel i5-10400 with a B460 board, two identical RTX
@@ -802,7 +802,7 @@ measured numbers: [intel.md](intel.md). In short: VRAMShare, which needs only th
 split, which needs no P2P.
 
 **Where it was found:** a reader's Core i9-10900KF with an RTX 3060 + RTX 3090
-([the report](results/outside-reports.md#outside-report-rtx-3060--rtx-3090-on-an-intel-core-i9-10900kf),
+([the report](../reports/core-i9-10900kf_alienware-0n43jm_rtx3060_rtx3090.md),
 [issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10)).
 
 ## Peer reads return `0xffffffff`, writes work
@@ -851,7 +851,7 @@ sockets. On Intel's Xeon E5/E7 up to v4 the driver offers no P2P between those, 
 system RAM: [two CPU sockets](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-system-ram).)
 
 **P2P is not always faster:** on an X99 board with an RTX 3090 at PCIe 3.0 x16 and an RTX 3080 Ti at x4 ([outside
-report](results/outside-reports.md#outside-report-rtx-3080-ti--rtx-3090-on-a-huananzhi-x99-qd3)), NCCL 2.32.3 went `via
+report](../reports/xeon-e5-2696v4_huananzhi-x99-qd3_rtx3090_rtx3080ti-oculink.md)), NCCL 2.32.3 went `via
 SHM/direct` by default and `via P2P/direct pointer` with `NCCL_P2P_LEVEL=PHB`, but large messages were slower with P2P
 than through system RAM. Compare both with your own sizes ([benchmarks](benchmarks.md#4-nccl-and-nccl-tests)) before you
 keep the variable.
@@ -870,11 +870,11 @@ The rule is in `ncclTopoCheckP2p` (`src/graph/paths.cc`). The Intel row holds in
 2.32.6.
 
 **Where it was found:** an outside report on an Intel board, whose NCCL runs set `NCCL_P2P_LEVEL=PHB` ([four Tesla P40s
-on a dual-socket X99](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)), and NCCL's
+on a dual-socket X99](../reports/2x-xeon_x99_4x-tesla-p40.md)), and NCCL's
 source. NCCL's choice was checked on the test rig, and seen on Intel hardware in a second outside report (below).
 
 **Seen on Intel hardware:** with four RTX 2080 Ti on an X79 board ([outside
-report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)), NCCL went `via SHM` by default and
+report](../reports/xeon-e5-2680v2_x79_4x-rtx2080ti.md)), NCCL went `via SHM` by default and
 `via P2P/CUMEM` with `NCCL_P2P_LEVEL=SYS`. On one socket `PHB` is enough.
 
 **Checked with three RTX 3090s** on an AMD X570 board (one card behind the chipset, two on CPU lanes), the patched
@@ -958,7 +958,7 @@ MB windows there; after the resize Linux took the lowest free addresses, from `0
 read through them got nothing back.
 
 **Where it was found:** an outside report, not reproduced here: four RTX 2080 Ti on an Intel X79 board with a Xeon
-E5-2680 v2 ([report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)).
+E5-2680 v2 ([report](../reports/xeon-e5-2680v2_x79_4x-rtx2080ti.md)).
 
 ## `p2p-load.sh`: `nvidia.ko.sig not found`, then `neither the stock driver nor the build`
 
@@ -982,7 +982,7 @@ installed after the switch to 615. The scripts look for the stock module by its 
 the `.sig` for it. `p2p-rollback.sh` can trip over the same files.
 
 **Where it was found:** an outside report, four RTX 2080 Ti on an X79 board
-([report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)).
+([report](../reports/xeon-e5-2680v2_x79_4x-rtx2080ti.md)).
 
 ## `nvidia-smi topo -p2p r` says `OK`, but nothing arrives between two cards
 
@@ -1007,7 +1007,7 @@ registers (its firmware also keeps AER from Linux): the writes just vanish.
 ([issue #5](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/5)): three RTX A2000s on an Intel
 Z390, NVIDIA's stock driver 580; and on the test rig's AMD B550 with VRAMShare. Not every chipset does it: on an AMD
 X570 two RTX 3060s behind the chipset passed the integrity test, in another outside report
-([the report](results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud)).
+([the report](../reports/ryzen5-3600_gigabyte-x570-ud_rtx3060-ga104_rtx3060-ga106-chipset_rtx3060-ga104-chipset.md)).
 
 ## RTX 50 with 16 GB: `OK` and peer access, but copies lose their data
 
@@ -1049,7 +1049,7 @@ prints `""`, the driver loaded from the initramfs with an old copy of the option
 
 **Two 32 GB RTX 5090s** needed no reserved-memory setting, in a third report. There the formula comes out negative,
 (32607 - 405 + 2) - (32768 - 512) = -52 MiB, so the mapping fits as it is. Static BAR1 and the BAR1 kind of P2P
-were set all the same, and every test was `DATA OK` ([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)).
+were set all the same, and every test was `DATA OK` ([the report](../reports/threadripper-9960x_asus-pro-ws-trx50-sage-wifi_2x-rtx5090.md)).
 Whether a 32 GB card needs static BAR1 forced at all was not tested. The lines that worked there:
 
 ```
@@ -1073,10 +1073,10 @@ reproduced here: this guide has no Blackwell card. Seen on one card model; other
 [issue #8](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/8), is an RTX 5070 Ti + RTX 5060 Ti
 16 GB on NVIDIA's own 620.85.02: there the formula asked for the reserved-memory increase on the RTX 5070 Ti too (at
 least 20), and the BAR1 kind of P2P was needed as well
-([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)). Not reproduced
+([the report](../reports/ryzen5-9600x_asus-proart-b850-creator-wifi-neo_rtx5070ti_rtx5060ti-16gb.md)). Not reproduced
 here either. Whether each key is needed on its own was not tested. The third report, by csotherden in
 [issue 11](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/11), is two RTX 5090s on NVIDIA's own 615.71.09: no
-reserved-memory setting and no shim needed ([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)).
+reserved-memory setting and no shim needed ([the report](../reports/threadripper-9960x_asus-pro-ws-trx50-sage-wifi_2x-rtx5090.md)).
 
 ## Cards fall off the bus after `p2p-load.sh` (`Xid 79`)
 
@@ -1127,7 +1127,7 @@ port) while the other links were clean: no margin left. The test rig's riser sho
 wrong words) but logged those errors from the driver start on, at 2.5 GT/s none.
 
 **Where it was found:** the first cause in an outside report: four RTX 2080 Ti that need a clock lock to run stable
-([report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)). The riser is the test rig's.
+([report](../reports/xeon-e5-2680v2_x79_4x-rtx2080ti.md)). The riser is the test rig's.
 
 ## Three or more cards: `cudaMalloc` runs out of memory with peer access between all of them
 
@@ -1160,10 +1160,10 @@ right bound. With four, each card can map at most 16 GiB - 64 MiB of the other t
 **Changed in the fork at `b70b69c`**, pinned since 2026-11-25: the count described above is now kept per other card, so
 each card can map all of every other card's memory (BAR1 is at least as large as [VRAM](glossary.md#vram-video-memory)).
 Checked on three RTX 3090s: the old build refused any allocation above 16352 MiB per card, `b70b69c` allowed 23552
-([results](results/setups.md#peer-memory-old-and-new-build)). This entry describes builds up to `25c929e`.
+([results](../reports/ryzen9-5900x_gigabyte-x570-aorus-ultra_2x-rtx3090_rtx3090-chipset.md)). This entry describes builds up to `25c929e`.
 
 **Where it was found:** an outside report, four RTX 2080 Ti on an X79 board
-([report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)), explained from the patched
+([report](../reports/xeon-e5-2680v2_x79_4x-rtx2080ti.md)), explained from the patched
 driver's source; not reproduced here, the test rig has two slots.
 
 <a id="two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory"></a>
@@ -1225,7 +1225,7 @@ Then choose:
 - **Put the cards that exchange data on one socket.** The board manual's slot table says which slot hangs off which CPU.
   Between two root ports of one socket the CPU's own I/O hub carries the traffic, and NVIDIA allows it: an outside
   report on a one-socket X79 measured 3.1-5.2 GB/s
-  ([report](results/outside-reports.md#outside-report-four-rtx-2080-ti-on-an-x79-board)). One socket of a four-socket
+  ([report](../reports/xeon-e5-2680v2_x79_4x-rtx2080ti.md)). One socket of a four-socket
   Xeon E7 has not been measured: in the report the only two cards on one socket are joined by an NVLink bridge, and CUDA
   copies between them over NVLink.
 - **Otherwise let copies go through system RAM.** With the pinned build that happens by itself for these pairs. For
@@ -1245,7 +1245,7 @@ the X58/5520 IOH and of the Xeon E5/E7 generations from Sandy Bridge-EP to Broad
 `3408`-`3411`, `3420`, `3421`, `3c02`-`3c0b`, `0e02`-`0e0b`, `2f01`-`2f0b`, `6f01`-`6f0b`; the report's cards sit on
 `6f08` and `6f04`), it offers no P2P between cards under two different I/O hubs, which is one per socket, and shows
 `TNS` (`_kp2pCapsGetStatusOverPcie` in `p2p_caps.c`). The Tesla P40s on a dual-socket X99 ([outside
-report](results/outside-reports.md#outside-report-four-tesla-p40s-on-a-dual-socket-x99)) got exactly that from the stock
+report](../reports/2x-xeon_x99_4x-tesla-p40.md)) got exactly that from the stock
 driver. The patched driver forces P2P on for its cards, and up to `b70b69c` that skipped this check along with the
 chipset checks it has to skip for GeForce cards, so CUDA was offered the slow path.
 
@@ -1291,7 +1291,7 @@ memory clocks; it succeeded and changed nothing). Not tried: reloading the whole
 **Why it happens:** the cause is not known.
 
 **Where it was found:** an outside report ([RTX 3080 Ti + RTX 3090 on a Huananzhi
-X99-QD3](results/outside-reports.md#outside-report-rtx-3080-ti--rtx-3090-on-a-huananzhi-x99-qd3)), not seen here: on
+X99-QD3](../reports/xeon-e5-2696v4_huananzhi-x99-qd3_rtx3090_rtx3080ti-oculink.md)), not seen here: on
 three RTX 3090s on an AMD X570 (2026-11-28) all three were back in `P8` after the full integrity test.
 
 ## `p2p-check.sh --integrity` times out on a slow pair, every case clean
@@ -1321,7 +1321,7 @@ script says `FAIL integrity <A> <B>: incomplete ... a slow peer path, not a hung
 from the cases done, and tests the next pair. A real hang still stops the run.
 
 **Where it was found:** the outside report with five RTX 2080 Ti 22 GB on a four-socket server
-([report](results/outside-reports.md#outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server)), the same one as
+([report](../reports/4x-xeon-e7-8890v4_hp-proliant-dl580-gen9_5x-rtx2080ti-22gb.md)), the same one as
 the two-socket entry.
 
 ## Kernel log: `DynBar1P2P: ... BAR1 is smaller than VRAM; BAR1 P2P not advertised`
@@ -1367,7 +1367,7 @@ sockets](#two-cpu-sockets-p2p-works-but-slower-than-copying-through-system-ram))
 from older builds.
 
 **Where it was found:** the outside report with five RTX 2080 Ti 22 GB on a four-socket server
-([report](results/outside-reports.md#outside-report-five-rtx-2080-ti-22-gb-on-a-four-socket-server)); explained from the
+([report](../reports/4x-xeon-e7-8890v4_hp-proliant-dl580-gen9_5x-rtx2080ti-22gb.md)); explained from the
 driver's source.
 
 <a id="nccl-over-p2p-on-amd-cpu-lanes-faster-when-the-cards-read-nccl_p2p_read_enable1"></a>
@@ -1383,8 +1383,8 @@ lanes. Two readers set it on such machines and llama.cpp read prompts more slowl
 
 | Machine | Without | With `NCCL_P2P_READ_ENABLE=1` |
 |---|---|---|
-| Three RTX 3090s on an EPYC 7302, every card at x16 on CPU lanes, over two of the CPU's root complexes ([report](results/outside-reports.md#outside-report-three-rtx-3090s-on-a-supermicro-h12ssl-i-epyc-7302)) | 2,795 tokens/s | 1,546 (45 % slower) |
-| RTX 5070 Ti + RTX 5060 Ti, both at PCIe 5.0 x8 on CPU lanes ([report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)) | 2,323 tokens/s | 1,970 (15 % slower) |
+| Three RTX 3090s on an EPYC 7302, every card at x16 on CPU lanes, over two of the CPU's root complexes ([report](../reports/epyc-7302_supermicro-h12ssl-i_3x-rtx3090.md)) | 2,795 tokens/s | 1,546 (45 % slower) |
+| RTX 5070 Ti + RTX 5060 Ti, both at PCIe 5.0 x8 on CPU lanes ([report](../reports/ryzen5-9600x_asus-proart-b850-creator-wifi-neo_rtx5070ti_rtx5060ti-16gb.md)) | 2,323 tokens/s | 1,970 (15 % slower) |
 
 On the first machine, programs on one card read the other card's memory 5.4 times more slowly than they write to it
 wherever the two cards sit on different root complexes.
@@ -1497,7 +1497,7 @@ Moving that window while the screen uses it can crash the console. It refuses fo
 not only for the boot card.
 
 **Where it was found:** an outside report, four RTX 3090s on a PEX88096 switch
-([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)); not
+([the report](../reports/ryzen9-3950x_asrock-x470-taichi-ultimate_4x-rtx3090-pex88096.md)); not
 reproduced here: no machine here has a switch.
 
 <a id="geforce-bar1-resize-refuses-a-switch-port-is-runtime-suspended-or-is-in-d3"></a>
@@ -1524,7 +1524,7 @@ Then `sudo systemctl daemon-reload`, reboot, and check the windows (procedure st
 many such ports.
 
 **Where it was found:** the same outside report
-([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)); not
+([the report](../reports/ryzen9-3950x_asrock-x470-taichi-ultimate_4x-rtx3090-pex88096.md)); not
 reproduced here.
 
 <a id="one-pair-runs-at-half-the-speed-of-the-others"></a>
@@ -1549,7 +1549,7 @@ not its width). A width that changes from one seating to the next is a contact p
 at the width that works.
 
 **Where it was found:** the same outside report
-([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)); not
+([the report](../reports/ryzen9-3950x_asrock-x470-taichi-ultimate_4x-rtx3090-pex88096.md)); not
 reproduced here.
 
 <a id="the-integrity-test-fails-at-the-very-end-and-the-card-is-gone"></a>
@@ -1569,7 +1569,7 @@ fix the cooling first: fans, pump, airflow. Then run the test on that pair again
 then loses the card until the next reboot.
 
 **Where it was found:** the same outside report: a liquid-cooled RTX 3090 whose pump had stopped, at 95 °C
-([the report](results/outside-reports.md#outside-report-four-rtx-3090s-behind-a-pex88096-switch-on-an-x470)). After
+([the report](../reports/ryzen9-3950x_asrock-x470-taichi-ultimate_4x-rtx3090-pex88096.md)). After
 the pump was fixed, the pair passed.
 
 ## Vulkan finds no NVIDIA card on a machine with no desktop
@@ -1591,7 +1591,7 @@ Expected: `p2p_iomem` finds the NVIDIA cards.
 
 **Where it was found:** an RTX 3090 Ti on Ubuntu 26.04 with driver 620 and no desktop, 2026-12-11: NVIDIA's Vulkan
 driver failed until `libegl1` was installed; `libnvidia-gl-620` does not pull it in (a reader's report, in
-[VRAMShare's results](https://github.com/Cinderella-Man/vramshare/blob/main/docs/results/amd.md#r9700-rtx-3090-ti)).
+[VRAMShare's results](https://github.com/Cinderella-Man/vramshare/blob/main/reports/ryzen9-9950x_am5_radeon-ai-pro-r9700_rtx3090ti.md)).
 
 ## P2P copies at 1.7 GB/s where the slot carries 13: a card that sat idle
 
@@ -1697,7 +1697,7 @@ sudo lsinitramfs /boot/initrd.img-$(uname -r) | grep -E '(^|/)nvidia(-drm|-modes
 It prints the NVIDIA modules, or `none`.
 
 **Where it was found:** an outside report by csotherden, two RTX 5090s on Ubuntu 22.04 with NVIDIA's own 615.71.09
-(open modules, DKMS) ([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)). The options took effect after
+(open modules, DKMS) ([the report](../reports/threadripper-9960x_asus-pro-ws-trx50-sage-wifi_2x-rtx5090.md)). The options took effect after
 `update-initramfs` and another reboot. A fresh Ubuntu 26.04 puts the driver into the initramfs too
 ([step 16a](procedure.md#16a-keep-the-nvidia-driver-out-of-the-initramfs)).
 
@@ -1737,5 +1737,5 @@ Check: `ldd` on the program, or on `libggml-cuda.so` for llama.cpp, lists `libcu
 if nothing else needs it: `sudo apt remove nvidia-cuda-toolkit`.
 
 **Where it was found:** on the test rig, building llama.cpp and Strata and starting vLLM 0.34.0 for the
-[RTX 3060 + RTX 3090 report](results/setups.md#rtx-3060--rtx-3090). The integrity test's own build took the older
+[RTX 3060 + RTX 3090 report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md). The integrity test's own build took the older
 `nvcc` too (its output says `runtime 12040`) and ran right.

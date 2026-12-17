@@ -28,7 +28,7 @@
    patched driver let each card map only one card's BAR1 of all the other cards' memory together
    ([troubleshooting](troubleshooting.md#three-or-more-cards-cudamalloc-runs-out-of-memory-with-peer-access-between-all-of-them)).
    With two cards that limit never showed. Programs that turn on peer access for whole cards hit it: llama.cpp with
-   `GGML_CUDA_P2P=1`, for example. [Checked here](results/setups.md#peer-memory-old-and-new-build), old build against new.
+   `GGML_CUDA_P2P=1`, for example. [Checked here](../reports/ryzen9-5900x_gigabyte-x570-aorus-ultra_2x-rtx3090_rtx3090-chipset.md), old build against new.
 4. **NCCL on AMD with three or more GPUs needs `NCCL_P2P_LEVEL=PHB` or `SYS`.** By default it goes through system RAM
    between cards that meet in the CPU, like on Intel
    ([troubleshooting](troubleshooting.md#nccl-goes-via-shm-although-cuda-offers-peer-access)).
@@ -256,14 +256,14 @@ its date. **On 2026-11-30 it took the boot install** ([procedure step 16](proced
 **Result:** the integrity test passed on all three pairs, and every card could allocate 23 GiB of its 24 with every
 other card mapping it. Between the two cards on CPU lanes, 13.1 GB/s each way and 16.65 GB/s both ways at once; with
 the card behind the chipset, 6.60 GB/s each way. Each pair's numbers:
-[results/setups.md](results/setups.md#integrity-test). llama.cpp on these cards: [above](#results).
+[results/setups.md](../reports/ryzen9-5900x_gigabyte-x570-aorus-ultra_2x-rtx3090_rtx3090-chipset.md). llama.cpp on these cards: [above](#results).
 
 **On the way:**
 
 - All three cards showed a 256 MB window: [BAR1 on cards without Resizable BAR](#bar1-on-cards-without-resizable-bar).
 - The machine had no `iommu=pt`, and the driver swap dropped its power limits: both in the same section.
 - With the older build, a card could not map all of the other two cards' memory at once. The pinned `b70b69c` lifted
-  that ([checked here](results/setups.md#peer-memory-old-and-new-build)).
+  that ([checked here](../reports/ryzen9-5900x_gigabyte-x570-aorus-ultra_2x-rtx3090_rtx3090-chipset.md)).
 
 **Not tested:** a kernel update through apt (a second installed kernel stood in for it), NCCL's own `nccl-tests` on
 three cards, long llama.cpp runs (hours of serving), prompts and contexts beyond 16k tokens with NCCL,
@@ -323,7 +323,7 @@ this machine on 2026-11-28, after a card swap left `04:00.0` resize-only. Write 
 [step 11b](procedure.md#11b-driver-dynamic-bar1-for-each-card-rmforcestaticbar10)'s command. For a machine that keeps
 P2P, install the tool as in procedure.md step 4b and reboot, as this machine did on 2026-11-30
 ([below](#the-boot-install-2026-11-30)); also done at boot in outside reports (two RTX 3090s on an X99 board,
-[the report](results/outside-reports.md#outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8)).
+[the report](../reports/xeon-e5-2690v4_huananzhi-x99-f8_2x-rtx3090.md)).
 
 **IOMMU, also without a reboot.** This machine had no `iommu=pt`
 ([step 4](procedure.md#4-iommu-in-passthrough-mode)), the kernel option that lets traffic between two cards pass the
@@ -407,5 +407,5 @@ Sections that were on this page, for older links:
 
 | Section | Now in |
 |---|---|
-| <a id="integrity-test"></a>Integrity test | [results/setups.md](results/setups.md#integrity-test) |
-| <a id="peer-memory-old-and-new-build"></a>Peer memory, old and new build | [results/setups.md](results/setups.md#peer-memory-old-and-new-build) |
+| <a id="integrity-test"></a>Integrity test | [results/setups.md](../reports/ryzen9-5900x_gigabyte-x570-aorus-ultra_2x-rtx3090_rtx3090-chipset.md) |
+| <a id="peer-memory-old-and-new-build"></a>Peer memory, old and new build | [results/setups.md](../reports/ryzen9-5900x_gigabyte-x570-aorus-ultra_2x-rtx3090_rtx3090-chipset.md) |

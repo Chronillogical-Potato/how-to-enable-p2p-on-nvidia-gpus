@@ -4,7 +4,7 @@
 - **What you get:** an RTX 20 or GTX 16 card and an RTX 30 card send data straight to each other instead of through
   system RAM. That is [P2P](glossary.md#p2p-peer-to-peer-peer-access), which CUDA refuses between two
   [generations](glossary.md#card-generations). In
-  [an outside report](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570) an RTX 2070 + RTX 3060
+  [an outside report](../reports/ryzen7-5800x_asus-tuf-gaming-x570-pro_rtx2070_rtx3060-chipset.md) an RTX 2070 + RTX 3060
   then generated 92.1 tokens/s in llama.cpp, against 91.6 through system RAM: generation gains little, and prompt
   speed was not compared. The exchange through [NCCL](glossary.md#nccl), the library PyTorch, vLLM and llama.cpp move
   data with, rose from 1.83 to 2.72 GB/s on the test rig's RTX 2060 + RTX 3060.
@@ -19,7 +19,7 @@
 620.73.04, which the procedure installs now, route 1 needs the new version of aikitoria's script (procedure M2): it
 applies to 620's `libcuda`, but no two-generation pair has run with it yet. Report yours. Route 1 also worked on
 an RTX 2070 + RTX 3060 on an AMD X570 board, in an outside report
-([the report](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570)). Run the
+([the report](../reports/ryzen7-5800x_asus-tuf-gaming-x570-pro_rtx2070_rtx3060-chipset.md)). Run the
 [integrity test](glossary.md#integrity-test), which compares every byte that crosses, on your own pair before
 trusting either route, and keep a way to reach the machine if it hangs.
 
@@ -216,7 +216,7 @@ boot is not tested for this pair.
 
 **Result:** each route's numbers are in [the table of the two routes](#the-two-routes), route 2's in detail under
 [M6](#m6-build-and-run), and both beside the copies through system RAM in
-[results/setups.md](results/setups.md#two-generations-rtx-2060--rtx-3060).
+[results/setups.md](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx2060-chipset.md).
 
 **On the way:**
 
@@ -254,5 +254,5 @@ Sections that were on this page, for older links:
 
 | Section | Now in |
 |---|---|
-| <a id="results"></a>Results | [results/setups.md](results/setups.md#two-generations-rtx-2060--rtx-3060) |
-| <a id="outside-report-rtx-2070--rtx-3060-on-an-x570"></a>Outside report: RTX 2070 + RTX 3060 on an X570 | [results/outside-reports.md](results/outside-reports.md#outside-report-rtx-2070--rtx-3060-on-an-x570) |
+| <a id="results"></a>Results | [results/setups.md](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx2060-chipset.md) |
+| <a id="outside-report-rtx-2070--rtx-3060-on-an-x570"></a>Outside report: RTX 2070 + RTX 3060 on an X570 | [results/outside-reports.md](../reports/ryzen7-5800x_asus-tuf-gaming-x570-pro_rtx2070_rtx3060-chipset.md) |
