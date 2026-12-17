@@ -44,7 +44,7 @@ One row per report, in the order of the sections below. New reports are added at
 | [Two RTX 5090s](#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi), 32 GB each | ASUS Pro WS TRX50-SAGE WIFI, Threadripper 9960X; NVIDIA's own driver 615.71.09, no patch; Secure Boot on | **works**: every copy checked with `p2p_patterns`, 25-28 GB/s; vLLM 21-24 % more tokens/s for many users at once, first token 13-21 % sooner | [issue 11](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/11), 2026-12-15 |
 | [Four RTX 3060s](#outside-report-four-rtx-3060s-behind-a-pex8749-switch-on-an-asus-b650), three GA106 and one GA104 | ASUS PRIME B650-PLUS, Ryzen 5 9600; all four behind a PEX8749 PCIe 3.0 switch card | **works with limits**: the three GA106 pairs passed the integrity test at 6.59 GB/s each way; CUDA refused the GA104 with the others (the shim not tried) | [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3), 2026-12-06 |
 | [Two RTX 3060s](#outside-report-two-rtx-3060s-ga104-on-an-msi-b550-a-pro), both GA104 | MSI B550-A PRO, Ryzen 5 3600; one card in the chipset slot | **works**: integrity test passed, at the chipset slot's 3 GB/s; HyperQwen +20 % with 96 clients | [geforce-dynbar1-p2p#5](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/5), 2026-12-14 |
-| [Three RTX 3060s](#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud), one GA106 and two GA104, with the chip shim | Gigabyte X570 UD, Ryzen 5 3600; two cards behind the chipset | **works**: integrity test passed on every pair, the two chipset cards included; NCCL 22 % faster at 16 MiB with the shim and `NCCL_P2P_LEVEL=PHB` | [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3#issuecomment-7739457931), 2026-12-15 |
+| [Three RTX 3060s](#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud), one GA106 and two GA104, with the chip shim | Gigabyte X570 UD, Ryzen 5 3600; two cards behind the chipset | **works**: integrity test passed on every pair, the two chipset cards included; NCCL 22 % faster at 16 MiB with the shim and `NCCL_P2P_LEVEL=PHB`; a 35B vision model ran across all three | [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3#issuecomment-7739457931), 2026-12-15 and 12-16 |
 
 <a id="outside-reports-rtx-30-pairs-on-two-huananzhi-x99-boards"></a>
 <a id="outside-report-two-rtx-3090s-on-a-huananzhi-x99-f8"></a>
@@ -853,14 +853,15 @@ clients at once.
 [shim](../glossary.md#the-shim-the-patched-copy-of-libcuda) for CUDA. Every pair passed the integrity test, both
 mixed pairs included. Two of the cards sit behind the X570's chipset, and that pair passed as well: on the Intel Z390
 and the AMD B550 tried before, two cards behind one chipset got nothing through. NCCL needed the shim and
-`NCCL_P2P_LEVEL=PHB` together to use P2P between all three cards; a 16 MiB all-reduce then took 22 % less time.
+`NCCL_P2P_LEVEL=PHB` together to use P2P between all three cards; a 16 MiB all-reduce then took 22 % less time. A
+35B vision model then ran split across all three cards, over P2P.
 
 | | |
 |---|---|
 | Cards | 3x RTX 3060 12 GB: GPU 0 GA106 (`10de:2504`) and GPU 1 GA104 (`10de:2487`) in chipset slots at PCIe 4.0 x4, GPU 2 GA104 in the CPU slot at PCIe 4.0 x16; BAR1 16 GiB each |
 | Board | Gigabyte X570 UD, Ryzen 5 3600 |
 | Software | Gentoo, kernel 7.3.8; this guide's patched driver 620.73.04 (the fork at `cfcccdc`), per card `RMDynBar1P2PEnable=1`; CUDA 13.0; `iommu=pt`; the shim with `P2P_CHIP_IMPL_MAP=0x170:0x6:0x4` |
-| Who, when | [EmilienIT](https://github.com/EmilienIT), [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3#issuecomment-7739457931), 2026-12-15, trying the shim at my suggestion; not reproduced here |
+| Who, when | [EmilienIT](https://github.com/EmilienIT), [geforce-dynbar1-p2p#3](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3#issuecomment-7739457931), 2026-12-15, trying the shim at my suggestion; the model and the second chipset pair 2026-12-16 ([follow-up](https://github.com/Cinderella-Man/geforce-dynbar1-p2p/issues/3#issuecomment-7787582208)); not reproduced here |
 
 **Result:**
 
@@ -887,8 +888,16 @@ and the AMD B550 tried before, two cards behind one chipset got nothing through.
 
 - The shim alone put the GA106 + GA104 link on P2P, `PHB` alone the link through the CPU; only both did all three.
   Every result was checked on every card. The shim was loaded into each process.
+- **A model across all three cards:** HyperQwen (vLLM) with Qwen4-35B-A3B Vision split in three stages (pipeline
+  parallel), four requests at once, NCCL on P2P: 231 tokens/s out, 379 with the reader's own change for MTP drafting
+  in this layout. Two of the GA104 cards alone in tensor parallel did 281, and 394-397 with drafting: for this
+  model, which fits on two cards, the third card added no speed. The reader's numbers:
+  [syv-ai/HyperQwen#575](https://github.com/syv-ai/HyperQwen/issues/575#issuecomment-7745697087).
+- **The two chipset cards again, both GA104:** later the reader swapped the GA106 for a third GA104, in the same
+  chipset slot. That pair passed the integrity test without the shim, 264 of 264 cases, 6.45 GB/s each way.
 
-**Not tested:** a model, for inference or training, with the shim; the kernel log during the runs.
+**Not tested:** the model without the shim (the GA106 was gone by then), so what P2P bought there is not measured;
+training; the kernel log during the runs; VRAMShare between the two chipset cards.
 
 ## Add your report
 

@@ -386,6 +386,8 @@ every pair.**
   chipset got nothing through.
 - NCCL used P2P between all three cards only with the shim and `NCCL_P2P_LEVEL=PHB` together: a 16 MiB all-reduce
   took 22 % less time.
+- A 35B vision model (HyperQwen on vLLM) ran split across all three cards over P2P, with the shim.
+- After the GA106 went out for a third GA104, the two chipset cards (now both GA104) passed again, without the shim.
 
 <a id="when-p2p-is-not-possible-what-drmshare-tested"></a>
 ## When P2P is not possible: what VRAMShare tested

@@ -7,6 +7,15 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
+## 2026-12-17
+
+- `tools/which-setup.py` names the chip shim, with its values, for two different RTX 30 chips too (an RTX 3060 on the
+  GA106 with one on the GA104: `P2P_CHIP_IMPL_MAP=0x170:0x6:0x4`), as it did for Turing and RTX 50. The README's
+  picture adds the shim to the one-generation path, for cards on two different chips. The same files as VRAMShare's.
+- [The three RTX 3060s on an X570](docs/results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud):
+  a 35B vision model ran split across all three cards over P2P, with the shim; two GA104s in the two chipset slots
+  passed the integrity test as well, without the shim.
+
 ## 2026-12-16
 
 - Step T2, the USB-C pre-step for RTX 20 and GTX 16 cards, links its own page:
