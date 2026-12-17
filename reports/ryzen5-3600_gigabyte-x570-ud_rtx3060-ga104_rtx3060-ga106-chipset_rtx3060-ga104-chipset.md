@@ -54,3 +54,10 @@ and the AMD B550 tried before, two cards behind one chipset got nothing through.
 
 **Not tested:** the model without the shim (the GA106 was gone by then), so what P2P bought there is not measured;
 training; the kernel log during the runs; VRAMShare between the two chipset cards.
+
+## Memory sharing on the same chipset pair (2026-12-17)
+
+With GPU 0 swapped for a GA104, the two cards behind the chipset also passed VRAMShare's copy test both ways (copies
+into the other card 6.45 GB/s, reads 2.0 GB/s, every word right), so this X570's chipset carries traffic between two
+of its own slots by either route. On an AMD B550 and an Intel Z390 two cards behind one chipset got nothing through.
+Details: [VRAMShare's report](https://github.com/Cinderella-Man/vramshare/blob/main/reports/ryzen5-3600_gigabyte-x570-ud_2x-rtx3060-ga104-chipset.md).

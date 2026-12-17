@@ -9,6 +9,9 @@
 
 ## 2026-12-17
 
+- The [three RTX 3060s on an X570](reports/ryzen5-3600_gigabyte-x570-ud_rtx3060-ga104_rtx3060-ga106-chipset_rtx3060-ga104-chipset.md):
+  the two cards behind the chipset passed VRAMShare's copy test too; the which-setup picture and `which-setup.py` say
+  the X570 passed with P2P and with VRAMShare.
 - [reports/TEMPLATE.md](reports/TEMPLATE.md): what to gather for a report, why each thing matters and the command
   that shows it (the CPU and its sockets, the board and its chipset, where each card sits, any PCIe switch, splitter,
   riser or cable), with the report to copy. The issue form asks for each of them, with a box to tick for a switch,
