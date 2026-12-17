@@ -20,7 +20,7 @@ yours, see [outside reports](results/outside-reports.md).
 | GTX 10 series, P106 / P104 mining cards | Pascal | NVIDIA's stock driver 580, no patch | [pascal-and-volta.md](pascal-and-volta.md) | **verified**: 2x P106-090 |
 | Tesla V100 | Volta | NVIDIA's stock driver 580, no patch | [pascal-and-volta.md](pascal-and-volta.md) | **verified**: 2x V100 PCIe 32 GB, on another machine |
 | Two generations: RTX 2060 + RTX 3060 | Turing + Ampere | the patched driver; then a patched copy of `libcuda` (CUDA peer access), or the fork's key for writes through the other card's memory window | [procedure.md](procedure.md) (step 4b for the Turing card's window, with [turing.md](turing.md) T2), then [mixed-generations.md](mixed-generations.md) | **works, experimental**: RTX 2060 + RTX 3060 (with driver 615.71.09; not run with 620.73.04 yet); outside report: RTX 2070 + RTX 3060 (CUDA peer access) |
-| RTX 3050 to 3070 Ti, RTX 40 series | other Ampere chips, Ada | the patched driver; P2P opt-in per card upstream | [procedure.md](procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) | not tested here; outside reports: **RTX 3060 pairs work** with the opt-in, data checked with the integrity test: three GA106 cards ([report](results/outside-reports.md#outside-report-four-rtx-3060s-behind-a-pex8749-switch-on-an-asus-b650)), two GA104 cards ([report](results/outside-reports.md#outside-report-two-rtx-3060s-ga104-on-an-msi-b550-a-pro)), and a GA106 with two GA104 through the chip shim ([report](results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud)); other models and RTX 40 not tested |
+| RTX 3050 to 3070 Ti, RTX 40 series | other Ampere chips, Ada | the patched driver; P2P opt-in per card upstream | [procedure.md](procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) | **an RTX 3060 with an RTX 3090 works** on my test rig with the opt-in and the chip shim, data checked with the integrity test ([report](results/setups.md#rtx-3060--rtx-3090)); outside reports: **RTX 3060 pairs work** with the opt-in, data checked with the integrity test: three GA106 cards ([report](results/outside-reports.md#outside-report-four-rtx-3060s-behind-a-pex8749-switch-on-an-asus-b650)), two GA104 cards ([report](results/outside-reports.md#outside-report-two-rtx-3060s-ga104-on-an-msi-b550-a-pro)), and a GA106 with two GA104 through the chip shim ([report](results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud)); other models and RTX 40 not tested |
 | RTX 50 series | Blackwell | upstream leaves these to NVIDIA's own driver, which offers BAR1 P2P (untested upstream too). **16 GB cards** (BAR1 only as large as their memory) need static BAR1 forced first, or P2P shows `OK` while copies lose their data ([troubleshooting](troubleshooting.md#rtx-50-with-16-gb-ok-and-peer-access-but-copies-lose-their-data)). Two **32 GB RTX 5090s** needed no reserved-memory setting for it. In the three reports with checked data on NVIDIA's own driver, the BAR1 kind of P2P (`RMPcieP2PType=1`) was set as well, and on driver 620.85.02 the copies were wrong without it. Two **different chips** (an RTX 5070 Ti with an RTX 5060 Ti) also need the chip-ID shim of [procedure step T5](procedure.md#t5-cuda-and-the-integrity-test) | upstream's [README](https://github.com/Cinderella-Man/geforce-dynbar1-p2p) | not tested here; outside reports: **two RTX 5090s work**, data checked with `tools/p2p_patterns`, on NVIDIA's own 615.71.09, no shim; vLLM 21-24 % more tokens per second for many users at once ([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)); **RTX 5070 Ti + RTX 5060 Ti 16 GB works**, data checked with `tools/p2p_patterns`, on NVIDIA's own 620.85.02 with those settings ([the report](results/outside-reports.md#outside-report-rtx-5070-ti--rtx-5060-ti-16-gb-on-an-asus-b850)); RTX 5080 + RTX 5060 Ti 16 GB, `NS` on NVIDIA's 620.73.04, offered (`OK`) with another P2P patch, data not checked yet ([issue #4](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/4)) |
 
 A card with a card of another generation that has no row here, such as a Tesla V100 beside an RTX 3090: see
@@ -47,7 +47,7 @@ So far `OK` was wrong in all of these cases, most of them without any error:
 | kernel reads of the other card return wrong data; copies and writes are byte-exact | two CPU root ports of an Intel client CPU (Core i7-11700K on a Z590), with the driver forcing reads on | 2x RTX 3090 (outside report, [geforce-dynbar1-p2p#9](https://github.com/noon-at-cgn/geforce-dynbar1-p2p/issues/9)); NVIDIA: Intel client CPUs support only P2P writes ([#1253](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1253)); the pinned driver refuses such pairs since fork commit `e067c4a`; the refusal ran as designed on a Core i9-10900KF with an RTX 3060 + RTX 3090 (`TNS`, [issue 10](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus/issues/10)) |
 | the first copy loses all its data | cards behind a mining board's PCIe switches, P2P forced on | 9x P106-090 ([pascal-and-volta](pascal-and-volta.md#the-test-on-a-mining-box-the-driver-said-yes-the-hardware-said-no)) |
 | byte-exact, but about 25 times slower than through system RAM | cards on two CPU sockets of a Xeon E7 v4 server | 5x RTX 2080 Ti (outside report) ([troubleshooting](troubleshooting.md#two-cpu-sockets-p2p-works-but-slower-than-copying-through-host-memory)) |
-| CUDA gives no peer access at all | two different Turing chips; two different Ampere chips; two different Blackwell chips; two GPU generations | RTX 2060 + GTX 1650 SUPER, an RTX 3060 GA106 + an RTX 3060 GA104 (outside reports), RTX 5070 Ti + RTX 5060 Ti (outside report), RTX 2060 + RTX 3060 ([turing.md T5](procedure.md#t5-cuda-and-the-integrity-test), [mixed-generations](mixed-generations.md#why-cuda-says-no)) |
+| CUDA gives no peer access at all | two different Turing chips; two different Ampere chips; two different Blackwell chips; two GPU generations | RTX 2060 + GTX 1650 SUPER, an RTX 3060 GA106 + an RTX 3060 GA104 (outside reports), an RTX 3060 + RTX 3090 ([setups](results/setups.md#rtx-3060--rtx-3090)), RTX 5070 Ti + RTX 5060 Ti (outside report), RTX 2060 + RTX 3060 ([turing.md T5](procedure.md#t5-cuda-and-the-integrity-test), [mixed-generations](mixed-generations.md#why-cuda-says-no)) |
 
 What does prove it:
 
@@ -77,6 +77,7 @@ Every setup tried so far. Each row links to its section [below](#each-setup-in-d
 | [RTX 2060 + GTX 1650 SUPER](#rtx-2060--gtx-1650-super-two-turing-chips) (two Turing chips) | **works, experimental**; vLLM about the same speed; one pattern [resets the machine](#both-cards-reading-each-others-memory-at-once-the-machine-resets) |
 | [Three RTX 3090s, one behind the chipset](#three-rtx-3090s-on-an-x570-one-behind-the-chipset) | **verified** |
 | [RTX 2060 + RTX 3060](#rtx-2060--rtx-3060-two-generations) (two generations) | **works, experimental** |
+| [RTX 3060 + RTX 3090](#rtx-3060--rtx-3090-two-different-rtx-30-chips) (two different RTX 30 chips, the RTX 3090 behind the chipset) | **verified** with the RTX 3060's opt-in and the chip shim; vLLM's own all-reduce runs but is slower: leave it off |
 | [Two Tesla V100s](#two-tesla-v100s-on-nvidias-stock-driver-580) | **verified** with the IOMMU in passthrough mode |
 | [Two P106-090s](#two-p106-090s-on-nvidias-stock-driver-580) | **verified**; on a mining board it does not |
 
@@ -149,6 +150,9 @@ Both GPUs' kernels reading each other's memory at once (Turing pair,
   ([VRAMShare](https://github.com/Cinderella-Man/vramshare), memory sharing rather than P2P).
 - With CUDA, seen only on this pair of two different chips (which need the CUDA shim), with GPU0 behind the chipset:
   either may be the reason. Identical cards in the same slots: not tested yet.
+- An RTX 3060 on CPU lanes with an RTX 3090 behind the same chipset, also two chips through the shim, did **not**
+  reset: the pattern test was clean at 36 x 512 for 30 seconds, and vLLM's own all-reduce ran
+  ([below](#rtx-3060--rtx-3090-two-different-rtx-30-chips)).
 - An outside report with identical cards on an Intel B460 board saw every read through the chipset come back as
   `0xffffffff` ([troubleshooting](troubleshooting.md#peer-reads-return-0xffffffff-writes-work)), which points to the
   chipset.
@@ -175,6 +179,21 @@ experimental**, trial load only, with driver 615.71.09.
   and NCCL `via P2P` (all-reduce 2.72 vs 1.83 GB/s).
 - Without it, as root: writes through the other card's memory window with the fork's `RMPeerIoMemBar1` key, byte-exact
   both ways, a 4-byte copy in 1.8 µs instead of 13.5-18 µs.
+
+### RTX 3060 + RTX 3090, two different RTX 30 chips
+
+An RTX 3060 (GA106) on CPU lanes with an RTX 3090 (GA102) in the B550 chipset slot of the test rig. **Verified**:
+trial load of driver 620.73.04 with the RTX 3060 opted in (`P2P_ENABLE=1`), and the chip shim
+(`P2P_CHIP_IMPL_MAP=0x170:0x6:0x2`), which CUDA needs for two different chips
+([the report](results/setups.md#rtx-3060--rtx-3090)).
+
+- Integrity test passed: 264 cases, 1.4 TiB byte-exact, 3.27 / 2.94 GB/s one way and 5.49 GB/s both ways at once,
+  the chipset slot's limit.
+- Every program used P2P: NCCL's all-reduce 2.73 against 1.84-1.89 GB/s through system RAM; llama.cpp's tensor split
+  read prompts 3-4 % faster and generated up to 3 % faster; vLLM served 32 chats 3 % faster; PyTorch and Strata ran
+  over it.
+- The pattern that reset this board on two other pairs ran clean here. vLLM's own all-reduce ran too, 17 % slower
+  than NCCL over P2P with 32 chats: pass `--disable-custom-all-reduce`.
 
 ### Two Tesla V100s, on NVIDIA's stock driver 580
 

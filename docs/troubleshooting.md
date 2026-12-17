@@ -27,6 +27,8 @@ problems were found, so use the index or the search to reach yours.
   toolchain`](#a-cuda-program-fails-the-provided-ptx-was-compiled-with-an-unsupported-toolchain)
 - [A Vulkan test (`p2p_iomem`) finds no NVIDIA card, or `VK_ERROR_INITIALIZATION_FAILED`, on a machine with no
   desktop](#vulkan-finds-no-nvidia-card-on-a-machine-with-no-desktop)
+- [vLLM's first start fails with `nvcc fatal : Unknown option '--compress-mode=size'`, or a CMake build with `ptxas
+  fatal : Value 'sm_52'`: Ubuntu's older CUDA 12.4 is installed too](#a-build-or-vllms-first-start-picks-ubuntus-older-cuda-124)
 
 **While loading the patched driver** (the trial load)
 
@@ -678,10 +680,15 @@ machine could not take it. Why is not known. It was seen on two pairs of the tes
 one card behind the chipset: an RTX 2060 with a GTX 1650 SUPER (the Turing pair), and an RTX 3090 with the same
 RTX 2060. Two identical RTX 3090s on the CPU lanes of an X570 board ran vLLM's own all-reduce clean in every run,
 long prompts included ([the report](../benchmarks/vllm/README.md#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)).
-Any other pair is untested: run the pattern test below before you rely on it.
+An RTX 3060 with an RTX 3090 on the board that reset, also two chips with one card behind the chipset, passed the
+pattern test below and ran vLLM's own all-reduce without a reset
+([the report](results/setups.md#rtx-3060--rtx-3090)). Any other pair is untested: run the pattern test below before
+you rely on it.
 
 **What to do:** with a card in a chipset slot, or two different chips, run vLLM with `--disable-custom-all-reduce`;
-with [NCCL](glossary.md#nccl)'s P2P it ran clean for an hour. With identical cards on CPU lanes, run the pattern test
+with [NCCL](glossary.md#nccl)'s P2P it ran clean for an hour. On the RTX 3060 + RTX 3090 that did not reset, vLLM's
+own all-reduce served 32 chats 17 % slower than NCCL over P2P, so the setting is the faster choice there too. With
+identical cards on CPU lanes, run the pattern test
 below once; if it ends with `DATA OK`, leave vLLM's own all-reduce on: it is vLLM's fastest setting there. Other programs with their own P2P all-reduce kernels may read the same way. In your own code, have each GPU write
 into the other's memory, or use `cudaMemcpyPeerAsync` (clean on the Turing pair), rather than letting both GPUs read
 across at once.
@@ -750,6 +757,13 @@ The copy-engine reset above needed no shim, but it was again a pair of two diffe
 card behind the chipset, and again with the RTX 2060 in it. A pair of identical cards in the same slots, which needs no
 shim, would tell these apart; it has not been tested yet. Until then, treat this as a risk for any pair, not as proven
 for any pair but these two.
+
+**An RTX 3060 with an RTX 3090 did not reset.** On the same board, an RTX 3060 on CPU lanes with an RTX 3090 behind
+the chipset, two different Ampere chips through the shim, ran the pattern test clean: both cards' kernels reading
+each other's memory at 8, 24 and 36 x 512 threads, 30 seconds at 36, every word right, at about 1 GB/s each way. Copy
+engines reading both ways at once ran clean too (2.69 GB/s). vLLM's own all-reduce then ran twice without a reset
+([the report](results/setups.md#rtx-3060--rtx-3090)). So a second chip through the shim and a card behind this
+chipset do not reset the board by themselves. The RTX 2060 was in both pairs that did.
 
 An outside report, not verified here, points to the chipset. On an Intel i5-10400 with a B460 board, two identical RTX
 4060 Ti 16GB cards (no shim needed), one on CPU lanes and one behind the chipset (DMI 3.0), driver 620.70.06 and a
@@ -1686,3 +1700,42 @@ It prints the NVIDIA modules, or `none`.
 (open modules, DKMS) ([the report](results/outside-reports.md#outside-report-two-rtx-5090s-on-an-asus-pro-ws-trx50-sage-wifi)). The options took effect after
 `update-initramfs` and another reboot. A fresh Ubuntu 26.04 puts the driver into the initramfs too
 ([step 16a](procedure.md#16a-keep-the-nvidia-driver-out-of-the-initramfs)).
+
+<a id="a-build-or-vllms-first-start-picks-ubuntus-older-cuda-124"></a>
+## A build or vLLM's first start picks Ubuntu's older CUDA 12.4
+
+**You see:** one of these, on a machine with CUDA 13.5 from [step 5](procedure.md#5-cuda-toolkit-135):
+
+- vLLM's first start stops with `RuntimeError: Engine core initialization failed`. Further up its log, FlashInfer's
+  build of its `sampling` code runs `/usr/bin/nvcc` and fails with `nvcc fatal   : Unknown option
+  '--compress-mode=size'`.
+- CMake stops while it checks the CUDA compiler: `ptxas fatal : Value 'sm_52' is not defined for option 'gpu-name'`,
+  with `Compiler: /usr/bin/nvcc`.
+- Or the build goes through, but `ldd` shows the program using `libcudart.so.12` and `libcublas.so.12` from
+  `/usr/lib/x86_64-linux-gnu`, where CUDA 13.5's are `.so.13` in `/usr/local/cuda-13.5`.
+
+**What it means:** Ubuntu's own `nvidia-cuda-toolkit` package (CUDA 12.4) is installed beside CUDA 13.5. Its `nvcc`
+sits in `/usr/bin` and its libraries in the system's library folder, where builds look first. To check:
+
+```bash
+dpkg -l nvidia-cuda-toolkit | grep ^ii; /usr/bin/nvcc --version | tail -1
+```
+
+**What to do:** point everything at CUDA 13.5. For vLLM, in the shell that starts it:
+
+```bash
+export CUDA_HOME=/usr/local/cuda-13.5 PATH=/usr/local/cuda-13.5/bin:$PATH
+```
+
+For a CMake build (llama.cpp, Strata), start from an empty build folder and add both of these:
+
+```bash
+-DCUDAToolkit_ROOT=/usr/local/cuda-13.5 -DCMAKE_CUDA_COMPILER=/usr/local/cuda-13.5/bin/nvcc
+```
+
+Check: `ldd` on the program, or on `libggml-cuda.so` for llama.cpp, lists `libcudart.so.13`. Or remove Ubuntu's 12.4
+if nothing else needs it: `sudo apt remove nvidia-cuda-toolkit`.
+
+**Where it was found:** on the test rig, building llama.cpp and Strata and starting vLLM 0.34.0 for the
+[RTX 3060 + RTX 3090 report](results/setups.md#rtx-3060--rtx-3090). The integrity test's own build took the older
+`nvcc` too (its output says `runtime 12040`) and ran right.

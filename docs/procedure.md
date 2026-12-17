@@ -94,7 +94,8 @@ cards, two generations and three or more cards follow the same steps, with the b
     [three-cards.md](three-cards.md).
   - Other Ampere chips (the other RTX 30 cards) and RTX 40 cards are opt-in upstream; see its README. The RTX 3060
     passed in readers' reports on both of its chips (GA106, GA104), and a GA106 with a GA104 through the shim of
-    [step T5](#t5-cuda-and-the-integrity-test) ([compatibility](compatibility.md#which-path-in-detail)). The opt-in
+    [step T5](#t5-cuda-and-the-integrity-test) ([compatibility](compatibility.md#which-path-in-detail)). On my test
+    rig an RTX 3060 passed with an RTX 3090, through the same shim. The opt-in
     is `RMDynBar1P2PEnable=1` for each card: `P2P_ENABLE=1` in step 13 writes it for the trial load.
   - GTX 10 (Pascal), Tesla V100 (Volta) and older cards cannot use the patched driver: the open
     [kernel modules](glossary.md#kernel-module-nvidia-drm), the pieces of the driver that the kernel loads, do not run
@@ -922,6 +923,11 @@ card, and the integrity test passed on all three pairs, both mixed ones included
 620.73.04 ([the report](results/outside-reports.md#outside-report-three-rtx-3060s-two-chips-on-a-gigabyte-x570-ud)). A program with one process per card, such as PyTorch
 with NCCL, needs the shim loaded into each process.
 
+**An RTX 3060 with an RTX 3090 needs it as well**, on my test rig: implementation `0x6` for the RTX 3060 (GA106) and
+`0x2` for the RTX 3090 (GA102). With `P2P_CHIP_IMPL_MAP=0x170:0x6:0x2` and the RTX 3060 opted in (`P2P_ENABLE=1` in
+step 13), CUDA paired them and the integrity test passed, 264 cases
+([the report](results/setups.md#rtx-3060--rtx-3090)).
+
 **`which-setup.py` does not load the shim.** For a pair of two different chips its line `CUDA P2P now` says `no`
 even when the shim gives CUDA peer access. Check such a pair with `p2p_access` and the shim, as above.
 
@@ -1232,7 +1238,10 @@ CUDA offers P2P. In that kernel both cards read each other's memory at once, and
   [copy engines](glossary.md#copy-engine) of an RTX 3090 behind the chipset and this RTX 2060 on CPU lanes reading
   each other's memory at once through Vulkan (memory sharing rather than P2P, one run). A pair of identical Turing
   cards has not been tested. vLLM with NCCL's P2P ran clean for an hour. The end-to-end numbers:
-  [benchmarks/vllm](../benchmarks/vllm/README.md).
+  [benchmarks/vllm](../benchmarks/vllm/README.md). An RTX 3060 on CPU lanes with an RTX 3090 behind the same chipset,
+  two chips through the shim, passed the pattern test, and vLLM's own all-reduce ran there without a reset. It served
+  32 chats 17 % slower than NCCL over P2P, so pass the setting there too
+  ([the report](results/setups.md#rtx-3060--rtx-3090)).
 
 </details>
 

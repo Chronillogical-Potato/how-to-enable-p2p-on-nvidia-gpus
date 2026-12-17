@@ -61,8 +61,8 @@ measured in November 2026 with the llama.cpp of that time:
   prompts 12 % faster. That is vLLM's own all-reduce, which it switches on by itself with P2P, against a start in
   which NCCL ran at its usual speed
   ([vLLM](benchmarks/vllm/README.md#two-rtx-3090s-on-an-x570-cpu-lanes-vllms-own-all-reduce-works)). On other
-  machines vLLM ranged from slower to 32 % faster, and on a pair of two different chips with one in a chipset slot
-  vLLM's own all-reduce reset the machine.
+  machines vLLM ranged from slower to 32 % faster. On a pair of two different chips with one in a chipset slot vLLM's
+  own all-reduce reset the machine; on an RTX 3060 + RTX 3090 in the same slots it ran, 17 % slower with 32 chats.
 - **Some things do not get faster, and some get slower.** llama.cpp's layer split gains nothing: its cards hardly
   exchange anything. A card in a slow slot caps every route. Strata read prompts 9 to 10 % more slowly with NCCL over
   P2P than through system RAM ([Strata](docs/strata.md)).
@@ -88,7 +88,7 @@ faster. Every number: [docs/results](docs/results/README.md) and [docs/benchmark
 | An RTX 20 or GTX 16 card with an RTX 30 card | **works**, experimental; run with driver 615.71.09, not yet with 620.73.04 | [the procedure](docs/procedure.md), with its boxes marked *Two generations* |
 | Three or more of the cards above | **works** | [the procedure](docs/procedure.md); what differs: [three cards](docs/three-cards.md) |
 | GTX 10 series, P106 and P104 mining cards, Tesla V100, Tesla P40 | **verified** on two P106-090s and on two Tesla V100s, on NVIDIA's own driver 580, with no patch; Tesla P40s in an outside report; other models not run | [pascal-and-volta.md](docs/pascal-and-volta.md) |
-| RTX 3050 to 3070 Ti, RTX 40 series | **works** on RTX 3060s in readers' reports (both of its chips, and the two mixed with the chip shim); other models and RTX 40 not tested | [the procedure](docs/procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) |
+| RTX 3050 to 3070 Ti, RTX 40 series | **works** on RTX 3060s in readers' reports (both of its chips, and the two mixed with the chip shim), and with an RTX 3090 on my test rig (with the chip shim); other models and RTX 40 not tested | [the procedure](docs/procedure.md), then upstream's [opt-in](https://github.com/Cinderella-Man/geforce-dynbar1-p2p#opt-in-for-other-chips) |
 | RTX 50 series | **works** in outside reports (two RTX 5090s; RTX 5070 Ti + RTX 5060 Ti); not tested here | [compatibility](docs/compatibility.md#which-path-in-detail) |
 | A Tesla V100 or a GTX 10 card with a card of another generation | **not possible** with P2P | [VRAMShare](#when-p2p-is-not-possible-vramshare) |
 | Any cards in two slots of an Intel Core CPU (desktop or laptop), two RTX 3090s too | **not possible** on any driver: the CPU passes writes between its slots, not reads | [intel.md](docs/intel.md): why, and what works instead |

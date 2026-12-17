@@ -15,7 +15,7 @@
 | You want | Page |
 |---|---|
 | A machine like yours, measured by a reader | [outside-reports.md](outside-reports.md): what readers measured on their own machines |
-| My own machines, by kind of cards | [setups.md](setups.md): the Turing pair, two generations, three RTX 3090s |
+| My own machines, by kind of cards | [setups.md](setups.md): the Turing pair, two generations, three RTX 3090s, an RTX 3060 with an RTX 3090 |
 | llama.cpp across several cards | [llama-cpp.md](../llama-cpp.md) and [three-cards.md](../three-cards.md#results) |
 | The data exchange itself, P2P off against on | [benchmarks.md](../benchmarks.md) and [benchmarks/vllm](../../benchmarks/vllm/README.md): NVIDIA's tools and vLLM, P2P off against on |
 | What was done on the test rig, in order | [test-rig-session.md](test-rig-session.md): what was done on the test rig, in order |

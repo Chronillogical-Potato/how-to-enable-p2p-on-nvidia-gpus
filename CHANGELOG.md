@@ -9,6 +9,13 @@
 
 ## 2026-12-17
 
+- [An RTX 3060 with an RTX 3090](docs/results/setups.md#rtx-3060--rtx-3090), two different RTX 30 chips, on my test
+  rig (the RTX 3090 in the chipset slot): verified with the RTX 3060's opt-in and the chip shim
+  (`P2P_CHIP_IMPL_MAP=0x170:0x6:0x2`, the map `which-setup.py` prints for this pair). NCCL, PyTorch, llama.cpp, vLLM
+  and Strata all ran over P2P, measured against the same models through system RAM. The pattern that reset this board
+  on two other pairs ran clean here; vLLM's own all-reduce ran, but 17 % slower with 32 chats.
+- Troubleshooting: [a build or vLLM's first start picks Ubuntu's older CUDA 12.4](docs/troubleshooting.md#a-build-or-vllms-first-start-picks-ubuntus-older-cuda-124).
+- The README's picture: the shim line says it worked on an RTX 3060 with an RTX 3090 too.
 - `tools/which-setup.py` names the chip shim, with its values, for two different RTX 30 chips too (an RTX 3060 on the
   GA106 with one on the GA104: `P2P_CHIP_IMPL_MAP=0x170:0x6:0x4`), as it did for Turing and RTX 50. The README's
   picture adds the shim to the one-generation path, for cards on two different chips. The same files as VRAMShare's.
