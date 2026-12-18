@@ -61,7 +61,8 @@ cards, two generations and three or more cards follow the same steps, with the b
    the card's own firmware) gets its window from [geforce-bar1-resize](glossary.md#geforce-bar1-resize) at every
    boot, without flashing ([procedure step 4b](#4b-a-bar1-at-least-as-large-as-each-cards-memory)).
 2. Ubuntu 26.04, then **`nvidia-driver-620-open`** (version 620.73.04). Hold the 620 packages. (Steps 2 and 3.)
-   Already on this guide's earlier 615.71.09 install: [step 17](#from-61571-09-to-62073-04) has the way up.
+   Already on this guide's earlier 615.71.09 install: [step 17](#from-61571-09-to-62073-04) has the way up. Another
+   driver held (NVIDIA's closed 580, for example): [step 3](#coming-from-another-driver-branch-580-595-) replaces it.
 3. Kernel command line `iommu=pt` (IOMMU passthrough; Intel: `intel_iommu=on iommu=pt`). CUDA Toolkit 13.5
    (`cuda-toolkit-13-5` only). (Steps 4 and 5.)
 4. Clone the fork (pinned to `cfcccdc`), install `pahole`, run `make modules`. (Steps 7 to 10.)
@@ -72,7 +73,8 @@ cards, two generations and three or more cards follow the same steps, with the b
 7. Stop the desktop, run `p2p-load.sh`, run `p2p-check.sh --integrity`. The result must be `ALL PASS`. (Steps 12c, 13
    and 14.)
 8. Keep the NVIDIA driver out of the initramfs, the small image the machine boots from (needed on a fresh 26.04
-   install). Put the udev rules and `nvidia-persistenced` back to default (they are only needed for the swap). Then
+   install). A card that needs the opt-in (every card that is not GA102, such as an RTX 3060): `p2p-enable.sh` for
+   it. Put the udev rules and `nvidia-persistenced` back to default (they are only needed for the swap). Then
    run `p2p-install.sh` and reboot, so the patched modules load at every boot. (Step 16.)
 9. VRAMShare too ([memory sharing](glossary.md#memory-sharing-vramshare), the
    [NCCL fork](glossary.md#nccl-fork)'s VRAMShare transport)? Put its `nvidia-drm` change into this build
@@ -95,8 +97,9 @@ cards, two generations and three or more cards follow the same steps, with the b
   - Other Ampere chips (the other RTX 30 cards) and RTX 40 cards are opt-in upstream; see its README. The RTX 3060
     passed in readers' reports on both of its chips (GA106, GA104), and a GA106 with a GA104 through the shim of
     [step T5](#t5-cuda-and-the-integrity-test) ([compatibility](compatibility.md#which-path-in-detail)). On my test
-    rig an RTX 3060 passed with an RTX 3090, through the same shim. The opt-in
-    is `RMDynBar1P2PEnable=1` for each card: `P2P_ENABLE=1` in step 13 writes it for the trial load.
+    rig an RTX 3060 passed with an RTX 3090, through the same shim, also at every boot. The opt-in is
+    `RMDynBar1P2PEnable=1` for each card: `P2P_ENABLE=1` in step 13 writes it for the trial load, and `p2p-enable.sh`
+    for every boot ([step 16](#cards-that-need-the-opt-in)).
   - GTX 10 (Pascal), Tesla V100 (Volta) and older cards cannot use the patched driver: the open
     [kernel modules](glossary.md#kernel-module-nvidia-drm), the pieces of the driver that the kernel loads, do not run
     on them. What works for them with NVIDIA's stock driver: [pascal-and-volta.md](pascal-and-volta.md).
@@ -165,6 +168,14 @@ with no vBIOS update and no BIOS option. Nothing after step 4b works with a 256 
 
 `LnkSta` showing `2.5GT/s (downgraded)` at idle is normal: the link slows down to save power and speeds up under load.
 
+The width (`Width x4`) does not drop at idle. Compare it with what the slot is wired for, from the board's manual (the
+test rig's B550 chipset slot: x4). `LnkCap` is what the card itself can do (x16 on an RTX 3090), not the slot. A width
+below the slot's wiring, such as `Width x2 (downgraded)` in a x4 slot, means the card is not fully seated, or the slot
+shares its lanes with an M.2 drive or another slot (the manual says which). P2P with that card runs at that width, so
+the step is for the owner at the machine: reseat the card, or free the shared lanes, and check again. On the test rig
+an RTX 3090 in the x4 chipset slot came up at x2 after the cards had been moved, and at x4 after a reseat
+([troubleshooting](troubleshooting.md#one-pair-runs-at-half-the-speed-of-the-others)).
+
 ```bash
 mokutil --sb-state
 ```
@@ -184,6 +195,10 @@ sudo apt update && sudo apt full-upgrade -y
 sudo reboot
 ```
 
+On a machine that is installed already, and kept as it is by its owner, this step may be skipped: nothing later needs
+the other updates. Step 7 then installs only what is missing, for the kernel that runs now. A kernel update later
+turns P2P off until [step 17](#17-kernel-and-driver-updates) is done.
+
 > A fresh 26.04 install and one upgraded from 24.04 differ in one way that matters here: a fresh install builds the
 > initramfs with **dracut**, which copies the NVIDIA driver into it. Step 16a handles that. (The installer may have put
 > in a precompiled driver package of another version, 595 on my install; step 3 replaces it either way.)
@@ -191,16 +206,27 @@ sudo reboot
 <a id="3-nvidia-driver-6157109-open-kernel-modules-from-the-ubuntu-archive"></a>
 ## 3. NVIDIA driver 620.73.04 (open kernel modules) from the Ubuntu archive
 
-This step installs the one driver version the patched build fits: 620.73.04, from Ubuntu's own packages. Install it by
-name (`ubuntu-drivers devices` lists the same package as recommended):
+This step installs the one driver version the patched build fits: 620.73.04, from Ubuntu's own packages. First see
+whether another driver's packages are held, because apt does not replace held packages:
 
 ```bash
-sudo apt install -y nvidia-driver-620-open
+apt-mark showhold
 ```
 
-Already running this guide's earlier version (615.71.09)? Do not run this step; step 17 has
-[the way up](#from-61571-09-to-62073-04). Ubuntu's archive no longer has 615.71.09: `nvidia-driver-615-open` now
-installs 620.73.04 through a transitional package.
+- **Nothing, or only packages with `620` in their name:** install 620 by name (`ubuntu-drivers devices` lists the same
+  package as recommended). An unheld driver of another branch, such as the 595 Ubuntu's installer may put in, is
+  replaced by this command:
+
+  ```bash
+  sudo apt install -y nvidia-driver-620-open
+  ```
+
+- **Packages of another branch** (`nvidia-driver-580`, `libnvidia-compute-595`, ...): do not run the command above. It
+  stops with `Unable to satisfy dependencies`. Follow [Coming from another driver
+  branch](#coming-from-another-driver-branch-580-595-) below, then come back to the reboot and the checks.
+- **This guide's earlier version (615.71.09 and its boot install):** do not run this step; step 17 has
+  [the way up](#from-61571-09-to-62073-04). Ubuntu's archive no longer has 615.71.09: `nvidia-driver-615-open` now
+  installs 620.73.04 through a transitional package.
 
 ```bash
 sudo reboot
@@ -228,6 +254,52 @@ ls -l /lib/firmware/nvidia/620.73.04/
 `gsp_ga10x.bin` and `ucodes_ga10x.bin` must be there. They come from the `nvidia-firmware-620-620.73.04` package. The
 patched modules need exactly this firmware.
 
+### Coming from another driver branch (580, 595, ...)
+
+This replaces a driver whose packages are held, such as NVIDIA's closed 580. The plain install stops with a line like
+this, because the 620 packages conflict with the held ones:
+
+```
+nvidia-kernel-common-620:amd64 Conflicts nvidia-kernel-common [selected nvidia-kernel-common-580:amd64=580.178.04-...]
+```
+
+The commands below are written for 580. For another branch, put its number in place of each `580`. Keep a list of the
+holds, to see later what was there:
+
+```bash
+apt-mark showhold | tee ~/holds-before-620.txt
+```
+
+Release them. `dpkg -l` marks a held package `hi`, not `ii`, so the pattern takes both:
+
+```bash
+dpkg -l | awk '/^(ii|hi)/ && $2 ~ /-580/ {print $2}' | xargs sudo apt-mark unhold
+```
+
+Check: `apt-mark showhold` lists nothing with `580` in its name.
+
+Look at what apt would do, without changing anything. One command installs 620 and removes every 580 package (apt
+does not remove them on its own):
+
+```bash
+apt-get -s install nvidia-driver-620-open $(dpkg -l | awk '/^(ii|hi)/ && $2 ~ /-580/ {print $2 "-"}')
+```
+
+Expected: a summary such as `0 upgraded, 21 newly installed, 21 to remove`, every `Remv` line a package with `580` in
+its name, and every `Inst` line one with `620`. If anything else is on the list, stop and find out why first. Then
+the same command for real:
+
+```bash
+sudo apt install -y nvidia-driver-620-open $(dpkg -l | awk '/^(ii|hi)/ && $2 ~ /-580/ {print $2 "-"}')
+```
+
+DKMS builds the stock 620 modules for every installed kernel. A line
+`dpkg: nvidia-kernel-common-580: dependency problems, but removing anyway as you requested` is expected: its 620
+replacement comes in the same run. Until the reboot the old driver stays loaded, so `nvidia-smi` may print
+`Driver/library version mismatch`; the reboot ends that. Now the reboot and the checks at the top of this step, then
+the [hold](#pin-the-driver-version). On my test rig this took NVIDIA's closed 580.178.04 out (21 packages out, 21 in)
+and the stock 620.73.04 came up after the reboot.
+
 ### Leftovers of Ubuntu's prebuilt modules
 
 This clears out what an earlier driver install can leave behind. If the machine had Ubuntu's prebuilt NVIDIA modules
@@ -235,13 +307,13 @@ before (`linux-modules-nvidia-595-<kernel>`, for example from `ubuntu-drivers`),
 left:
 
 ```bash
-dpkg -l | awk '/^ii/ && $2 ~ /^linux-(modules|objects|signatures)-nvidia/ && $2 !~ /-620/ {print $2}'
+dpkg -l | awk '/^(ii|hi)/ && $2 ~ /^linux-(modules|objects|signatures)-nvidia/ && $2 !~ /-620/ {print $2}'
 ```
 
-Expected: nothing. If it lists packages, remove what the check lists:
+Expected: nothing. If it lists packages, remove what the check lists (a held one needs `sudo apt-mark unhold` first):
 
 ```bash
-sudo apt purge $(dpkg -l | awk '/^ii/ && $2 ~ /^linux-(modules|objects|signatures)-nvidia/ && $2 !~ /-620/ {print $2}')
+sudo apt purge $(dpkg -l | awk '/^(ii|hi)/ && $2 ~ /^linux-(modules|objects|signatures)-nvidia/ && $2 !~ /-620/ {print $2}')
 ```
 
 apt lists what it will remove before it asks: only those packages, nothing with `620` in its name.
@@ -259,7 +331,7 @@ the driver's other parts, such as `libcuda` and `nvidia-smi`. If apt (or unatten
 to a newer upstream release, `nvidia-smi` fails with `Driver/library version mismatch`. Hold every 620 package:
 
 ```bash
-dpkg -l | awk '/^ii/ && $2 ~ /620/ {print $2}' | xargs sudo apt-mark hold
+dpkg -l | awk '/^(ii|hi)/ && $2 ~ /620/ {print $2}' | xargs sudo apt-mark hold
 ```
 
 ```bash
@@ -457,9 +529,13 @@ sudo reboot
 journalctl -b -u geforce-bar1-resize --no-pager -o cat | grep -E 'armed and resized|resized to|skip|failed'
 ```
 
-Expected, per card: `... armed and resized to 32768 MiB` (or `resized to ...` for a resize-only card). Then the check
-command at the top of this step: every `Region 1` at least the card's memory. And the driver must have started on every
-card with the new window. The [kernel log](glossary.md#kernel-log), read with `sudo dmesg`, shows it:
+Expected, per card: `... armed and resized to 32768 MiB` (or `resized to ...` for a resize-only card). A card whose
+window the BIOS made large enough already prints `BAR1 already 32768 MiB, skip`, which is fine. A card the tool has
+not seen with the driver yet prints `route skip: VRAM unknown (driver never seen this card); recorded when the driver
+loads, enlarged next boot`: fine too if its `Region 1` already shows its memory; otherwise reboot once more, and the
+next boot enlarges it. Then the check command at the top of this step: every `Region 1` at least the card's memory.
+And the driver must have started on every card with the new window. The [kernel log](glossary.md#kernel-log), read
+with `sudo dmesg`, shows it:
 
 ```bash
 sudo dmesg | grep -E 'RmInitAdapter failed|kbusVerifyBar2' || echo clean
@@ -503,6 +579,17 @@ echo 'export PATH=/usr/local/cuda/bin:$PATH' >> ~/.bashrc && source ~/.bashrc
 nvcc --version | tail -2
 ```
 
+Expected: `Cuda compilation tools, release 13.5, V13.5.37`, then a `Build cuda_13.5...` line. If it says
+`release 12.4`, the `nvcc` found first is Ubuntu's own `nvidia-cuda-toolkit` in `/usr/bin`
+([troubleshooting](troubleshooting.md#a-build-or-vllms-first-start-picks-ubuntus-older-cuda-124)).
+
+The line in `~/.bashrc` reaches only a terminal you type in. Two kinds of commands do not see it:
+
+- **Commands sent one at a time over SSH**, as an AI agent on another computer does: Ubuntu's `~/.bashrc` stops at its
+  top for them. Put `export PATH=/usr/local/cuda/bin:$PATH;` at the start of each such command.
+- **Commands run with `sudo`**: `sudo` sets a `PATH` of its own. The integrity test of step 14 is built by such a
+  command, so that step names the compiler with `NVCC=/usr/local/cuda/bin/nvcc`.
+
 > **Toolkit and driver match.** Driver 620.73.04 supports CUDA **13.5** (`nvidia-smi` shows `CUDA UMD Version: 13.5`),
 > the toolkit's version. The commands below still compile with **`-arch=native`** (native code for the installed
 > cards, no PTX for the driver to compile at start). With an older driver than the toolkit, a plain `nvcc` build fails
@@ -538,9 +625,11 @@ nvidia-smi topo -p2p r
 ./tools/p2p_access
 ```
 
-Expected with the stock driver: `topo -p2p r` shows [`GNS`](glossary.md#ok-gns-cns-tns-ns) (GPU not supported) between
-the cards, and `p2p_access` prints `NO`. `./tools/p2p_bandwidth` prints `CanAccessPeer 0->1: 0, 1->0: 0` and exits
-with status 1.
+Expected with the stock driver: `topo -p2p r` shows [`GNS`](glossary.md#ok-gns-cns-tns-ns) (GPU not supported) or
+`NS` (not supported) between the cards, and `p2p_access` prints `NO`. Either code means no P2P: `NS` came with an RTX
+3060 and an RTX 3090 on the stock 620.73.04. The legend under the table lists every code the tool knows, `DR`
+(disabled by a driver setting) among them; only the code between your cards matters. `./tools/p2p_bandwidth` prints
+`CanAccessPeer 0->1: 0, 1->0: 0` and exits with status 1.
 
 ## 7. Build prerequisites
 
@@ -549,6 +638,17 @@ This step installs what the driver build needs:
 ```bash
 sudo apt install -y git build-essential dkms linux-headers-$(uname -r) pciutils pahole
 ```
+
+On a machine whose owner keeps its packages as they are, add `--no-upgrade` after `install`: a package that is
+installed already then stays at its version, where plain `apt install` would update it.
+
+Check:
+
+```bash
+dpkg -s git build-essential dkms linux-headers-$(uname -r) pciutils pahole | grep -c '^Status: install ok installed'
+```
+
+Expected: `6`.
 
 `pahole` matters. Ubuntu's kernel has `CONFIG_DEBUG_INFO_BTF_MODULES=y`, and without `pahole` the module build fails at
 its last step. It was the second build failure on the test rig. (Plain upstream also failed in the CXL code. The fork
@@ -601,11 +701,12 @@ This step builds the patched driver from that source: five kernel modules.
 make modules -j"$(nproc)"
 ```
 
-On the test rig (12 cores) this takes under a minute. Warnings are normal and do not mean the build failed:
-`nvidia-modeset.o: warning: objtool: ...`, `Skipping BTF generation for <module>.ko due to unavailability of vmlinux`
-(for all five modules), and compiler warnings such as `-Wformat` in `uvm_migrate_pageable.c` or
-`-Wframe-larger-than` in `nvidia-drm-drv.c`. The build failed only if `make` exits non-zero or `kernel-open/*.ko` is
-missing.
+On the test rig (12 cores) this takes one to two minutes. The build failed only if `make` exits non-zero or one of the
+five `kernel-open/*.ko` is missing. Warnings do not count, and their text changes with the kernel build. Seen so far:
+thousands of `objtool` lines on `nvidia.o` and `nvidia-modeset.o` (`'naked' return found in MITIGATION_RETHUNK
+build`, `call without frame pointer save/setup`), `Skipping BTF generation for <module>.ko due to unavailability of
+vmlinux` on some kernels, and compiler warnings such as `-Wformat` in `uvm_migrate_pageable.c` or
+`-Wframe-larger-than` in `nvidia-drm-drv.c`.
 
 Record the checksums of the build:
 
@@ -684,7 +785,8 @@ This shows what the scripts make of your cards. It changes nothing:
 contrib/p2p-check.sh --pairs
 ```
 
-What matters at this point is that both cards are listed as `GA102` with `BAR1 32768 MiB, VRAM 24576 MiB`.
+What matters at this point is that each card is listed with its chip and a BAR1 at least its VRAM: two RTX 3090s are
+both `GA102` with `BAR1 32768 MiB, VRAM 24576 MiB`.
 
 The command judges the options of the **running** driver. Right after 11b that is still the stock driver loaded at
 boot, which has not seen the new setting yet, so on a first run it prints:
@@ -693,12 +795,22 @@ boot, which has not seen the new setting yet, so on a first run it prints:
 0000:04:00.0 <-> 0000:2b:00.0: untested (GA102 + GA102): run p2p-check.sh --integrity on a trial load ..., then enable with: p2p-enable.sh --yes ...; static BAR1 on 0000:04:00.0 0000:2b:00.0 (no RMForceStaticBar1=0 ...)
 ```
 
-That is expected here. Do **not** run `p2p-enable.sh` for GA102 cards; they never need it (other RTX 30 chips are
-opt-in: see the list at the start of this page). Once a driver has loaded with the
-11b setting (after the trial load in step 13, or after any reboot), the same command prints
+That is expected here. Do **not** run `p2p-enable.sh` for GA102 cards; they never need it. Once a driver has loaded
+with the 11b setting (after the trial load in step 13, or after any reboot), the same command prints
 `verified (on, GA102 + GA102: both cards have passing integrity-test reports)` for RTX 3080, 3080 Ti, 3090 and
 3090 Ti cards. A GA102 card that is not on the fork's list prints `on by default, untested (...)`: nobody has sent
 an integrity-test report for that card yet.
+
+**A card on another chip** (an RTX 3060 beside an RTX 3090, a Turing card) is listed with its own chip and
+`(opt-in)`, with `RMDynBar1P2PEnable running '' next load ''`, and the pair line names it:
+
+```
+0000:04:00.0 <-> 0000:2b:00.0: untested (GA102 + GA106): run p2p-check.sh --integrity on a trial load (README, Opt-in), then enable with: p2p-enable.sh --yes 0000:2b:00.0
+```
+
+Expected too, and nothing to do yet: the order it names is this page's. Step 13 loads with `P2P_ENABLE=1` (the opt-in
+for the trial), step 14 runs the integrity test (with the shim of box T5 for two different chips), and
+[step 16](#cards-that-need-the-opt-in) runs `p2p-enable.sh` for that card, so that every boot has the opt-in.
 
 ## 12. Prepare the live swap: stop everything that reloads the stock driver
 
@@ -778,9 +890,11 @@ sudo env P2P_ENABLE=1 contrib/p2p-load.sh --yes
 ```
 
 `P2P_ENABLE=1` writes `RMDynBar1P2PEnable=1` for each card. On GA102 the route is on by default, so this is the same
-thing, made explicit. It is what was run on the test rig.
+thing, made explicit. A card that needs the opt-in gets it this way for the trial only. It is what was run on the test
+rig.
 
-**Verify that the patched modules are the ones loaded and stay loaded.** Run this twice, a minute apart:
+**Verify that the patched modules are the ones loaded and stay loaded.** The `check` lines at the end of
+`p2p-load.sh`'s output are the first look. A minute later, run this:
 
 ```bash
 for m in nvidia nvidia_modeset nvidia_drm nvidia_uvm; do printf '%-16s loaded=%-26s build=%s\n' "$m" "$(cat /sys/module/$m/srcversion 2>/dev/null || echo NOT_LOADED)" "$(modinfo -F srcversion kernel-open/${m//_/-}.ko)"; done
@@ -839,21 +953,33 @@ sudo nvidia-smi -pl 150 && sudo nvidia-smi -lgc 1650
 ## 14. Integrity test
 
 This step proves that the data arrives: the [integrity test](glossary.md#integrity-test) copies between the cards in
-both directions and compares every word. Only this verifies your pair.
+both directions and compares every word. Only this verifies your pair. A pair of two different chips (an RTX 3060 with
+an RTX 3090, two different Turing chips) runs it with the shim instead: open box T5 below.
 
 ```bash
-sudo contrib/p2p-check.sh --integrity
+sudo env NVCC=/usr/local/cuda/bin/nvcc contrib/p2p-check.sh --integrity
 ```
 
+`NVCC=` names the compiler for the test's first build: under `sudo` a plain `nvcc` may be Ubuntu's older 12.4 in
+`/usr/bin`. The output names the one it used (`Build cuda_13.5...`). A build with 12.4 ran right on RTX 30 cards; its
+`nvlink warning : Skipping incompatible '.../libdl.a'` lines are harmless.
+
 The last line must be `ALL PASS`. If it is not, look the output up in [troubleshooting.md](troubleshooting.md) before
-you go on.
+you go on. Then the kernel log must have no new errors; this prints nothing on a clean run (boot lines such as
+`AER: enabled with IRQ ...` do not match):
+
+```bash
+sudo dmesg | grep -E 'Xid|PCIe Bus Error|AER: .*error|IO_PAGE_FAULT|DMAR: \[DMA'
+```
 
 It does 264 copy cases, both directions, `cudaMalloc` and `cuMem`, 4 KiB to 4 GiB, every word compared, then measures
 bandwidth. It moves about 1.4 TiB, so it takes 4-11 minutes depending on the PCIe links (10.4 minutes on the test
 rig, where one card is on a x4 link). That is per pair: with three cards it tests the three pairs one after another
 (about 12 minutes on three RTX 3090s on an X570, one of them behind the chipset). The full report goes to
 `/var/lib/geforce-dynbar1-p2p/reports/<time>/report.txt`, and the PASS is recorded in
-`/var/lib/geforce-dynbar1-p2p/integrity-pass`.
+`/var/lib/geforce-dynbar1-p2p/integrity-pass`. That file keeps every PASS ever recorded on the machine, from earlier
+builds, other cards and other days too, and `p2p-enable.sh` (step 16) counts an older PASS of the same build and card.
+Run the test in this setup anyway: only a run now says that the data arrives now.
 
 Result on the test rig (one card in a B550 chipset slot, PCIe 3.0 x4; run with driver 615.71.09):
 
@@ -869,18 +995,19 @@ tests no pair ends in a `FAIL` line instead of `ALL PASS` (both since fork commi
 line for your pair means it was not tested: the script names the reason.
 
 <details>
-<summary><b>Turing or RTX 50 cards: two different chips need a shim for CUDA</b></summary>
+<summary><b>Two different chips (Turing, RTX 30 or RTX 50 cards, such as an RTX 3060 with an RTX 3090): a shim for CUDA</b></summary>
 
 #### T5. CUDA, and the integrity test
 
-This gets CUDA to accept a pair of two different Turing chips, such as an RTX 2060 with a GTX 1650 SUPER, and then
-runs the integrity test on it. Two identical chips need none of it. See which case is yours:
+This gets CUDA to accept a pair of two different chips of one generation, such as an RTX 2060 with a GTX 1650 SUPER
+or an RTX 3060 with an RTX 3090, and then runs the integrity test on it. `which-setup.py` names such a pair (`the chip
+shim for two different ... chips`). Two identical chips need none of it. See which case is yours:
 
 ```bash
 ~/how-to-enable-p2p-on-nvidia-gpus/tools/p2p_access
 ```
 
-Two identical Turing chips should print `YES` here: go straight to the integrity test below, without the shim.
+Two identical chips should print `YES` here: go straight to the integrity test below, without the shim.
 
 A pair of **different** chips prints `NO` although the driver says `OK`: NVIDIA's CUDA library refuses the pair. The
 way around it is [the shim](glossary.md#the-shim-the-patched-copy-of-libcuda).
@@ -926,20 +1053,25 @@ with NCCL, needs the shim loaded into each process.
 **An RTX 3060 with an RTX 3090 needs it as well**, on my test rig: implementation `0x6` for the RTX 3060 (GA106) and
 `0x2` for the RTX 3090 (GA102). With `P2P_CHIP_IMPL_MAP=0x170:0x6:0x2` and the RTX 3060 opted in (`P2P_ENABLE=1` in
 step 13), CUDA paired them and the integrity test passed, 264 cases
-([the report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)).
+([the report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)). The RTX 3060 then needs
+its opt-in for every boot ([step 16](#cards-that-need-the-opt-in)).
 
 **`which-setup.py` does not load the shim.** For a pair of two different chips its line `CUDA P2P now` says `no`
 even when the shim gives CUDA peer access. Check such a pair with `p2p_access` and the shim, as above.
 
-Now the real test, with the shim (or without it, for two identical chips):
+Now the real test, with the shim (or without it, for two identical chips). Put your own map from above into `MAP`;
+the one below is the RTX 2060 + GTX 1650 SUPER's:
 
 ```bash
 cd ~/geforce-dynbar1-p2p
-sudo env P2P_CHIP_IMPL_MAP=0x160:0x8:0x4 LD_PRELOAD=$HOME/how-to-enable-p2p-on-nvidia-gpus/tools/turing/libchipid-shim.so contrib/p2p-check.sh --integrity
+MAP=0x160:0x8:0x4   # yours from above; an RTX 3060 + RTX 3090: 0x170:0x6:0x2
+sudo env NVCC=/usr/local/cuda/bin/nvcc P2P_CHIP_IMPL_MAP=$MAP LD_PRELOAD=$HOME/how-to-enable-p2p-on-nvidia-gpus/tools/turing/libchipid-shim.so contrib/p2p-check.sh --integrity
 ```
 
-The last line must be `ALL PASS`. Cards with 4 GB skip the 4 GB sizes (`skip malloc 4 GiB: ... MiB free`), so the
-run has 240 cases instead of 264. The end of the Turing test rig's run after T6 (step 16), in the boot setup:
+The last line must be `ALL PASS`. An RTX 3060 + RTX 3090 (the RTX 3090 in a x4 chipset slot) ran it in 10.5 minutes:
+264 cases, 3.28 / 2.92 GB/s one way, 5.47 GB/s both ways at once. Cards with 4 GB skip the 4 GB sizes
+(`skip malloc 4 GiB: ... MiB free`), so the run has 240 cases instead of 264. The end of the Turing test rig's run
+after T6 (step 16), in the boot setup:
 
 ```
 skip malloc 4 GiB: 5655 MiB free on A, 3654 MiB on B
@@ -1040,7 +1172,8 @@ bandwidth (cudaMemcpyPeerAsync, 256 MiB x 20, contents checked): A->B 3.28 GB/s,
 RESULT PASS 0000:04:00.0 0000:2b:00.0 max-mib 4096 cases 264 transfers 2112 copied 1403.6 GiB
 ```
 
-Check the kernel log afterwards: no `Xid`, `AER` or `DMAR` lines.
+Check the kernel log afterwards with step 14's `dmesg` line: it must print nothing (boot lines such as
+`AER: enabled with IRQ ...` do not count).
 
 </details>
 
@@ -1075,6 +1208,21 @@ bandwidth. On the test rig GPU0 (B550 chipset slot) does about 3 GB/s to system 
 copy check (64 MiB each way, every byte compared) "every byte right" in both directions. On three RTX 3090s with this
 driver: 13.1 GB/s between the two cards on CPU lanes, 6.6 GB/s with the one behind the chipset. A quick check, not
 step 14's integrity test.
+
+**A pair of two different chips (box T5)** sees P2P only through the shim. As written above, `p2p_access` prints `NO`
+and `p2p_bandwidth` exits with status 1, as they should. Run both with the shim's two variables, `MAP` as in T5:
+
+```bash
+P2P_CHIP_IMPL_MAP=$MAP LD_PRELOAD=$PWD/tools/turing/libchipid-shim.so ./tools/p2p_access
+```
+
+```bash
+P2P_CHIP_IMPL_MAP=$MAP LD_PRELOAD=$PWD/tools/turing/libchipid-shim.so ./tools/p2p_bandwidth
+```
+
+Expected: `YES` both ways, and GB/s like step 14's (RTX 3060 + RTX 3090: about 3.28 / 2.92). `which-setup.py --test`
+does not load the shim: for such a pair it keeps `CUDA P2P now: no` and `[to do] the chip shim`, and runs no copy
+check. That is expected; step 14's integrity test through the shim is the check that counts.
 
 ### NCCL: two settings for your programs
 
@@ -1345,12 +1493,54 @@ Why it matters: if the initramfs carries the NVIDIA modules, the stock driver lo
 on the test rig), before the root file system with the patched modules is even mounted. `p2p-install.sh` checks for
 this and refuses with `ABORT: the initramfs carries an nvidia module`.
 
+### Cards that need the opt-in
+
+This makes the driver offer P2P at every boot for a card that does not offer it by default. An RTX 3080 or RTX 3090
+(GA102) offers it by default: with only such cards, skip to 16b. Every other card needs its opt-in written for every
+boot: an RTX 3060 and the other RTX 30 cards that are not GA102, and RTX 20 and GTX 16 cards (Turing).
+`p2p-check.sh --pairs` marks them `(opt-in)`. Without this the boot loads the patched driver with P2P off for that card,
+because `P2P_ENABLE=1` of step 13 lasts only for the trial load. In this order:
+
+1. **The integrity test passed in this setup.** Step 14 (with the shim of T5 for two different chips) ended in
+   `ALL PASS` on the trial load, with the opt-in (`P2P_ENABLE=1`).
+2. **Write the opt-in for each opt-in card**, the command `p2p-check.sh --pairs` printed, with your card's address
+   (Turing cards: T6 below instead). A GA102 card needs no entry. Dry run first:
+
+   ```bash
+   cd ~/geforce-dynbar1-p2p
+   sudo contrib/p2p-enable.sh --dry-run 0000:2b:00.0
+   ```
+
+   ```bash
+   sudo contrib/p2p-enable.sh --yes 0000:2b:00.0
+   ```
+
+   It adds an entry for the card (tied to its PCI ids) with `keys=RMDynBar1P2PEnable=1;` to
+   `/etc/geforce-bar1-resize.conf` and rewrites the modprobe option file. Expected in its `== verify` section:
+   `0000:2b:00.0: RMDynBar1P2PEnable 1 at the next load of nvidia`; and `sudo modprobe -c | grep
+   NVreg_RegistryDwordsPerDevice` shows `RMDynBar1P2PEnable=1;` after that card's `RMForceStaticBar1=0;`. A line
+   `driver 620.73.04: RMForceStaticBar1=0 verified on 615.71.09 only` is a note from geforce-bar1-resize: step 14 has
+   just checked that setting on 620.73.04.
+3. **Put udev and `nvidia-persistenced` back** ([below](#put-udev-and-nvidia-persistenced-back-to-ubuntus-defaults)),
+   now and without its reboot, so that 16b's reboot is the only one. Or after 16b's reboot, with one reboot more.
+4. **The install, 16b**, and its reboot.
+5. **After the reboot**, 16b's checks, and the opt-in in the running driver. `sudo contrib/p2p-check.sh` prints for the
+   card `RMDynBar1P2PEnable running '1' next load '1'`, and for the pair `opted in (on, GA102 + GA106:
+   RMDynBar1P2PEnable=1; ...)` (your chips). A pair of two different chips gets CUDA peer access with the shim only:
+   `p2p_access` prints `YES` with it, `NO` without it.
+
+Run that way on my test rig with an RTX 3060 beside an RTX 3090, by an AI agent following this page: after the one
+reboot `p2p-check.sh` ended in `SETUP OK`, the driver had loaded once, `topo -p2p r` showed `OK`, and CUDA paired the
+cards through the shim
+([the report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)).
+
 <details>
-<summary><b>Turing cards: switch P2P on for every boot first</b></summary>
+<summary><b>Turing cards: the opt-in for every boot, with a 4 GB card</b></summary>
 
 #### T6. Switch P2P on for every boot
 
-This makes the driver offer P2P for a Turing pair at every boot. Use your own two card addresses:
+This is item 2 of the list above for a Turing pair. Both cards are opt-in, so name both. Use your own two card
+addresses:
 
 ```bash
 cd ~/geforce-dynbar1-p2p
@@ -1361,20 +1551,13 @@ sudo contrib/p2p-enable.sh --dry-run --skip-integrity 0000:04:00.0 0000:2b:00.0
 sudo contrib/p2p-enable.sh --yes --skip-integrity 0000:04:00.0 0000:2b:00.0
 ```
 
-It adds an entry per card (tied to its PCI ids) with `keys=RMDynBar1P2PEnable=1;` to `/etc/geforce-bar1-resize.conf`
-and rewrites the modprobe option file. `--skip-integrity` is needed because its gate wants the full 264-case run,
-which a 4 GB card cannot do; the reduced run above passed.
+`--skip-integrity` is needed because its gate wants the full 264-case run, which a 4 GB card cannot do; the reduced
+run of T5 passed. If T5's run had all 264 cases, leave `--skip-integrity` out.
 
-Then do the boot install ([16b](#16b-install-and-reboot), below), put udev and `nvidia-persistenced` back to Ubuntu's
-defaults ([as below](#put-udev-and-nvidia-persistenced-back-to-ubuntus-defaults)), and reboot. After the reboot:
-
-```bash
-cd ~/geforce-dynbar1-p2p && sudo contrib/p2p-check.sh
-```
-
-Expected: `opted in (on, TU104 + TU116: RMDynBar1P2PEnable=1; ...)` and `SETUP OK, DATA NOT CHECKED` (no data moved:
-the integrity test above checked the data); `nvidia-smi topo -p2p r` shows `OK`, P2P offered. With the shim,
-`p2p_access` prints `YES`; without it, `NO` (as it should).
+Then items 3 to 5 of the list above. After the reboot `p2p-check.sh` prints
+`opted in (on, TU104 + TU116: RMDynBar1P2PEnable=1; ...)` and `SETUP OK, DATA NOT CHECKED` (no data moved: the
+integrity test checked the data); `nvidia-smi topo -p2p r` shows `OK`, P2P offered. With the shim, `p2p_access` prints
+`YES`; without it, `NO` (as it should).
 
 </details>
 
@@ -1452,7 +1635,8 @@ it, the desktop came up on the patched driver, `p2p-check.sh` had no FAIL line, 
 after the trial load and the integrity test (steps 13-14), before 16b: then 16b's reboot is the only one, and the
 patched build loads at boot next to Ubuntu's own rules. Done that way on three RTX 3090s on an X570 on 2026-11-30
 (after the reboot `p2p-check.sh` exit 0, `SETUP OK`, the driver loaded once, `nvidia-persistenced` and the desktop
-running).
+running), and on an RTX 3060 + RTX 3090 with the opt-in on 2026-12-18 (the same checks). With a card that needs the
+opt-in, `p2p-enable.sh` comes first ([the list above](#cards-that-need-the-opt-in)).
 
 <a id="16c-drmshare-too-one-build-one-install"></a>
 ### 16c. VRAMShare too: one build, one install
@@ -1589,19 +1773,28 @@ has them, so a reinstall or a new machine gets 620.73.04 anyway. The way up, abo
    ```
 
 2. Release the 615 packages, then install 620 and remove the 615 packages in the same command (apt does not remove
-   them on its own: it stops with `Unable to satisfy dependencies`):
+   them on its own: it stops with `Unable to satisfy dependencies`). This is step 3's
+   [way from another driver branch](#coming-from-another-driver-branch-580-595-), with 615. `dpkg -l` marks held
+   packages `hi`, so the pattern takes both `ii` and `hi`:
 
    ```bash
-   dpkg -l | awk '/^ii/ && $2 ~ /615/ {print $2}' | xargs sudo apt-mark unhold
+   dpkg -l | awk '/^(ii|hi)/ && $2 ~ /615/ {print $2}' | xargs sudo apt-mark unhold
    ```
+
+   Check: `apt-mark showhold` lists nothing with `615` in its name. Then look first, without changing anything:
 
    ```bash
-   sudo apt install nvidia-driver-620-open $(dpkg -l | awk '/^ii/ && $2 ~ /615/ {print $2 "-"}')
+   apt-get -s install nvidia-driver-620-open $(dpkg -l | awk '/^(ii|hi)/ && $2 ~ /615/ {print $2 "-"}')
    ```
 
-   apt lists what it removes (every package with `615` in its name) and installs (the same packages with `620`),
-   and DKMS builds the stock 620 modules for every installed kernel. Then step 3's checks with 620 and its
-   [hold](#pin-the-driver-version), and reboot: the stock 620.73.04 comes up (`topo -p2p r` shows `GNS`).
+   Every `Remv` line must be a package with `615` in its name, every `Inst` line one with `620`. Then for real:
+
+   ```bash
+   sudo apt install -y nvidia-driver-620-open $(dpkg -l | awk '/^(ii|hi)/ && $2 ~ /615/ {print $2 "-"}')
+   ```
+
+   DKMS builds the stock 620 modules for every installed kernel. Then step 3's checks with 620 and its
+   [hold](#pin-the-driver-version), and reboot: the stock 620.73.04 comes up (`topo -p2p r` shows `GNS` or `NS`).
 3. Steps 8 to 16 as for a new install, in a fresh clone (or `git fetch` and check out the new pin in the old one,
    after `git status` shows no local changes). The settings of steps 11b, 16a and 16c's `vramshare.conf` stay as they
    are; 11a's `contrib/config.sh` lines go into the new tree. The integrity PASSes recorded under 615.71.09 name that

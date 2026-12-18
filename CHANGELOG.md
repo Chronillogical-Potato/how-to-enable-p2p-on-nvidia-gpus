@@ -9,6 +9,35 @@
 
 ## 2026-12-18
 
+- **The procedure and `SETUP-WITH-AI.md` after an AI agent's run.** An AI agent with only this repository took an
+  RTX 3060 + RTX 3090 machine from NVIDIA's closed 580 to P2P at every boot (integrity test `ALL PASS` on the trial
+  load, then `SETUP OK` after one reboot; an installed machine, not a fresh install:
+  [the report](reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)). Where it stopped or
+  guessed, the pages now say what it needed:
+  - [Step 3](docs/procedure.md#coming-from-another-driver-branch-580-595-): the way from a held driver of another
+    branch (580, 595, ...): release the holds with a pattern that takes held packages (`dpkg -l` marks them `hi`, not
+    `ii`), look first with `apt-get -s`, then one `apt install -y` that puts 620 in and takes the old branch out.
+    Step 17's release lines found no held package before; they and every hold line take `hi` now.
+    `which-setup.py` prints this route when it sees held packages of another branch; a troubleshooting entry for
+    `nvidia-kernel-common-620 Conflicts nvidia-kernel-common`.
+  - [Step 16](docs/procedure.md#cards-that-need-the-opt-in): one ordered list for a card that needs the opt-in (an
+    RTX 3060 and every RTX 30 card that is not GA102, and Turing cards): the integrity test on the trial load,
+    `p2p-enable.sh --yes`, udev and `nvidia-persistenced` back, the install, and the checks after the reboot
+    (`RMDynBar1P2PEnable running '1' next load '1'`). T6 follows the same list. `which-setup.py` shows the opt-in as
+    a line of its own.
+  - Two different chips: box T5's title and text name the RTX 3060 + RTX 3090; its integrity command takes your own
+    map; step 11c explains the GA102 + GA106 output; step 15 has the checks with the shim (and says why
+    `which-setup.py --test` keeps `[to do] the chip shim`); `SETUP-WITH-AI.md` names the boxes, keeps them in its
+    progress file, and reminds the owner that every CUDA program needs the shim's two variables.
+  - CUDA 13.5's `nvcc`: step 5 gives the expected version line; commands sent over SSH and `sudo` do not see the
+    `PATH` line, so step 14 names the compiler (`sudo env NVCC=/usr/local/cuda/bin/nvcc ...`).
+  - Step 1 reads the link width against the slot's wiring (a x2 link in a x4 slot: reseat). Steps 2 and 7 on an
+    installed machine. Expected lines that differ: `NS` and the `DR` legend line in step 6, step 4b's `already ...,
+    skip` lines, step 10's warnings (the rule first). Step 14: the kernel-log check as one `grep` (boot lines such as
+    `AER: enabled` are not errors), and why to run the test even when `integrity-pass` holds older PASS lines.
+  - `SETUP-WITH-AI.md`: an agent on another computer sending commands over SSH (the way the run went), a root login,
+    leftovers from an earlier setup, reboots for a remote agent, and what to do when no program is named.
+
 - [docs/intel.md](docs/intel.md#what-works-instead): another CPU as a row of "What works instead". An AMD CPU or an
   Intel Xeon workstation board makes P2P possible, still with the patched driver and only for a pair it can pair: two
   cards on the same chip, or two chips of one generation with the chip shim (the RTX 3060 + RTX 3090 on a Ryzen 9

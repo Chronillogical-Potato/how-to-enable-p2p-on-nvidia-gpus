@@ -16,6 +16,13 @@ problems were found, so use the index or the search to reach yours.
 
 - [Windows, or Linux under Windows (WSL2): nothing to install, no `nvidia`
   module](#windows-or-linux-under-windows-wsl2-nothing-to-install-no-nvidia-module)
+- [A card's link shows `Width x2 (downgraded)` in a x4 slot, or x8 in a x16
+  slot](#one-pair-runs-at-half-the-speed-of-the-others)
+
+**While installing the driver** (step 3)
+
+- [`apt install nvidia-driver-620-open` stops with `Unable to satisfy dependencies` and `nvidia-kernel-common-620
+  Conflicts nvidia-kernel-common`](#step-3-apt-stops-nvidia-kernel-common-620-conflicts-nvidia-kernel-common)
 
 **While building** (the driver, or a CUDA program)
 
@@ -28,7 +35,8 @@ problems were found, so use the index or the search to reach yours.
 - [A Vulkan test (`p2p_iomem`) finds no NVIDIA card, or `VK_ERROR_INITIALIZATION_FAILED`, on a machine with no
   desktop](#vulkan-finds-no-nvidia-card-on-a-machine-with-no-desktop)
 - [vLLM's first start fails with `nvcc fatal : Unknown option '--compress-mode=size'`, or a CMake build with `ptxas
-  fatal : Value 'sm_52'`: Ubuntu's older CUDA 12.4 is installed too](#a-build-or-vllms-first-start-picks-ubuntus-older-cuda-124)
+  fatal : Value 'sm_52'`: Ubuntu's older CUDA 12.4 is installed too](#a-build-or-vllms-first-start-picks-ubuntus-older-cuda-124).
+  Or `nvcc --version` says `release 12.4` over SSH or under `sudo`, although step 5 put CUDA 13.5 on the `PATH`.
 
 **While loading the patched driver** (the trial load)
 
@@ -1549,8 +1557,12 @@ not its width). A width that changes from one seating to the next is a contact p
 at the width that works.
 
 **Where it was found:** the same outside report
-([the report](../reports/ryzen9-3950x_asrock-x470-taichi-ultimate_4x-rtx3090-pex88096.md)); not
-reproduced here.
+([the report](../reports/ryzen9-3950x_asrock-x470-taichi-ultimate_4x-rtx3090-pex88096.md)). On my test rig an RTX 3090
+in the B550's x4 chipset slot came up at x2 (`LnkSta: ... Width x2 (downgraded)`) after the cards had been moved;
+a reseat gave it x4 again, and the integrity test then ran at the slot's full 3.3 GB/s
+([the report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)). Compare the width with
+the slot's wiring in the board's manual, not with `LnkCap` or `pcie.link.width.max`, which are the card's own
+maximum: in a x4 slot `current` 4 with `max` 16 is right.
 
 <a id="the-integrity-test-fails-at-the-very-end-and-the-card-is-gone"></a>
 ## The integrity test fails at the very end, and the card is gone
@@ -1718,7 +1730,7 @@ It prints the NVIDIA modules, or `none`.
 sits in `/usr/bin` and its libraries in the system's library folder, where builds look first. To check:
 
 ```bash
-dpkg -l nvidia-cuda-toolkit | grep ^ii; /usr/bin/nvcc --version | tail -1
+dpkg -l nvidia-cuda-toolkit | grep -E '^(ii|hi)'; /usr/bin/nvcc --version | tail -1
 ```
 
 **What to do:** point everything at CUDA 13.5. For vLLM, in the shell that starts it:
@@ -1736,6 +1748,43 @@ For a CMake build (llama.cpp, Strata), start from an empty build folder and add 
 Check: `ldd` on the program, or on `libggml-cuda.so` for llama.cpp, lists `libcudart.so.13`. Or remove Ubuntu's 12.4
 if nothing else needs it: `sudo apt remove nvidia-cuda-toolkit`.
 
+**Over SSH, or under `sudo`:** step 5's line in `~/.bashrc` puts CUDA 13.5 first only in a terminal you type in.
+Commands sent one at a time over SSH (an AI agent on another computer) skip `~/.bashrc`: Ubuntu's copy stops at its
+top for them. `sudo` sets a `PATH` of its own. In both, plain `nvcc` is Ubuntu's 12.4 again. Put
+`export PATH=/usr/local/cuda/bin:$PATH;` in front of each SSH command, and give `sudo` commands the compiler by name:
+`sudo env NVCC=/usr/local/cuda/bin/nvcc contrib/p2p-check.sh --integrity` (the test's build reads `NVCC`).
+
 **Where it was found:** on the test rig, building llama.cpp and Strata and starting vLLM 0.34.0 for the
-[RTX 3060 + RTX 3090 report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md). The integrity test's own build took the older
-`nvcc` too (its output says `runtime 12040`) and ran right.
+[RTX 3060 + RTX 3090 report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md). The
+integrity test's own build took the older `nvcc` too (its output says `runtime 12040`) and ran right. An AI agent
+setting up the same machine over SSH met both cases: `nvcc` over SSH, and the integrity test's build under `sudo`
+(`Build cuda_12.4... (/usr/bin/nvcc)`, with four harmless `nvlink warning : Skipping incompatible '.../libdl.a'`
+lines).
+
+<a id="step-3-apt-stops-nvidia-kernel-common-620-conflicts-nvidia-kernel-common"></a>
+## Step 3: apt stops, `nvidia-kernel-common-620 Conflicts nvidia-kernel-common`
+
+**You see:** `sudo apt install -y nvidia-driver-620-open` (procedure step 3) stops with:
+
+```
+E: Unable to satisfy dependencies. Reached two conflicting assignments:
+...
+nvidia-kernel-common-620:amd64 Conflicts nvidia-kernel-common [selected nvidia-kernel-common-580:amd64=580.178.04-...]
+```
+
+(with `580` or the number of another driver branch).
+
+**What it means:** another driver is installed and its packages are held (`apt-mark showhold` lists them). apt does
+not replace a held package, and the 620 packages cannot sit beside the old ones.
+
+**What to do:** release the old packages, then install 620 and remove them in one command, looking first with
+`apt-get -s`: [procedure step 3, "Coming from another driver
+branch"](procedure.md#coming-from-another-driver-branch-580-595-). From this guide's earlier 615.71.09 setup, with its
+boot install: [step 17](procedure.md#from-61571-09-to-62073-04).
+
+Release them with a pattern that takes held packages: `dpkg -l` marks them `hi`, not `ii`, so
+`awk '/^ii/ && ...'` finds none of them and the next install stops the same way. The procedure's line takes both.
+
+**Where it was found:** an AI agent following `SETUP-WITH-AI.md` on my test rig, which ran NVIDIA's closed 580.178.04
+with its 21 packages held ([the report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md)).
+

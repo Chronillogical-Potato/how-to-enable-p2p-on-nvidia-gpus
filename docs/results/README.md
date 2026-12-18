@@ -60,7 +60,7 @@ How each step of [the procedure](../procedure.md) was verified.
 
 | Steps | Status |
 |---|---|
-| 1-16 (driver, CUDA, build from the fork, trial load, integrity test, boot install, reboot) | **Verified 2026-11-23, twice, with driver 615.71.09.** With driver 620.73.04, which the procedure installs since 2026-12-11, the steps have not been followed in order from a fresh install: see the `cfcccdc` entry below for what ran. First on the original test rig (installed as 24.04, upgraded to 26.04). Then on the same machine **freshly installed with Ubuntu 26.04.1**, as a blind run: a reader with only this repository followed the steps in order. That run found two gaps, both fixed in this version: `git` was missing in step 6, and the initramfs needed step 16a. In both runs the integrity test passed (264 cases, 1.4 TiB byte-exact), and P2P came up by itself after every reboot, including with Ubuntu's default udev rules and `nvidia-persistenced`. |
+| 1-16 (driver, CUDA, build from the fork, trial load, integrity test, boot install, reboot) | **Verified 2026-11-23, twice, with driver 615.71.09.** With driver 620.73.04, which the procedure installs since 2026-12-11, the steps have not been followed in order from a fresh install: see the `cfcccdc` entry below for what ran, including an AI agent's run on an installed machine on 2026-12-18. First on the original test rig (installed as 24.04, upgraded to 26.04). Then on the same machine **freshly installed with Ubuntu 26.04.1**, as a blind run: a reader with only this repository followed the steps in order. That run found two gaps, both fixed in this version: `git` was missing in step 6, and the initramfs needed step 16a. In both runs the integrity test passed (264 cases, 1.4 TiB byte-exact), and P2P came up by itself after every reboot, including with Ubuntu's default udev rules and `nvidia-persistenced`. |
 | 4b (BAR1 with geforce-bar1-resize, every card) | The same commands as [turing.md](../turing.md) T1-T3, verified at boot with two Turing cards on the test rig; on RTX 3090s whose vBIOS stops at 256 MB run once by hand on another machine ([three-cards.md](../three-cards.md#bar1-on-cards-without-resizable-bar)), and at boot in outside reports ([the reports](../../reports/xeon-e5-2690v4_huananzhi-x99-f8_2x-rtx3090.md)). Step 4b as written ran on the test rig on 2026-11-28 with a Zotac RTX 3080 12 GB behind the chipset (Re-Size BAR Support off in the BIOS): 256 MB at boot, 16 GB after the reboot, also through the forced `0x610` route; the driver started on it, 0 Xid. The same day on an RTX 4080 SUPER (Ada) on another machine, on a CPU slot, Re-Size BAR Support off: 256 MB at boot, 16 GB after the reboot by the plain resize, the driver started on it; `0x610` run by hand on it also gave 16, 32 and 64 GiB ([the fork's hardware.md](https://github.com/Cinderella-Man/geforce-bar1-resize/blob/main/docs/hardware.md#ada-0x610-on-an-rtx-4080-super-ad103)). |
 | 17-18 (updates, rollback) | Taken from the upstream scripts and README. Step 17 verified for a new kernel on 2026-11-30 (three RTX 3090s, a second installed kernel standing in; a real kernel update through apt was not run). Step 18 run with `--live` back to stock on 2026-11-28. |
 
@@ -97,15 +97,22 @@ ran at it:
   20GB"; `p2p-install.sh` warns when installed 615 packages are not held; shellcheck 0.11 clean. Checked with the
   fork's stand-in tests (34 cases pass, run as a normal user) and its preflight on the three-card machine (`RTX 3090`
   for each card, `the 22 installed 615 packages are held`); the driver code is `85929ec`'s.
-- **`cfcccdc`**, the pin since 2026-12-11: the same changes on NVIDIA's 620.73.04, a port by a reader
-  ([security review](../security-review.md#the-62073-04-version)). **Run on 2026-12-11** on the three RTX 3090s on
-  the X570 (Ubuntu 26.04.1, kernel 7.0.0-48): the way up from the 615 install
-  ([procedure step 17](../procedure.md#from-61571-09-to-62073-04)), the build with VRAMShare's `nvidia-drm` change in
-  it, the trial load, the integrity test `ALL PASS` on all three pairs, the boot install and one reboot. **Not run at
-  this pin:** the procedure in order from a fresh install (step 3's fresh install of the 620 packages, step 16a on a
-  fresh install), a build without VRAMShare's change, step 18 with the 620 scripts, two RTX 3090s or two RTX 3080s
-  on the B550 test rig, the Turing boxes, and the two-generation boxes (their `libcuda` script was applied to a copy
-  of 620.73.04's library, not run on a mixed pair).
+- **`cfcccdc`**, the pin since 2026-12-11: the same changes on NVIDIA's 620.73.04, a port by a reader ([security
+  review](../security-review.md#the-62073-04-version)). **Run on 2026-12-11** on the three RTX 3090s on the X570 (Ubuntu
+  26.04.1, kernel 7.0.0-48): the way up from the 615 install ([procedure step
+  17](../procedure.md#from-61571-09-to-62073-04)), the build with VRAMShare's `nvidia-drm` change in it, the trial load,
+  the integrity test `ALL PASS` on all three pairs, the boot install and one reboot. **Run on 2026-12-18** on the B550
+  test rig with an RTX 3060 (CPU slot) and an RTX 3090 (chipset slot), Ubuntu 26.04.1, kernel 7.0.0-48, by an AI agent
+  with only this repository, following `SETUP-WITH-AI.md` on an installed machine that ran NVIDIA's closed 580.178.04
+  with its packages held: steps 3 (from the held 580, the way step 3 now describes), 5 to 16 (step 2 skipped on the
+  owner's word; steps 1, 4 and 4b found done), the trial load with the opt-in, box T5's shim, the integrity test `ALL
+  PASS` (264 cases, 3.28 / 2.92 GB/s, both ways at once 5.47), the RTX 3060's opt-in for every boot, the boot install
+  and one reboot: `p2p-check.sh` `SETUP OK`, the driver loaded once from `updates/p2p`, CUDA peer access through the
+  shim. Where the pages held the agent up (27 places), they now say what it needed ([CHANGELOG](../../CHANGELOG.md)).
+  **Not run at this pin:** the procedure in order from a fresh install (step 3's fresh install of the 620 packages, step
+  16a on a fresh install), the integrity test in the boot setup of an opt-in card, a build without VRAMShare's change,
+  step 18 with the 620 scripts, two RTX 3090s or two RTX 3080s on the B550 test rig, the Turing boxes, and the
+  two-generation boxes (their `libcuda` script was applied to a copy of 620.73.04's library, not run on a mixed pair).
 
 <a id="drmshares-nccl-fork-against-p2p"></a>
 ## VRAMShare's NCCL fork against P2P
