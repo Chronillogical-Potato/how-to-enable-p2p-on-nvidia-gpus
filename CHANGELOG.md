@@ -7,6 +7,13 @@
   what ran at it: [results](docs/results/README.md#status-of-each-step) and the
   [security review](docs/security-review.md).
 
+## 2026-12-18
+
+- [docs/intel.md](docs/intel.md#what-works-instead): another CPU as a row of "What works instead". An AMD CPU or an
+  Intel Xeon workstation board makes P2P possible, still with the patched driver and only for a pair it can pair: two
+  cards on the same chip, or two chips of one generation with the chip shim (the RTX 3060 + RTX 3090 on a Ryzen 9
+  3900X, verified).
+
 ## 2026-12-17
 
 - The [three RTX 3060s on an X570](reports/ryzen5-3600_gigabyte-x570-ud_rtx3060-ga104_rtx3060-ga106-chipset_rtx3060-ga104-chipset.md):
