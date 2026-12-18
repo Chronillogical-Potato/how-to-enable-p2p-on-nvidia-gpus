@@ -14,7 +14,7 @@ there Windows' own driver keeps the cards. On a Windows PC, install Ubuntu 26.04
 the simplest) and run your models from Linux.
 
 - **Cards where CUDA P2P does not work**: any two cards on an Intel Core CPU, cards of different generations such as
-  a Tesla V100 beside an RTX 3090, or an NVIDIA card beside an AMD card? See
+  a Tesla V100 beside an RTX 3090, or an NVIDIA card beside an AMD or Intel Arc card? See
   [VRAMShare](#when-p2p-is-not-possible-vramshare).
 - **A word you do not know** (P2P, NCCL, BAR1, chipset slot)? [The glossary](docs/glossary.md) explains each in a
   sentence or two.
@@ -188,6 +188,8 @@ VRAMShare is for:
 - **programs that use Vulkan rather than CUDA**, such as llama.cpp's Vulkan backend.
 - **an NVIDIA card beside an AMD Radeon card.** CUDA P2P cannot exist between two vendors; VRAMShare shares memory
   between them ([its AMD page](https://github.com/Cinderella-Man/vramshare/blob/main/docs/amd.md)).
+- **an NVIDIA card beside an Intel Arc card.** The same: VRAMShare shares memory between them on an AMD CPU
+  ([its Arc page](https://github.com/Cinderella-Man/vramshare/blob/main/docs/arc.md)).
 - **any cards on an Intel Core CPU** (desktop or laptop). It passes writes between its slots but not reads, so no
   driver gives P2P there. VRAMShare needs only the writes: on an RTX 3060 + RTX 3090 llama.cpp read prompts 11-13 %
   faster and NCCL ran 1.5 times as fast as through system RAM ([intel.md](docs/intel.md)).
