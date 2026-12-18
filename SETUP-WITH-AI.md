@@ -146,8 +146,7 @@ else.
   override of step 12a, the masked `nvidia-persistenced` of 12b, the dracut file of 16a, geforce-bar1-resize of 4b,
   a held driver of another branch). Keep it. When you reach each step, run its check, and redo its command where the
   step allows it. Step 3 has the way from a held driver of another branch. Run step 14's integrity test in any case:
-  `/var/lib/geforce-dynbar1-p2p/integrity-pass` keeps every PASS ever recorded on the machine, from other builds,
-  cards and days too.
+  step 16's `p2p-enable.sh` counts only a PASS of the build you just made.
 
 **Show the owner the plan, and wait for a yes.** In their words, not the guide's (no "BAR1", "IOMMU", "udev" without a
 few plain words beside it):

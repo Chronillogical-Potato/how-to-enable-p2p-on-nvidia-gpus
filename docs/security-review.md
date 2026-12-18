@@ -105,7 +105,8 @@ newer commit of the fork. The table says what was new each time:
 | then | `43611128eda058e474cdc616b9c19d4f0fa5ba51` | three more commits: links, a P2P refusal for Intel client CPUs in the driver, and the scripts' verified cards |
 | then | `85929ec7ad9fda064f5d08fbc00172d86c5a4a46` | four more commits, scripts and the integrity test only |
 | 2026-11-30 | `13533a2e3beb2bfed640f3552d5072f81fe37319` | two more commits, scripts and their tests only. The commit the guide pinned until 2026-12-11 |
-| 2026-12-11 | `cfcccdcdfaaf35382aaf445d849cee5285ba4913` | the same changes on NVIDIA's 620.73.04: [their own section](#the-62073-04-version), below. This is the commit [procedure.md](procedure.md#8-get-the-patched-driver-source) now pins |
+| 2026-12-11 | `cfcccdcdfaaf35382aaf445d849cee5285ba4913` | the same changes on NVIDIA's 620.73.04: [their own section](#the-62073-04-version), below. The commit the guide pinned until 2026-12-18 |
+| 2026-12-18 | `35e997e03a2370d24232965a650f8992aa663e60` | three more commits, scripts, their tests and the README only (`git diff cfcccdc 35e997e -- kernel-open src` is empty): `p2p-check.sh`'s ending when every pair is refused, the integrity build's choice of `nvcc` (it runs `nvidia-smi` and `nvcc --version`, reads nothing else), and `p2p-enable.sh`'s gate (reads the build's time, writes nothing new). No network access. This is the commit [procedure.md](procedure.md#8-get-the-patched-driver-source) now pins |
 
 ### The fork's own eighteen commits, one by one
 

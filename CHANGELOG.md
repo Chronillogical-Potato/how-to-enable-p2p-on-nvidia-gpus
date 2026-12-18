@@ -9,6 +9,13 @@
 
 ## 2026-12-18
 
+- **The fork's scripts fixed where the AI agent's run tripped on them; the pins move.** The fork's pin is now `35e997e`
+  ([step 8](docs/procedure.md#8-get-the-patched-driver-source); scripts only, the driver code is `cfcccdc`'s):
+  step 14's integrity test builds with the newest CUDA toolkit the driver runs, from `/usr/local/cuda` too, so
+  `sudo contrib/p2p-check.sh --integrity` needs no `NVCC=` any more; step 16's `p2p-enable.sh` counts no integrity
+  PASS made before the build and prints the one it counts. geforce-bar1-resize's pin is now `0fe3e4b` (step 4b): it no
+  longer notes "RMForceStaticBar1=0 verified on 615.71.09 only" on 620.73.04. The workaround lines in steps 5, 14
+  and 16, troubleshooting and `SETUP-WITH-AI.md` are shorter.
 - **The procedure and `SETUP-WITH-AI.md` after an AI agent's run.** An AI agent with only this repository took an
   RTX 3060 + RTX 3090 machine from NVIDIA's closed 580 to P2P at every boot (integrity test `ALL PASS` on the trial
   load, then `SETUP OK` after one reboot; an installed machine, not a fresh install:

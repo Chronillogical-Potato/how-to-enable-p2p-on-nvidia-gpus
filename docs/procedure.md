@@ -65,7 +65,7 @@ cards, two generations and three or more cards follow the same steps, with the b
    driver held (NVIDIA's closed 580, for example): [step 3](#coming-from-another-driver-branch-580-595-) replaces it.
 3. Kernel command line `iommu=pt` (IOMMU passthrough; Intel: `intel_iommu=on iommu=pt`). CUDA Toolkit 13.5
    (`cuda-toolkit-13-5` only). (Steps 4 and 5.)
-4. Clone the fork (pinned to `cfcccdc`), install `pahole`, run `make modules`. (Steps 7 to 10.)
+4. Clone the fork (pinned to `35e997e`), install `pahole`, run `make modules`. (Steps 7 to 10.)
 5. Set `RMForceStaticBar1=0` for each card in modprobe.d. Set the card addresses and build path in
    `contrib/config.sh`. (Step 11.)
 6. **Disable the `remove` rules in udev's `71-nvidia.rules` and mask `nvidia-persistenced`.** Otherwise udev, the
@@ -432,7 +432,7 @@ stays unused here). Pin the reviewed commit. If `git` is missing, install it fir
 cd ~
 git clone https://github.com/Cinderella-Man/geforce-bar1-resize.git
 cd geforce-bar1-resize
-git checkout 5033f430c9d0a9728e24386eb310d51e1f1ee8fd
+git checkout 0fe3e4b2a62fde1dcf1e0c32ebdead6db1d43737
 ```
 
 geforce-bar1-resize is a fork of [noon-at-cgn's](https://github.com/noon-at-cgn/geforce-bar1-resize), by the author
@@ -587,8 +587,8 @@ The line in `~/.bashrc` reaches only a terminal you type in. Two kinds of comman
 
 - **Commands sent one at a time over SSH**, as an AI agent on another computer does: Ubuntu's `~/.bashrc` stops at its
   top for them. Put `export PATH=/usr/local/cuda/bin:$PATH;` at the start of each such command.
-- **Commands run with `sudo`**: `sudo` sets a `PATH` of its own. The integrity test of step 14 is built by such a
-  command, so that step names the compiler with `NVCC=/usr/local/cuda/bin/nvcc`.
+- **Commands run with `sudo`**: `sudo` sets a `PATH` of its own. The integrity test of step 14 runs under `sudo`; its
+  build looks in `/usr/local/cuda` by itself.
 
 > **Toolkit and driver match.** Driver 620.73.04 supports CUDA **13.5** (`nvidia-smi` shows `CUDA UMD Version: 13.5`),
 > the toolkit's version. The commands below still compile with **`-arch=native`** (native code for the installed
@@ -663,7 +663,7 @@ pin that commit:
 cd ~
 git clone https://github.com/Cinderella-Man/geforce-dynbar1-p2p.git
 cd geforce-dynbar1-p2p
-git checkout cfcccdcdfaaf35382aaf445d849cee5285ba4913
+git checkout 35e997e03a2370d24232965a650f8992aa663e60
 ```
 
 ```bash
@@ -673,9 +673,9 @@ git log --oneline -3
 Expected:
 
 ```
-cfcccdcd README: the 615.71.09 version is commit b226eb0c in main's history, no branch
-ec96e9d9 kernel-open: check the dma-buf function and callback renames apart (Canonical's kernel 7.0 build fix)
-c60a1fb7 contrib: a trial load beside another boot install, the way up from 615.71.09, and the stop also blacklists
+35e997e0 contrib: integrity build finds /usr/local/cuda under sudo; p2p-enable.sh counts no PASS older than the build
+6a58f0e5 README: two RTX 3060 reports (GA104 on a B550; GA106 + GA104 with the chip shim on an X570)
+a4afe2ef contrib: p2p-check.sh --integrity says NO P2P when the driver refuses every pair
 ```
 
 Is the code safe to load? See [security-review.md](security-review.md): everything in the fork that is not NVIDIA's
@@ -957,12 +957,11 @@ both directions and compares every word. Only this verifies your pair. A pair of
 an RTX 3090, two different Turing chips) runs it with the shim instead: open box T5 below.
 
 ```bash
-sudo env NVCC=/usr/local/cuda/bin/nvcc contrib/p2p-check.sh --integrity
+sudo contrib/p2p-check.sh --integrity
 ```
 
-`NVCC=` names the compiler for the test's first build: under `sudo` a plain `nvcc` may be Ubuntu's older 12.4 in
-`/usr/bin`. The output names the one it used (`Build cuda_13.5...`). A build with 12.4 ran right on RTX 30 cards; its
-`nvlink warning : Skipping incompatible '.../libdl.a'` lines are harmless.
+The test's first build takes the newest CUDA toolkit the driver runs, from `/usr/local/cuda` too, and names it
+(`Build cuda_13.5...`). Its `nvlink warning : Skipping incompatible '.../libdl.a'` lines are harmless.
 
 The last line must be `ALL PASS`. If it is not, look the output up in [troubleshooting.md](troubleshooting.md) before
 you go on. Then the kernel log must have no new errors; this prints nothing on a clean run (boot lines such as
@@ -977,9 +976,8 @@ bandwidth. It moves about 1.4 TiB, so it takes 4-11 minutes depending on the PCI
 rig, where one card is on a x4 link). That is per pair: with three cards it tests the three pairs one after another
 (about 12 minutes on three RTX 3090s on an X570, one of them behind the chipset). The full report goes to
 `/var/lib/geforce-dynbar1-p2p/reports/<time>/report.txt`, and the PASS is recorded in
-`/var/lib/geforce-dynbar1-p2p/integrity-pass`. That file keeps every PASS ever recorded on the machine, from earlier
-builds, other cards and other days too, and `p2p-enable.sh` (step 16) counts an older PASS of the same build and card.
-Run the test in this setup anyway: only a run now says that the data arrives now.
+`/var/lib/geforce-dynbar1-p2p/integrity-pass`. That file keeps every PASS ever recorded on the machine;
+`p2p-enable.sh` (step 16) counts only a PASS of this build made after it was built, and prints the one it counts.
 
 Result on the test rig (one card in a B550 chipset slot, PCIe 3.0 x4; run with driver 615.71.09):
 
@@ -1065,7 +1063,7 @@ the one below is the RTX 2060 + GTX 1650 SUPER's:
 ```bash
 cd ~/geforce-dynbar1-p2p
 MAP=0x160:0x8:0x4   # yours from above; an RTX 3060 + RTX 3090: 0x170:0x6:0x2
-sudo env NVCC=/usr/local/cuda/bin/nvcc P2P_CHIP_IMPL_MAP=$MAP LD_PRELOAD=$HOME/how-to-enable-p2p-on-nvidia-gpus/tools/turing/libchipid-shim.so contrib/p2p-check.sh --integrity
+sudo env P2P_CHIP_IMPL_MAP=$MAP LD_PRELOAD=$HOME/how-to-enable-p2p-on-nvidia-gpus/tools/turing/libchipid-shim.so contrib/p2p-check.sh --integrity
 ```
 
 The last line must be `ALL PASS`. An RTX 3060 + RTX 3090 (the RTX 3090 in a x4 chipset slot) ran it in 10.5 minutes:
@@ -1518,9 +1516,8 @@ because `P2P_ENABLE=1` of step 13 lasts only for the trial load. In this order:
    It adds an entry for the card (tied to its PCI ids) with `keys=RMDynBar1P2PEnable=1;` to
    `/etc/geforce-bar1-resize.conf` and rewrites the modprobe option file. Expected in its `== verify` section:
    `0000:2b:00.0: RMDynBar1P2PEnable 1 at the next load of nvidia`; and `sudo modprobe -c | grep
-   NVreg_RegistryDwordsPerDevice` shows `RMDynBar1P2PEnable=1;` after that card's `RMForceStaticBar1=0;`. A line
-   `driver 620.73.04: RMForceStaticBar1=0 verified on 615.71.09 only` is a note from geforce-bar1-resize: step 14 has
-   just checked that setting on 620.73.04.
+   NVreg_RegistryDwordsPerDevice` shows `RMDynBar1P2PEnable=1;` after that card's `RMForceStaticBar1=0;`, and a line
+   `0000:2b:00.0: integrity PASS of <time> (with <the other card>) counts` names the PASS of step 14.
 3. **Put udev and `nvidia-persistenced` back** ([below](#put-udev-and-nvidia-persistenced-back-to-ubuntus-defaults)),
    now and without its reboot, so that 16b's reboot is the only one. Or after 16b's reboot, with one reboot more.
 4. **The install, 16b**, and its reboot.

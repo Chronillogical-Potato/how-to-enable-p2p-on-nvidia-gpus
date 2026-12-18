@@ -1751,8 +1751,8 @@ if nothing else needs it: `sudo apt remove nvidia-cuda-toolkit`.
 **Over SSH, or under `sudo`:** step 5's line in `~/.bashrc` puts CUDA 13.5 first only in a terminal you type in.
 Commands sent one at a time over SSH (an AI agent on another computer) skip `~/.bashrc`: Ubuntu's copy stops at its
 top for them. `sudo` sets a `PATH` of its own. In both, plain `nvcc` is Ubuntu's 12.4 again. Put
-`export PATH=/usr/local/cuda/bin:$PATH;` in front of each SSH command, and give `sudo` commands the compiler by name:
-`sudo env NVCC=/usr/local/cuda/bin/nvcc contrib/p2p-check.sh --integrity` (the test's build reads `NVCC`).
+`export PATH=/usr/local/cuda/bin:$PATH;` in front of each SSH command. The integrity test's build under `sudo` looks
+in `/usr/local/cuda` by itself and takes the newest toolkit the driver runs; `NVCC=/path/to/nvcc` names another.
 
 **Where it was found:** on the test rig, building llama.cpp and Strata and starting vLLM 0.34.0 for the
 [RTX 3060 + RTX 3090 report](../reports/ryzen9-3900x_msi-mpg-b550-gaming-plus_rtx3060_rtx3090-chipset.md). The
