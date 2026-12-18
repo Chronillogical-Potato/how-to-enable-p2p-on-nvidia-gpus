@@ -14,7 +14,7 @@ there Windows' own driver keeps the cards. On a Windows PC, install Ubuntu 26.04
 the simplest) and run your models from Linux.
 
 - **Cards where CUDA P2P does not work**: any two cards on an Intel Core CPU, cards of different generations such as
-  a Tesla V100 beside an RTX 3090, or an NVIDIA card beside an AMD or Intel Arc card? See
+  a Tesla V100 beside an RTX 3090, or an NVIDIA card beside an AMD or Intel card? See
   [VRAMShare](#when-p2p-is-not-possible-vramshare).
 - **A word you do not know** (P2P, NCCL, BAR1, chipset slot)? [The glossary](docs/glossary.md) explains each in a
   sentence or two.
